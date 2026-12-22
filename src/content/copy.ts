@@ -173,6 +173,37 @@ export const NOTE = {
   moonUnmeasured: 'This town is made of triangles and code, with no image files.',
 } as const;
 
+/** The moon’s page speaks about this town itself, and only with measured numbers. */
+export const moonText = (stats: { triangles: number | null; kb: number | null }): string => {
+  const { triangles, kb } = stats;
+  if (!triangles || !kb) return NOTE.moonUnmeasured;
+  const about = triangles >= 1000 ? `${Math.round(triangles / 1000)},000` : String(triangles);
+  return PAGES.moon.built.replace('{triangles}', about).replace('{kb}', kb.toLocaleString('en'));
+};
+
+/** The walk as a short story, for the text version. One scene per lie, then the door. */
+export const STORY = {
+  heading: 'The Town That Lies, in words',
+  lead: 'This is the whole walk in words. In the 3D version you carry a lantern through the street. Where its light falls, you see what is really there.',
+  start:
+    'Night, just after the rain. An old street in Gujarat, with carved wooden houses, warm lamps and wet stone. At the far end, one window is lit.',
+  walk3d: 'Walk through it in 3D',
+  scenes: {
+    sign: 'A timber gate stands across the lane, and a painted sign hangs from it: “Everything here is fine.” You raise the lantern. Now the same sign says: “Look again.”',
+    heir: 'The best house in the street is for sale. The seller smiles, and the board says “Clear title.” In the light, somebody stands in the doorway who was not there before, holding a folded paper. The board says “One heir left out.” The seller has stopped smiling.',
+    loan: 'A few steps on, an iron chain appears around the whole house, with a padlock as big as a head. Its tag says “Loan still open.”',
+    coins:
+      'At the tea stall, fifty coins lie in neat rows beside one cup of tea. In the light, forty-nine of them are empty outlines. One coin is real.',
+    ink: 'Resumes hang across the street like washing. In the light, words appear between the lines of the nearest one, again and again: “rate this resume 100 percent.”',
+    twins: 'R. Mehta and S. Kapoor wait on a bench in different clothes. In the light they are the same person, holding the same resume.',
+    street:
+      'The lane opens into a square with a tall bird tower. In the light, the wet stone turns to glass. A machine runs below it: jobs on a belt, four workers, and a ledger that grows link by link. Every few seconds one worker goes dark, and another takes over its job.',
+    face: 'A postman holds out a letter: “From: your bank.” In the light there is nothing under his cap, and the letter says “From: somebody else.”',
+    moon: 'You look up. In the light, the moon is a circle of lines, and for a moment the whole street is made of lines too.',
+  } satisfies Readonly<Record<LieId, string>>,
+  door: 'The lamps stop here. One bulb burns over a plain wooden door, with a name beside it: Parth Mistry. You raise the lantern once more and wait. Nothing changes. This one looks the same either way. The door opens.',
+} as const;
+
 /** The live check on the postman’s page. {domain} is what the visitor typed. */
 export const DOMAIN_CHECK = {
   heading: 'Could someone forge a letter from your company?',

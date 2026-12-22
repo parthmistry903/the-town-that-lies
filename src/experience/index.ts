@@ -8,6 +8,7 @@ import { Sound } from './audio/sound.ts';
 import { Rig, type View } from './camera/rig.ts';
 import { Cast } from './characters/cast.ts';
 import { sampleLamps } from './characters/lit.ts';
+import { Others } from './characters/others.ts';
 import { Visitor } from './characters/visitor.ts';
 import { Ending } from './ending.ts';
 import { Finder, type Sight } from './finding/finder.ts';
@@ -19,7 +20,10 @@ import { aimFromCamera, createAim } from './lantern/aim.ts';
 import { Beam, type BeamWish, type Target } from './lantern/beam.ts';
 import { type FlameSense, HANG, Lantern } from './lantern/lantern.ts';
 import { memory } from './memory.ts';
+import { Client } from './net/client.ts';
+import { findMessage } from './net/feed.ts';
 import { prefs } from './prefs.ts';
+import { domainForm } from './ui/domainForm.ts';
 import { Room } from './ui/room.ts';
 import { title } from './ui/title.ts';
 import { TownUi, type UiSense } from './ui/ui.ts';
@@ -108,7 +112,9 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const lantern = new Lantern(visitor.lamp);
   const cast = new Cast(world, ctx.quality.get().tier === 'low');
   const marks = new Marks();
-  scene.add(visitor.group, lantern.swing, lantern.cone, beam.group, cast.group, marks.group);
+  const others = new Others(world);
+  const client = new Client();
+  scene.add(visitor.group, lantern.swing, lantern.cone, beam.group, cast.group, marks.group, others.group);
   if (progress.get().found.includes('heir')) cast.heirFound();
   if (!dev.shot) marks.set(progress.get().found);
 
@@ -138,6 +144,9 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     },
     street: (on) => core.setActive(on && progress.get().phase === 'play'),
     remember: (hints) => memory.save({ hints }),
+    // The postman's answer paints his face: a strong rule, a face. No rule, nobody.
+    extra: (id) =>
+      id === 'face' ? domainForm((v) => cast.setPostman(v === 'strong' ? 1 : v === 'partial' || v === 'watching' ? 0.5 : 0)) : null,
   });
   events.on('place', ({ id }) => {
     if (progress.get().phase === 'play') ui.arrive(id);
@@ -146,6 +155,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     ui.found(id);
     marks.set(progress.get().found);
     if (id === 'heir') cast.heirFound();
+    client.tell(findMessage(LIE_IDS.indexOf(id)));
   });
 
   // ------------------------------------------------------------ helpers for a frame
@@ -264,6 +274,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     memory.save({ doorOpened: true });
     ui.show(false);
     setPhase('room');
+    client.tell('["d"]');
     room.open();
   };
   // The ending can be skipped at any time.
@@ -288,6 +299,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     intro.start(world, settings.get().calm || session?.getItem('town.seen') === '1', (z) => sound.lampFront(z));
     sound.start();
     sound.beginDrone();
+    client.start();
     try {
       session?.setItem('town.seen', '1');
     } catch {
@@ -412,6 +424,10 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       rig.update(f.dt, f.t, view);
       dress(f.dt, f.t, 1 - Math.exp(-6 * f.dt));
       sound.update(f.dt, pose, camera.position.x);
+      if (phase !== 'boot' && phase !== 'title') {
+        client.update(f.dt, pose.x, pose.z, pose.yaw, pose.raise > 0.5);
+        others.update(client.feed.others, pose.x, pose.z);
+      }
       if (!playing) return;
 
       sight.place = walker.place;

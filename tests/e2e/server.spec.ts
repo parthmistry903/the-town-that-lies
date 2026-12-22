@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { watch } from './helpers.ts';
 
 /** The real worker on this machine, with three real visitors. */
 const PORT = 8799;
@@ -36,6 +37,8 @@ const open = (origin = `http://localhost:${PORT}`) =>
     ws.onopen = () => ok({ ws, heard, closed: () => code });
     ws.onerror = () => no(new Error('refused'));
   });
+
+test.describe.configure({ mode: 'serial' });
 
 test('three visitors join, move, find, flood and leave', async () => {
   await expect
@@ -79,4 +82,36 @@ test('three visitors join, move, find, flood and leave', async () => {
   for (let i = 0; i < 400; i++) c.ws.send('["p",0,0,0,0]');
   await expect.poll(() => c.closed()).toBe(1008);
   b.ws.close();
+});
+
+test('the built site works under the strict headers, and two people see each other', async ({ browser }) => {
+  const url = `http://localhost:${PORT}/?dev&stub=world`;
+  await expect
+    .poll(
+      async () =>
+        fetch(url).then(
+          (r) => r.status,
+          () => 0,
+        ),
+      { timeout: 25_000 },
+    )
+    .toBe(200);
+  const headers = (await fetch(url)).headers;
+  expect(headers.get('content-security-policy')).toContain("default-src 'self'");
+  expect((await fetch(`http://localhost:${PORT}/no-such-street`)).status).toBe(404);
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const { problems } = watch(page);
+  const heard: string[] = [];
+  page.on('websocket', (ws) => ws.on('framereceived', (f) => heard.push(String(f.payload))));
+  await page.goto(url);
+  await page.waitForFunction(() => window.__town?.ready === true);
+  await page.locator('.title-start').click();
+  await expect.poll(() => heard.length, { timeout: 15_000 }).toBeGreaterThan(0);
+  const other = await open();
+  other.ws.send('["p",0,-1200,0,1]');
+  await expect.poll(() => heard.some((h) => h.includes('0,-1200,0,1')), { timeout: 5000 }).toBe(true);
+  other.ws.close();
+  expect(problems).toEqual([]);
+  await context.close();
 });

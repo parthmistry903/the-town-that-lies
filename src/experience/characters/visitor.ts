@@ -54,8 +54,7 @@ const rowAt = (v: number, i: 0 | 1 | 2 | 3): number => {
 };
 
 /** One piece of cloth, open at the front: a dark oval for the face, edges that overlap a little further down. */
-export const shawlGeometry = (): BufferGeometry => {
-  const rows = 44;
+export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
   const pos: number[] = [];
   const uv: number[] = [];
   const shade: number[] = [];
@@ -69,8 +68,8 @@ export const shawlGeometry = (): BufferGeometry => {
     // Half of the opening, as an angle. Widest at the eyes.
     const face = 0.92 * Math.exp(-(((y - 1.035) / 0.085) ** 2)) - 0.13 * smoothstep(0.98, 0.84, y);
     const loose = smoothstep(0.9, 0.05, y);
-    for (let s = 0; s <= SIDES; s++) {
-      const u = s / SIDES;
+    for (let s = 0; s <= sides; s++) {
+      const u = s / sides;
       // 0 is the front seam, PI the back.
       const a = lerp(face, Math.PI * 2 - face, u);
       const behind = 0.5 - 0.5 * Math.cos(a);
@@ -92,9 +91,9 @@ export const shawlGeometry = (): BufferGeometry => {
       shade.push(deep, deep, deep);
     }
   }
-  const n = SIDES + 1;
+  const n = sides + 1;
   for (let r = 0; r < rows; r++)
-    for (let s = 0; s < SIDES; s++) {
+    for (let s = 0; s < sides; s++) {
       const a = r * n + s;
       index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
     }

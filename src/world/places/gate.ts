@@ -162,13 +162,13 @@ const quilt = (b: MeshBuilder, x: number) => {
   const at = (u: number, v: number): [number, number, number] => [
     (u - cols / 2) * cell,
     2.52 - v * cell - 0.035 * Math.sin((u / cols) * Math.PI) - 0.012 * Math.sin(u * 2.1),
-    0.1 + 0.03 * Math.sin(u * 1.7 + v * 0.35) * (0.3 + v / rows),
+    0.15 + 0.075 * Math.sin(u * 1.9 + v * 0.3) * (0.45 + (0.8 * v) / rows),
   ];
   b.sway((p) => Math.min(0.8, Math.max(0, 2.4 - p.y) * 0.35));
   b.at(x, 0, 0, () => {
     const patch = (points: [number, number][], color: string) => {
       b.paint(MAT.cloth, color, 0.18);
-      const ids = points.map(([u, v]) => b.vertex(...at(u, v), 0.2 * Math.cos(u * 1.7), 0, 1));
+      const ids = points.map(([u, v]) => b.vertex(...at(u, v), -0.75 * Math.cos(u * 1.9 + v * 0.3), 0, 1));
       for (let i = 1; i < ids.length - 1; i++) b.tri(ids[0] as number, ids[i + 1] as number, ids[i] as number);
     };
     for (let r = 0; r < rows; r++)

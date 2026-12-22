@@ -117,6 +117,8 @@ export const teaStall = (b: MeshBuilder): void => {
     b.plane([x0, 0, -deep], [open.w, 0, 0], [0, open.h, 0], 0.45);
     b.plane([x0, 0, -0.2], [0, 0, -deep + 0.2], [0, open.h, 0], 0.45);
     b.plane([x1, 0, -deep], [0, 0, deep - 0.2], [0, open.h, 0], 0.45);
+    b.paint(MAT.stone, '#5a4a3c', 0.05);
+    b.plane([x0, 0.012, 0.02], [open.w, 0, 0], [0, 0, -deep - 0.02], 0.45);
     b.paint(MAT.wood, COLOR.woodDark, 0.1).grain('x');
     b.plane([x0, open.h, -0.2], [0, 0, -deep + 0.2], [open.w, 0, 0], 0.6);
     for (const s of [x0, x1]) b.at(s, 0, 0.02, () => b.box(0.14, open.h, 0.16, { bevel: 0.015 }));
@@ -212,32 +214,39 @@ export const teaStall = (b: MeshBuilder): void => {
   coins(b);
 };
 
+/** One coin, lying at the origin. */
+const coin = (b: MeshBuilder, k = 1) =>
+  b.lathe(
+    [
+      [0.042 * k, 0],
+      [0.042 * k, 0.013 * k],
+      [0.036 * k, 0.015 * k],
+      [0.033 * k, 0.0115 * k],
+      [0.016 * k, 0.011 * k],
+      [0, 0.016 * k],
+    ],
+    k > 1 ? 26 : 14,
+    30,
+  );
+
+/** Fifty of brass in the lie. In the light forty-nine are ash, and the real one stands up. */
 const coins = (b: MeshBuilder) => {
-  b.paint(MAT.brass, '#D3A24C', 0.12);
   COINS.forEach(([cx, cy, cz], i) => {
-    const real = i === COIN.real;
-    b.mode(real ? 'neutral' : 'lie').surface(real ? 'town' : 'chain');
-    b.sway(real ? null : () => i / 50);
-    b.crooked(
-      cx,
-      cy,
-      cz,
-      () =>
-        b.lathe(
-          [
-            [0.042, 0],
-            [0.042, 0.013],
-            [0.036, 0.015],
-            [0.033, 0.0115],
-            [0.016, 0.011],
-            [0, 0.016],
-          ],
-          14,
-          30,
-        ),
-      0.003,
-      1.5,
-    );
+    b.sway(() => i / 50);
+    b.paint(MAT.brass, '#D3A24C', 0.12);
+    b.mode('lie').surface('chain');
+    b.crooked(cx, cy, cz, () => coin(b), 0.003, 1.5);
+    if (i === COIN.real) return;
+    b.sway(null);
+    b.paint(MAT.stone, '#4a4844', 0.12);
+    b.mode('truth').surface('town');
+    b.crooked(cx, cy, cz, () => coin(b), 0.003, 1.5);
   });
+  const [x, y, z] = COINS[COIN.real] as V3;
+  b.sway(null);
+  b.paint(MAT.brass, '#F2B84B', 0);
+  b.mode('truth').surface('town');
+  // Turned to whoever stands at the counter
+  b.at(x, y + 0.1, z, () => b.at(0, 0, 0, () => coin(b, 2.1), { x: Math.PI / 2 - 0.25 }), { y: 0.95 });
   b.mode('neutral').surface('town').sway(null);
 };

@@ -159,6 +159,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     marks.set(progress.get().found);
     if (id === 'heir') cast.heirFound();
     client.tell(findMessage(LIE_IDS.indexOf(id)));
+    // A small tap in the hand, on phones that can.
+    if (core.usesTouch) navigator.vibrate?.(12);
   });
 
   // ------------------------------------------------------------ helpers for a frame

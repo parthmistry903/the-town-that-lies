@@ -90,6 +90,10 @@ export class InputCore {
     this.intent.touch = true;
   }
 
+  get usesTouch(): boolean {
+    return this.intent.touch;
+  }
+
   resize(width: number, height: number): void {
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);

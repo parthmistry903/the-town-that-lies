@@ -124,6 +124,21 @@ describe('the guided walk', () => {
   });
 });
 
+describe('arriving', () => {
+  it('a long scroll stops at a place that still hides something, once', () => {
+    const w = new Walker({ step() {}, place() {}, hidden: (id) => id === 'house' });
+    w.put(0, -15);
+    let still = 0;
+    for (let i = 0; i < 60 * 8; i++) {
+      w.update(DT, want({ along: 0.08 }), 0, null);
+      if (Math.hypot(w.pose.x - STAND.house[0], w.pose.z - STAND.house[1]) < 0.3) still++;
+    }
+    expect(still / 60).toBeGreaterThan(1);
+    expect(still / 60).toBeLessThan(2);
+    expect(w.pose.z).toBeLessThan(-32);
+  });
+});
+
 describe('places', () => {
   it('do not flicker at the edge', () => {
     const [x, z] = STAND.gate;

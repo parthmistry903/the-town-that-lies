@@ -4,8 +4,8 @@ import { clamp, lerp, smoothstep } from '../shared/math.ts';
 import { TIME } from '../shared/tokens.ts';
 import type { Rig } from './camera/rig.ts';
 
-const FROM = new Vector3(0, 9.5, 9);
-const LOOK = new Vector3(0, 0.6, -50);
+const FROM = new Vector3(0, 17, 13);
+const LOOK = new Vector3(0, 0, -44);
 const FADE = 1.6;
 
 /** From black: high above the street, the lamps come on one after another, the camera sinks down behind the visitor. */

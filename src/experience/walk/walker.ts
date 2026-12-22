@@ -13,6 +13,8 @@ export const WALK_FEEL = {
   /** The guided target never runs further ahead than this, so a wild scroll does not walk on for long. */
   lead: 7,
   stopZone: 0.8,
+  /** A stand with something hidden holds the walk this long after arriving. */
+  linger: 1.1,
   rejoin: 1.1,
   strideWalk: 0.62,
   strideRun: 0.85,
@@ -22,6 +24,8 @@ export const WALK_FEEL = {
 export interface WalkEvents {
   step(x: number, z: number, speed: number): void;
   place(id: PlaceId | null): void;
+  /** Is there still something to find here? */
+  hidden?(id: PlaceId): boolean;
 }
 
 const p = new Vector3();
@@ -45,6 +49,10 @@ export class Walker {
   private offZ = 0;
   private rejoin = 0;
   private stride = 0;
+  /** The stand that holds the walk, for how long still, and which ones have had their turn. */
+  private caught: PlaceId | null = null;
+  private linger = 0;
+  private readonly greeted = new Set<PlaceId>();
 
   constructor(events: WalkEvents) {
     this.events = events;
@@ -69,6 +77,8 @@ export class Walker {
       this.rejoin = 1;
     }
     this.basis = null;
+    this.caught = null;
+    this.greeted.clear();
     this.notePlace();
   }
 
@@ -153,11 +163,26 @@ export class Walker {
 
   private guidedWalk(dt: number, along: number): void {
     const o = this.pose;
-    if (along !== 0) {
+    if (this.caught) {
+      // Arrived? Then wait a moment, whatever the wheel says. People arrive instead of passing.
+      if (Math.abs(this.target - this.s) < 0.25) this.linger -= dt;
+      if (this.linger <= 0) this.caught = null;
+    } else if (along !== 0) {
       // Near a stand, scrolling takes twice the effort: people arrive instead of passing.
       let effort = 1;
       for (const id of PLACE_IDS) if (Math.abs(this.target - STAND_S[id]) < WALK_FEEL.stopZone) effort = 0.5;
+      const from = this.target;
       this.target = clamp(this.target + along * effort, this.s - WALK_FEEL.lead, this.s + WALK_FEEL.lead);
+      if (along > 0)
+        for (const id of PLACE_IDS) {
+          const at = STAND_S[id];
+          if (from >= at || this.target < at || this.greeted.has(id) || !this.events.hidden?.(id)) continue;
+          this.target = at;
+          this.caught = id;
+          this.linger = WALK_FEEL.linger;
+          this.greeted.add(id);
+          break;
+        }
       this.target = clamp(this.target, 0, PATH_LENGTH);
     }
     const want = clamp((this.target - this.s) * 4.5, -WALK_FEEL.guidedMax, WALK_FEEL.guidedMax);

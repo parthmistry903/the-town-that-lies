@@ -91,6 +91,14 @@ export class Rig {
     this.camera = camera;
   }
 
+  /** How far the picture has slid for the notebook, in screen units of -1..1: x to the left, y up. */
+  get slidX(): number {
+    return this.camera.aspect > 1 ? this.aside * 0.26 : 0;
+  }
+  get slidY(): number {
+    return this.camera.aspect > 1 ? 0 : this.aside * 0.4;
+  }
+
   /** The next frame jumps to where the camera should be. */
   cut(): void {
     this.fresh = true;

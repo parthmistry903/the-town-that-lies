@@ -70,6 +70,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const walker = new Walker({
     step: (x, z, speed) => events.emit('step', { x, z, speed, wet: world.wetness(x, z) }),
     place: (id) => events.emit('place', { id }),
+    hidden: (id) => LIE_IDS.some((l) => LIE_PLACE[l] === id && !progress.get().found.includes(l)),
   });
   const { pose } = walker;
   const beam = new Beam(ctx.quality.get().tier);
@@ -374,6 +375,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     if (hop.time > HOP * 2.6) hop = null;
   };
 
+  let anchorX = 0;
+  let anchorY = 0;
   let saveIn = 5;
   return {
     pose,
@@ -402,7 +405,13 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       }
 
       listOpen();
-      aimFromCamera(camera, intent.aim.x, intent.aim.y, aim);
+      // The picture slides for the notebook. A resting hand keeps lighting the same thing until it moves again.
+      if (intent.aimMoved < 0.1) {
+        const k = 1 - Math.exp(-7 * f.dt);
+        anchorX += (rig.slidX - anchorX) * k;
+        anchorY += (rig.slidY - anchorY) * k;
+      }
+      aimFromCamera(camera, intent.aim.x - rig.slidX + anchorX, intent.aim.y + rig.slidY - anchorY, aim);
       wish.raise = hold ? hold.on : intent.raise;
       wish.byKey = intent.byKey;
       wish.touch = intent.touch;

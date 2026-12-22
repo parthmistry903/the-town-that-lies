@@ -59,7 +59,8 @@ export const startApp = async (stage: HTMLElement, dev: DevFlags): Promise<void>
   let height = 1;
   const resize = () => {
     renderer.setPixelRatio(ctx.quality.get().pixelRatio);
-    composer.setSize(width, height, false);
+    renderer.setSize(width, height, false);
+    composer.setSize(width, height, ctx.quality.get().pixelRatio);
     mirror.resize(width, height, ctx.quality.get().pixelRatio);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -116,7 +117,7 @@ export const startApp = async (stage: HTMLElement, dev: DevFlags): Promise<void>
     const beam = revealUniforms.uBeam.value;
     const { x, y, z, w } = beam;
     beam.set(-1.1, -1, 1e4, 1);
-    composer.render(0);
+    composer.render();
     beam.set(x, y, z, w);
   };
 
@@ -154,7 +155,7 @@ export const startApp = async (stage: HTMLElement, dev: DevFlags): Promise<void>
       revealUniforms.uTime.value = f.t;
       for (const part of parts) part.update(f);
       mirror.render();
-      composer.render(f.dt);
+      composer.render();
       ms = performance.now() - t0;
       drawn++;
       if (governs()) {

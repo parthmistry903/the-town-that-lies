@@ -49,29 +49,37 @@ made.push(
 );
 export const PUDDLES: readonly Puddle[] = made;
 
-const n = (v: number) => {
-  const s = v.toFixed(3);
-  return s.includes('.') ? s : `${s}.`;
-};
-/**
- * The one formula for "how wet is it here", 0..1. Written once as shader text; the test runs the same text as
- * JavaScript and compares it with wetness() below, so feet and eyes never disagree.
- */
-const RAGGED = 'sin(x * 2.1 + sin(z * 1.7) * 1.3) * .5 + sin(z * 2.9 + sin(x * 2.3 + 1.) * 1.1) * .5';
-const BROAD = 'sin(x * .83 + sin(z * .41) * 1.9 + 2.) * sin(z * .57 + sin(x * .61) * 1.4)';
-export const WET_GLSL = /* glsl */ `
-float groundWet(float x, float z) {
-  float ragged = ${RAGGED};
-  float w = ${BROAD} * .55 + ragged * .12 - .12;
-  ${PUDDLES.map((p) => `w = max(w, 1. - (pow((x - (${n(p.x)})) / ${n(p.rx)}, 2.) + pow((z - (${n(p.z)})) / ${n(p.rz)}, 2.)) * .55 + ragged * .16);`).join('\n  ')}
-  return smoothstep(.02, .62, w);
-}
-`;
-
-export const wetness = (x: number, z: number): number => {
+/** How wet before the edge is drawn: above 1 deep inside a puddle, below 0 on dry stone. */
+const depth = (x: number, z: number): number => {
   const ragged = Math.sin(x * 2.1 + Math.sin(z * 1.7) * 1.3) * 0.5 + Math.sin(z * 2.9 + Math.sin(x * 2.3 + 1) * 1.1) * 0.5;
   let w = Math.sin(x * 0.83 + Math.sin(z * 0.41) * 1.9 + 2) * Math.sin(z * 0.57 + Math.sin(x * 0.61) * 1.4) * 0.55 + ragged * 0.12 - 0.12;
   for (const p of PUDDLES) w = Math.max(w, 1 - (((x - p.x) / p.rx) ** 2 + ((z - p.z) / p.rz) ** 2) * 0.55 + ragged * 0.16);
-  const t = Math.min(1, Math.max(0, (w - 0.02) / 0.6));
+  return w;
+};
+
+/** 0 dry .. 1 puddle. */
+export const wetness = (x: number, z: number): number => {
+  const t = Math.min(1, Math.max(0, (depth(x, z) - 0.02) / 0.6));
   return t * t * (3 - 2 * t);
 };
+
+/** The same thing as a small picture for the ground shader, so feet and eyes never disagree. */
+export const WET_MAP = { minX: -9.6, minZ: -97.6, width: 19.2, length: 108.8, columns: 96, rows: 544 } as const;
+/** Stored as a byte: -0.5 .. 1.5 */
+export const wetPixels = (): Uint8Array => {
+  const { minX, minZ, width, length, columns, rows } = WET_MAP;
+  const out = new Uint8Array(columns * rows);
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < columns; i++) {
+      const w = depth(minX + ((i + 0.5) / columns) * width, minZ + ((j + 0.5) / rows) * length);
+      out[j * columns + i] = Math.round(Math.min(1, Math.max(0, (w + 0.5) / 2)) * 255);
+    }
+  return out;
+};
+export const WET_GLSL = /* glsl */ `
+uniform sampler2D tWet;
+float groundWet(float x, float z) {
+  float w = texture2D(tWet, vec2((x + ${(-WET_MAP.minX).toFixed(1)}) / ${WET_MAP.width.toFixed(1)}, (z + ${(-WET_MAP.minZ).toFixed(1)}) / ${WET_MAP.length.toFixed(1)})).r * 2. - .5;
+  return smoothstep(.02, .62, w);
+}
+`;

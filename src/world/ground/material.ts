@@ -1,13 +1,34 @@
-import { CustomBlending, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, Vector3, Vector4 } from 'three';
+import {
+  CustomBlending,
+  DataTexture,
+  LinearFilter,
+  MeshStandardMaterial,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  RedFormat,
+  Vector3,
+  Vector4,
+} from 'three';
 import { mirrorUniforms } from '../../engine/mirror.ts';
 import type { Tier } from '../../shared/ids.ts';
 import { applyReveal } from '../../shared/reveal.ts';
 import { detailTexture, quietDoor, ROOM_LIGHT, SAFE_OUT, TOWN_VERTEX, TOWN_VERTEX_PARS, townUniforms } from '../materials/town.ts';
-import { WET_GLSL } from './puddles.ts';
+import { WET_GLSL, WET_MAP, wetPixels } from './puddles.ts';
 
 export const RINGS = 16;
 export const STREAKS = 6;
+let wetMap: DataTexture | null = null;
+const wetTexture = (): DataTexture => {
+  if (wetMap) return wetMap;
+  wetMap = new DataTexture(wetPixels(), WET_MAP.columns, WET_MAP.rows, RedFormat);
+  wetMap.minFilter = wetMap.magFilter = LinearFilter;
+  wetMap.unpackAlignment = 1;
+  wetMap.needsUpdate = true;
+  return wetMap;
+};
+
 export const groundUniforms = {
+  tWet: { value: null as DataTexture | null },
   /** x, z, birth time, strength */
   uRings: { value: Array.from({ length: RINGS }, () => new Vector4(0, 0, -100, 0)) },
   /** The nearest lamps, for the painted streaks of the low level: position, and colour times strength. */
@@ -223,6 +244,7 @@ const DETAIL: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3 };
 
 export const groundMaterial = (tier: Tier, square = false): MeshStandardMaterial => {
   townUniforms.tDetail.value = detailTexture();
+  groundUniforms.tWet.value = wetTexture();
   const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 });
   m.defines = { ...m.defines, TOWN_DETAIL: DETAIL[tier], ...(square ? { SQUARE: 1 } : {}) };
   if (square) {

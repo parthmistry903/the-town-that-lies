@@ -2,6 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, type Material, Mesh, MeshStanda
 import type { V3 } from '../../shared/layout.ts';
 import { applyReveal, markMesh, type RevealMode } from '../../shared/reveal.ts';
 import { LAMP_REACH, LAMPS, lampFalloff } from '../lamps.ts';
+import { withForce } from '../materials/force.ts';
 import { PLAIN_LIGHT, townUniforms } from '../materials/town.ts';
 import type { Atlas, Word } from './atlas.ts';
 
@@ -27,13 +28,19 @@ const n = new Vector3();
 const holder = new Object3D();
 
 /** Paint under the street lamps. The truth glows by itself, because lime light on dark letters is hard to read. */
-export const signMaterial = (atlas: Atlas, mode: RevealMode, force?: { value: number }, wave = false): MeshStandardMaterial => {
+export const signMaterial = (
+  atlas: Atlas,
+  mode: RevealMode,
+  force?: { value: number },
+  wave = false,
+  glow = 0.62,
+): MeshStandardMaterial => {
   const m = new MeshStandardMaterial({ map: atlas.texture, roughness: mode === 'truth' ? 0.5 : 0.72 });
   if (mode === 'truth') {
-    m.color.set('#555555');
+    m.color.set(glow > 0.3 ? '#555555' : '#ffffff');
     m.emissive.set('#ffffff');
     m.emissiveMap = atlas.texture;
-    m.emissiveIntensity = 0.62;
+    m.emissiveIntensity = glow;
   }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uLampFront: townUniforms.uLampFront, uLampGain: townUniforms.uLampGain });
@@ -63,22 +70,8 @@ export const signMaterial = (atlas: Atlas, mode: RevealMode, force?: { value: nu
   m.customProgramCacheKey = () => `sign:${mode}`;
   if (mode === 'neutral') applyReveal(m, mode, 0);
   else applyReveal(m, mode);
-  if (!force) return m;
   // This board can also change without the beam on it: it belongs to a lie somewhere else
-  const before = m.onBeforeCompile;
-  m.onBeforeCompile = (s, renderer) => {
-    before.call(m, s, renderer);
-    s.uniforms['uForce'] = force;
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uForce;').replace(
-      'float rvMask = revealMask(vRevealPos);',
-      wave
-        ? // uForce counts seconds, every sheet has its own moment
-          'float rvMask = max(revealMask(vRevealPos), smoothstep(vLag, vLag + .16, uForce) * step(.001, uForce));'
-        : 'float rvMask = max(revealMask(vRevealPos), clamp(uForce * 1.6 - .3 + (rvNoise(vRevealPos * 5.) - .5) * .5 * step(uForce, .99), 0., 1.) * step(.01, uForce));',
-    );
-  };
-  m.customProgramCacheKey = () => `sign:${mode}:force:${wave}`;
-  return m;
+  return force ? withForce(m, force, `sign:${mode}`, wave) : m;
 };
 
 /** Joins boards of one mode into one mesh. */

@@ -6,7 +6,7 @@ import { LOTS } from './lots.ts';
 import { MAT } from './materials/ids.ts';
 import { loanChain } from './places/chain.ts';
 import { lastHouse } from './places/door.ts';
-import { flanks, gate } from './places/gate.ts';
+import { flanks, gate, gateWindow } from './places/gate.ts';
 import { house } from './places/house.ts';
 import { life } from './places/life.ts';
 import { benchHouse, office } from './places/office.ts';
@@ -26,6 +26,7 @@ export const buildTown = (): MeshBuilder[] => {
   };
   add(1, flanks);
   add(2, gate);
+  add(20, (b) => gateWindow(b.surface('blocker')));
   add(3, houseForSale);
   add(4, lowWall);
   for (const l of LOTS) if (!SPECIAL.has(l.id)) add(l.seed, (b) => house(b, l));

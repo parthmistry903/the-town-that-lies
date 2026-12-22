@@ -1,5 +1,6 @@
 import { COLOR } from '../../shared/tokens.ts';
 import type { MeshBuilder, P3 } from '../kit/builder.ts';
+import * as F from '../kit/facade.ts';
 import { bicycle, dish, kite, pot, sack, washing, wire } from '../kit/street.ts';
 import { MAT } from '../materials/ids.ts';
 
@@ -73,5 +74,82 @@ export const firstLaneLife = (b: MeshBuilder): void => {
   wire(b, [2.2, 5.2, -12.2], [2.35, 5.0, -19.8], 0.3, 0.011, 10);
   wire(b, [-2.2, 5.5, -13.2], [-2.35, 5.3, -19.6], 0.25, 0.011, 10);
   wire(b, [-2.35, 5.3, -19.6], [4.0, 6.6, -20.7], 0.5, 0.009, 12);
+  // The side wall next to the house for sale, seen from the lane: a barred window, a pipe, baskets, a broom, a niche with pots
+  b.at(3.38, 0, -28.985, () => {
+    b.at(0.05, 4.35, 0.05, () => {
+      F.shutters(b, { w: 0.62, h: 0.85, color: '#7A5626', open: 0.7, lit: true, slats: 6 });
+      b.paint(MAT.plaster, '#5a4a44', 0.05);
+      b.at(0, -0.1, -0.03, () => b.box(0.95, 1.08, 0.04, { skip: ['back', 'front'] }));
+    });
+    b.at(0.05, 5.42, 0.02, () => F.tileRoof(b, { w: 1.15, d: 0.4, rise: 0.2, sag: 0.01 }));
+    b.paint(MAT.iron, '#5a5e66', 0.1);
+    b.tube(
+      [
+        [0.66, 7.6, 0.09],
+        [0.66, 2.4, 0.1],
+        [0.64, 0.3, 0.1],
+        [0.62, 0.12, 0.2],
+      ],
+      0.045,
+      8,
+    );
+    b.paint(MAT.wood, COLOR.woodMid, 0.1);
+    b.at(-0.05, 2.62, 0.13, () => b.box(1.1, 0.045, 0.26, { bevel: 0.008 }));
+    for (const x of [-0.42, 0.32]) b.at(x, 2.36, 0, () => F.bracket(b, { out: 0.2, h: 0.24, t: 0.04 }));
+    for (const [x, r, c] of [
+      [-0.42, 0.12, COLOR.terracotta],
+      [-0.14, 0.09, '#7d4a35'],
+      [0.12, 0.1, '#C98A2E'],
+      [0.34, 0.075, COLOR.terracotta],
+    ] as const)
+      b.at(x, 2.665, 0.13, () => pot(b, r, c));
+    // Flat baskets on nails
+    b.paint(MAT.fibre, '#B08A52', 0.14);
+    for (const [x, y, r] of [
+      [-0.36, 1.86, 0.24],
+      [0.2, 1.98, 0.18],
+      [0.24, 1.5, 0.21],
+    ] as const)
+      b.at(
+        x,
+        y,
+        0.03,
+        () =>
+          b.lathe(
+            [
+              [r, 0.05],
+              [r * 0.93, 0.06],
+              [r * 0.7, 0.025],
+              [r * 0.4, 0.012],
+              [0, 0.01],
+            ],
+            18,
+            60,
+          ),
+        { x: Math.PI / 2 },
+      );
+    // Red chillies drying on strings
+    for (let s = 0; s < 3; s++)
+      for (let i = 0; i < 9; i++) {
+        b.paint(MAT.fibre, i % 3 ? '#8E1F1A' : '#A8321E', 0.2);
+        b.at(
+          -0.56 + s * 0.09,
+          2.3 - i * 0.075,
+          0.05,
+          () =>
+            b.lathe(
+              [
+                [0, -0.07],
+                [0.017, -0.02],
+                [0.012, 0.015],
+                [0, 0.02],
+              ],
+              5,
+              90,
+            ),
+          { z: (i % 2 ? 1 : -1) * 0.5 },
+        );
+      }
+  });
   b.at(-1.95, 0.45, -18.4, () => pot(b, 0.16));
 };

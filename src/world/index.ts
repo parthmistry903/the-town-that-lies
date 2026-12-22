@@ -22,11 +22,12 @@ import { type Chunk, cut, packLive, sectionOf } from './kit/pack.ts';
 import { LAMPS, lampGain, lampLightAt } from './lamps.ts';
 import { liveLight } from './live.ts';
 import { loadSection } from './load.ts';
+import { withForce } from './materials/force.ts';
 import { LAMP_GAIN, townMaterial, townUniforms } from './materials/town.ts';
 import { truthLine, truthText } from './materials/truth.ts';
 import { chunkMesh } from './mesh.ts';
 import { lastLeaf } from './places/door.ts';
-import { gateSignFrame, SIGN_HINGE } from './places/gate.ts';
+import { FAKE_WINDOW, gateProps, gateSignFrame, gateWindow, SIGN_HINGE } from './places/gate.ts';
 import { firstLaneLife, OIL_LAMPS } from './places/life.ts';
 import { BALCONY_STRING } from './places/sale.ts';
 import { STRINGS } from './places/square.ts';
@@ -44,6 +45,8 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   const town = new Group();
   scene.add(town, createSky());
 
+  // The sign at the gate is wider than the beam. It turns as a whole while the light is on it, and the gate with it
+  const welcome = { value: 0 };
   const materials = () => {
     const { tier } = quality.get();
     return {
@@ -52,6 +55,8 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
       truth: townMaterial('truth', tier),
       chain: townMaterial('truth', tier, true),
       coins: townMaterial('lie', tier, true),
+      gateLie: withForce(townMaterial('lie', tier), welcome, 'gate:lie'),
+      gateTruth: withForce(townMaterial('truth', tier), welcome, 'gate:truth'),
       ground: groundMaterial(tier),
       square: groundMaterial(tier, true),
     };
@@ -61,15 +66,19 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   const dress = (mesh: Mesh) => {
     const [, mode, surface] = mesh.name.split('|') as [string, 'neutral' | 'lie' | 'truth', string];
     mesh.material =
-      surface === 'chain'
+      surface === 'gate'
         ? mode === 'lie'
-          ? paint.coins
-          : paint.chain
-        : surface === 'town'
-          ? paint[mode]
-          : surface === 'square'
-            ? paint.square
-            : paint.ground;
+          ? paint.gateLie
+          : paint.gateTruth
+        : surface === 'chain'
+          ? mode === 'lie'
+            ? paint.coins
+            : paint.chain
+          : surface === 'town'
+            ? paint[mode]
+            : surface === 'square'
+              ? paint.square
+              : paint.ground;
     if (surface === 'square') mesh.renderOrder = -10;
   };
 
@@ -144,6 +153,19 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
 
   const extras = new MeshBuilder(mulberry32(33));
   firstLaneLife(extras);
+  extras.mode('lie').surface('gate');
+  gateWindow(extras);
+  extras.mode('truth');
+  gateProps(extras);
+  extras.mode('neutral').surface('town');
+  town.add(
+    signMesh(
+      atlas,
+      [{ word: 'fakeWindow', mode: 'truth', pos: FAKE_WINDOW.pos, yaw: Math.PI, w: FAKE_WINDOW.w, h: FAKE_WINDOW.h }],
+      'truth',
+      signMaterial(atlas, 'truth', welcome, false, 0.12),
+    ),
+  );
   show(cut([extras]).map((raw) => packLive(raw, liveLight())));
 
   // The two leaves of the last door
@@ -203,8 +225,6 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   );
   const face = new Vector3(...FOCUS.face);
   const heir = new Vector3(...FOCUS.heir);
-  // The sign at the gate is wider than the beam. It turns as a whole while the light is on it
-  const welcome = { value: 0 };
   const sign = new Vector3(...FOCUS.sign);
   const gateSign = new Group();
   gateSign.position.set(0, SIGN_HINGE, BOARDS.gateSign.pos[2]);

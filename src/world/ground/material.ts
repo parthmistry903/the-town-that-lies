@@ -127,7 +127,11 @@ void groundSurface(vec3 p, inout vec3 col) {
   float px = max(fwidth(q.x), fwidth(q.y));
   gJoint = 1. - smoothstep(.002, .009 + px, stone.z + (d.r - .5) * .012);
   gJoint *= 1. - smoothstep(.02, .14, px) * .7;
-  col *= mix(.5, 1.5, stone.w) * mix(.6, 1.2, stain) * mix(.8, 1.1, d.r);
+  // No two slabs from the same quarry: light, dark, reddish, bluish, a few much newer than the rest
+  float quarry = gHash(vec2(stone.w * 57., 3.));
+  col *= mix(.34, 1.62, stone.w) * mix(.6, 1.2, stain) * mix(.72, 1.14, d.r);
+  col *= mix(vec3(1.16, .96, .82), vec3(.84, .98, 1.14), quarry);
+  col *= 1. + .55 * step(.93, quarry);
   col *= mix(vec3(1.), vec3(1.07, 1., .9), gHash(vec2(stone.w * 91., 1.)));
   col = mix(col, col * .5, gJoint);
   // Water makes stone darker
@@ -257,6 +261,15 @@ const GLASS = /* glsl */ `
 #endif
 `;
 
+/**
+ * The flame of the lantern lights the wet stone but leaves no glare on it: the mirror already shows the flame itself,
+ * and a second, brighter oval next to it looked like a fault. Only the point light, which comes first.
+ */
+const MATT_FLAME = REACHING_LIGHTS.replace(
+  /if \(directLight\.visible\) (RE_Direct\([^;]*;)/,
+  'if (directLight.visible) { vec3 before = reflectedLight.directSpecular; $1 reflectedLight.directSpecular = before; }',
+);
+
 const DETAIL: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3 };
 
 export const groundMaterial = (tier: Tier, square = false): MeshStandardMaterial => {
@@ -284,7 +297,7 @@ export const groundMaterial = (tier: Tier, square = false): MeshStandardMaterial
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNormal, 0.)).xyz);')
       .replace('#include <emissivemap_fragment>', `${GROUND_TRUTH}\n#include <emissivemap_fragment>`)
       .replace('#include <lights_fragment_end>', `${PLAIN_LIGHT}\n#include <lights_fragment_end>\n${GROUND_LIGHT}`)
-      .replace('#include <lights_fragment_begin>', REACHING_LIGHTS)
+      .replace('#include <lights_fragment_begin>', MATT_FLAME)
       .replace('#include <opaque_fragment>', `${GLASS}\n${SAFE_OUT}`);
   };
   m.customProgramCacheKey = () => 'ground';

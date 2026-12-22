@@ -78,13 +78,69 @@ export const gate = (b: MeshBuilder): void => {
     b.at(0, 4.62, 0.12, () => {
       const windows = [-1.15, 1.15].map((x) => ({ x, y: 0.55, w: 0.8, h: 0.95 }));
       F.wall(b, { w: 5.3, h: 1.85, color: PLASTER.rose, openings: windows, foot: 0, sides: 1.5, bulge: 0.02 });
-      windows.forEach((o, i) => {
-        b.at(o.x, o.y, 0, () => F.shutters(b, { w: o.w, h: o.h, color: '#35437A', open: i ? 0.35 : 0.8, lit: i === 0, slats: 7 }));
-      });
+      const right = windows[1] as F.Opening;
+      b.at(right.x, right.y, 0, () => F.shutters(b, { w: right.w, h: right.h, color: '#35437A', open: 0.35, lit: false, slats: 7 }));
       b.at(0, 0.62, 0.0, () => F.lattice(b, { w: 0.8, h: 0.8, pattern: 1, color: wood }));
       roof(b, 5.3, 1.85, 0, 1.6);
     });
   });
+};
+
+/** The friendly lit window over the sign. The bake sees it as a source of light, the browser draws it as a lie. */
+export const gateWindow = (b: MeshBuilder): void => {
+  b.at(-1.15, 4.62 + 0.55, GATE_Z + 0.12, () => F.shutters(b, { w: 0.8, h: 0.95, color: '#35437A', open: 0.8, lit: true, slats: 7 }));
+};
+/** What it is: a window painted on a wall. The words canvas paints it. */
+export const FAKE_WINDOW = { pos: [-1.15, 5.65, GATE_Z + 0.19] as const, w: 1.62, h: 1.5 };
+
+/** What holds the proud right post: a crack from top to bottom, two raw props, rope, a wedge. */
+export const gateProps = (b: MeshBuilder): void => {
+  const front = GATE_Z + 0.29;
+  b.paint(MAT.wood, '#050302', 0);
+  const jag = [0, 0.05, -0.03, 0.06, -0.02, 0.07, 0.0, 0.05, -0.05, 0.02, -0.04, 0.03];
+  const left: [number, number][] = [];
+  const right: [number, number][] = [];
+  jag.forEach((x, i) => {
+    const t = i / (jag.length - 1);
+    const wide = 0.008 + 0.034 * Math.sin(t * Math.PI) ** 0.7;
+    left.push([x - wide, 0.6 + t * 3.2]);
+    right.push([x + wide, 0.6 + t * 3.2 + 0.03]);
+  });
+  b.at(2.36, 0, front - 0.005, () => b.extrude([...right, ...left.reverse()], 0.012, { back: false }));
+  // Splinters along it
+  b.paint(MAT.wood, '#B98C58', 0.2);
+  for (let i = 0; i < 9; i++)
+    b.at(2.3 + (i % 2) * 0.13, 0.85 + i * 0.32, front, () => b.box(0.02, 0.2, 0.05, { maxEdge: 9 }), {
+      z: (i % 2 ? -1 : 1) * 0.35,
+      x: 0.25,
+    });
+  // Raw new timber leaning against old carving
+  const prop = (x0: number, z0: number, x1: number, y1: number, z1: number) => {
+    const run = Math.hypot(x1 - x0, z1 - z0);
+    const len = Math.hypot(run, y1);
+    b.paint(MAT.wood, '#C29A64', 0.08);
+    b.at(x0, 0, z0, () => b.box(0.15, len, 0.13, { bevel: 0.012, grain: 'y' }), {
+      y: Math.atan2(x1 - x0, z1 - z0),
+      x: Math.atan2(run, y1),
+    });
+    b.paint(MAT.stone, '#6d655c', 0.1);
+    b.at(x0, 0, z0, () => b.box(0.36, 0.09, 0.32, { bevel: 0.015 }));
+  };
+  prop(1.62, -3.55, 2.2, 3.35, front + 0.02);
+  prop(2.3, -3.3, 2.42, 2.45, front + 0.02);
+  b.paint(MAT.wood, '#A87F4C', 0.1);
+  b.crooked(2.38, 2.42, front + 0.05, () => b.box(0.72, 0.12, 0.07, { bevel: 0.01, grain: 'x' }), 0.01, 4);
+  // Rope, wound round and round
+  b.paint(MAT.fibre, '#B59A6A', 0.12);
+  for (let i = 0; i < 5; i++)
+    b.tube(
+      Array.from({ length: 13 }, (_, k): [number, number, number] => {
+        const a = (k / 12) * Math.PI;
+        return [2.38 - Math.cos(a) * 0.31, 1.72 + i * 0.042 + Math.sin(k + i) * 0.006, front - 0.2 + Math.sin(a) * 0.3];
+      }),
+      0.02,
+      5,
+    );
 };
 
 /** Wooden frame and two chains. It hangs from the lintel and swings, so it is built on its own. */

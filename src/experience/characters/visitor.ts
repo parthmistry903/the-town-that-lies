@@ -147,7 +147,9 @@ const WOOL = {
       float h = ltNoise(w * 60.) + ltNoise(w * 150.) * .5;
       float hx = ltNoise((w + vec2(e, 0.)) * 60.) + ltNoise((w + vec2(e, 0.)) * 150.) * .5;
       float hy = ltNoise((w + vec2(0., e)) * 60.) + ltNoise((w + vec2(0., e)) * 150.) * .5;
-      normal = normalize(normal + (vec3(hx - h, hy - h, 0.)) * .28);
+      // Less relief where the cloth turns away, or the outline sparkles
+      float facing = clamp(dot(normal, normalize(vViewPosition)) * 1.6, 0., 1.);
+      normal = normalize(normal + (vec3(hx - h, hy - h, 0.)) * .28 * facing);
     }`,
   // Loose fibres catch the light at the outline: moon from above, lamps from their side
   rim: /* glsl */ `
@@ -155,16 +157,28 @@ const WOOL = {
       float edge = pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.6);
       vec3 upV = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
       vec3 lampV = normalize((viewMatrix * vec4(uLampDir, 0.)).xyz);
-      totalEmissiveRadiance += edge * (vec3(.08, .12, .21) * (.45 + .55 * max(dot(normal, upV), 0.)) + uLampColor * 1.7 * max(dot(normal, lampV) + .5, 0.));
+      totalEmissiveRadiance += min(vec3(.5), edge * (vec3(.08, .12, .21) * (.45 + .55 * max(dot(normal, upV), 0.)) + uLampColor * 1.7 * max(dot(normal, lampV) + .5, 0.)));
     }`,
 } as const;
 
 /** The staff bends over to the side, so the lantern hangs beside it and can be seen from behind. */
 const CROOK = 0.17;
+/** Raised, the lantern is held out to the side, clear of the hood. */
+export const SIDE = 0.17;
 
 const a3 = new Vector3();
 const b3 = new Vector3();
 const UP = new Vector3(0, 1, 0);
+
+const elbow = new Vector3();
+/** Lays a one metre long piece of cloth between two points. */
+const stretch = (piece: Mesh, from: Vector3, to: Vector3, more: number): void => {
+  b3.copy(to).sub(from);
+  const long = b3.length();
+  piece.position.copy(from);
+  piece.scale.set(1, Math.max(0.05, long + more), 1);
+  piece.quaternion.setFromUnitVectors(UP, b3.divideScalar(long || 1));
+};
 
 export class Visitor {
   readonly group = new Group();
@@ -175,6 +189,8 @@ export class Visitor {
   private readonly feet: Mesh[] = [];
   private readonly staff: Mesh;
   private readonly sleeve: Mesh;
+  private readonly forearm: Mesh;
+  private readonly joint: Mesh;
   private readonly hand: Mesh;
   private readonly move = { uDrag: { value: new Vector3() }, uHood: { value: 0 }, uBreath: { value: 0 }, uLift: { value: 0 } };
   private lastYaw = 0;
@@ -204,7 +220,7 @@ export class Visitor {
         color: WOOL.color,
         normal: WOOL.normal,
         emissive: WOOL.rim,
-        wrap: 0.1,
+        wrap: 0.2,
       }),
       'neutral',
       0.1,
@@ -254,8 +270,10 @@ export class Visitor {
       0.1,
     );
     // From the shoulder (origin) along +Y, one metre long; stretched to the hand every frame.
-    this.sleeve = new Mesh(new CylinderGeometry(0.062, 0.135, 1, 18, 8, true).translate(0, 0.5, 0), cuff);
-    this.sleeve.castShadow = true;
+    this.sleeve = new Mesh(new CylinderGeometry(0.098, 0.13, 1, 18, 8, true).translate(0, 0.5, 0), cuff);
+    this.forearm = new Mesh(new CylinderGeometry(0.05, 0.1, 1, 18, 8, true).translate(0, 0.5, 0), cuff);
+    this.joint = new Mesh(new SphereGeometry(0.103, 16, 12), cuff);
+    this.sleeve.castShadow = this.forearm.castShadow = true;
     const skin = applyReveal(lit(new MeshStandardMaterial({ color: '#c08a60', roughness: 0.6 }), this.lamp, { wrap: 0.3 }), 'neutral', 0.1);
     this.hand = new Mesh(new SphereGeometry(0.041, 12, 10).scale(1, 1.3, 1), skin);
     // Heels under the hem
@@ -265,7 +283,7 @@ export class Visitor {
       foot.castShadow = true;
       this.feet.push(foot);
     }
-    this.group.add(...this.feet, this.body, this.staff, this.sleeve, this.hand, blob(0.62, 0.6));
+    this.group.add(...this.feet, this.body, this.staff, this.sleeve, this.forearm, this.joint, this.hand, blob(0.62, 0.6));
   }
 
   /** @param flame where the lantern's flame hangs, in the visitor's own space */
@@ -305,8 +323,8 @@ export class Visitor {
     move.uBreath.value = Math.sin(t * 1.7) * 0.012;
 
     // The staff ends right above the flame. Its foot trails behind when low and lifts when raised.
-    const tip = this.tip.set(flame.x, flame.y + hang, flame.z);
-    const foot = a3.set(lerp(0.17, 0.13, pose.raise), 0, lerp(0.6, 0.14, pose.raise));
+    const tip = this.tip.set(flame.x + SIDE * pose.raise, flame.y + hang, flame.z);
+    const foot = a3.set(lerp(0.17, 0.4, pose.raise), 0, lerp(0.6, 0.1, pose.raise));
     // Keep the length: find the height of the foot.
     const flat = (tip.x - CROOK - foot.x) ** 2 + (tip.z + 0.02 - foot.z) ** 2;
     foot.y = tip.y - Math.sqrt(Math.max(0.2, 1.405 ** 2 - flat));
@@ -316,15 +334,18 @@ export class Visitor {
       .normalize();
     this.staff.quaternion.setFromUnitVectors(UP, b3);
 
-    const grip = lerp(0.98, 0.74, pose.raise);
+    const grip = lerp(0.98, 0.6, pose.raise);
     this.hand.position.copy(foot).addScaledVector(b3, grip);
     this.hand.quaternion.copy(this.staff.quaternion);
-    // Shoulder to hand
-    const s = this.sleeve;
-    s.position.set(0.185 + 0.03 * pose.raise, 0.735 + 0.07 * pose.raise + body.position.y, -0.02 * pose.raise);
-    b3.copy(this.hand.position).sub(s.position);
-    const long = b3.length();
-    s.scale.set(1, Math.max(0.05, long - 0.02), 1);
-    s.quaternion.setFromUnitVectors(UP, b3.divideScalar(long || 1));
+    // Shoulder to elbow, elbow to hand: a bent arm under the cloth
+    const bob = body.position.y;
+    a3.set(0.17 + 0.03 * pose.raise, 0.75 + 0.04 * pose.raise + bob, 0);
+    elbow.lerpVectors(a3, this.hand.position, 0.5);
+    elbow.x += lerp(0.05, 0.13, pose.raise);
+    elbow.y -= lerp(0.05, 0.1, pose.raise);
+    elbow.z += 0.04;
+    this.joint.position.copy(elbow);
+    stretch(this.sleeve, a3, elbow, 0.05);
+    stretch(this.forearm, elbow, this.hand.position, -0.02);
   }
 }

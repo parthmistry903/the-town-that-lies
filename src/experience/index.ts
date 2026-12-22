@@ -230,7 +230,9 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     const dz = beam.flame.z - pose.z;
     flameHere.set(dx * c - dz * s, beam.flame.y - beam.lift, dx * s + dz * c);
     visitor.update(dt, t, pose, flameHere, HANG, beam.lift);
-    hook.set(beam.flame.x, beam.flame.y + HANG, beam.flame.z);
+    // The lantern hangs from the end of the staff, wherever the arm holds it.
+    hook.copy(visitor.tip);
+    hook.set(pose.x + hook.x * c + hook.z * s, hook.y + beam.lift, pose.z - hook.x * s + hook.z * c);
     cast.update(dt, t, pose.x, pose.z, camera.position.x, camera.position.z);
     marks.update(t);
     pigeons.update(dt, t, pose.x, pose.z);

@@ -217,6 +217,14 @@ export const ROOM = {
   back: 'Go back outside',
   copy: 'Copy my result',
   copied: 'Copied',
+  resultCopyFailed: 'Copying was blocked. Here it is:',
+  demo: 'Open the demo',
+  story: 'See how it works',
+  code: 'See the code',
+  resume: 'Resume',
+  github: 'GitHub',
+  linkedin: 'LinkedIn',
+  email: 'Email',
   share: 'I found {n} of {total} lies in The Town That Lies.',
 } as const;
 

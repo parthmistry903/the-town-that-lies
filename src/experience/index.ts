@@ -9,6 +9,7 @@ import { Rig, type View } from './camera/rig.ts';
 import { Cast } from './characters/cast.ts';
 import { sampleLamps } from './characters/lit.ts';
 import { Visitor } from './characters/visitor.ts';
+import { Ending } from './ending.ts';
 import { Finder, type Sight } from './finding/finder.ts';
 import { Marks } from './finding/marks.ts';
 import { safeBox } from './finding/saved.ts';
@@ -19,6 +20,7 @@ import { Beam, type BeamWish, type Target } from './lantern/beam.ts';
 import { type FlameSense, HANG, Lantern } from './lantern/lantern.ts';
 import { memory } from './memory.ts';
 import { prefs } from './prefs.ts';
+import { Room } from './ui/room.ts';
 import { title } from './ui/title.ts';
 import { TownUi, type UiSense } from './ui/ui.ts';
 import { Walker } from './walk/walker.ts';
@@ -96,6 +98,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       doorTested: () => {
         tested++;
         events.emit('door', { stage: 'tested' });
+        enterDoor();
       },
     },
     progress.get().found,
@@ -191,8 +194,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     const s = Math.sin(pose.yaw);
     const dx = beam.flame.x - pose.x;
     const dz = beam.flame.z - pose.z;
-    flameHere.set(dx * c - dz * s, beam.flame.y, dx * s + dz * c);
-    visitor.update(dt, t, pose, flameHere, HANG);
+    flameHere.set(dx * c - dz * s, beam.flame.y - beam.lift, dx * s + dz * c);
+    visitor.update(dt, t, pose, flameHere, HANG, beam.lift);
     hook.set(beam.flame.x, beam.flame.y + HANG, beam.flame.z);
     cast.update(dt, t, pose.x, pose.z, camera.position.x, camera.position.z);
     marks.update(t);
@@ -221,6 +224,62 @@ export const createExperience: CreateExperience = async (ctx, world) => {
 
   let startedByKey = true;
   let wasUp = false;
+  // ------------------------------------------------------------ the last door and the room behind it
+
+  const room = new Room({
+    visit: () => ({ found: progress.get().found, seconds: memory.data.time }),
+    back: () => {
+      setPhase('play');
+      events.emit('door', { stage: 'left' });
+      walker.put(...STAND.door, Math.PI);
+      rig.cut();
+      core.setActive(true);
+      ui.show(true);
+      canvas.focus({ preventScroll: true });
+    },
+  });
+  const ending = new Ending({
+    hush: (s) => sound.hush(s),
+    melody: () => sound.wholeMelody(),
+    creak: () => sound.door(),
+    say: (line) => ui.door(line),
+    lower: () => {
+      hold = { on: false, aim: 'door' };
+    },
+    stage: (stage) => events.emit('door', { stage }),
+  });
+  const enterDoor = (): void => {
+    setPhase('door');
+    core.setActive(false);
+    ui.quiet();
+    hold = { on: true, aim: 'door' };
+    ending.start(pose.z, progress.get().doorOpened);
+  };
+  const enterRoom = (): void => {
+    ending.stop(rig);
+    hold = null;
+    beam.lift = 0;
+    world.setDoor(1);
+    progress.set({ doorOpened: true });
+    memory.save({ doorOpened: true });
+    ui.show(false);
+    setPhase('room');
+    room.open();
+  };
+  // The ending can be skipped at any time.
+  const skip = (e: Event): void => {
+    if (progress.get().phase !== 'door') return;
+    if (e instanceof KeyboardEvent && e.key !== 'Escape') return;
+    events.emit('door', { stage: 'entered' });
+    enterRoom();
+  };
+  addEventListener('keydown', skip);
+  canvas.addEventListener('pointerdown', skip);
+  if (progress.get().doorOpened) world.setDoor(1);
+  events.on('place', ({ id }) => {
+    if (id !== 'door') finder.rearmDoor();
+  });
+
   const session = safeBox('sessionStorage');
   const begin = (): void => {
     if (progress.get().phase === 'intro' || progress.get().phase === 'play') return;
@@ -318,6 +377,17 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       const playing = phase === 'play';
       if (playing && !hop) walker.update(f.dt, intent, rig.yaw, beam.face);
       changePlace(f.dt);
+      if (phase === 'door') {
+        const arrived = ending.update(f.dt, world, rig);
+        pose.x *= Math.exp(-3 * f.dt);
+        pose.z = ending.z;
+        pose.yaw *= Math.exp(-4 * f.dt);
+        pose.speed = ending.speed;
+        beam.lift = ending.lift;
+        ui.captions.update(f.dt);
+        ui.write();
+        if (arrived) enterRoom();
+      }
 
       listOpen();
       aimFromCamera(camera, intent.aim.x, intent.aim.y, aim);
@@ -349,6 +419,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       sight.moonAngle = up ? (Math.acos(Math.min(1, beam.dir.dot(MOON))) * 180) / Math.PI : Number.POSITIVE_INFINITY;
       sight.door = revealAt(p.set(...DOOR_FOCUS));
       finder.update(f.dt, sight);
+      // The last door has just begun: from here on it is quiet.
+      if (progress.get().phase !== 'play') return;
 
       if (focused && onScreen(focused)) ui.ring(p.x, p.y, focusAmount);
       else ui.ring(0, 0, 0);

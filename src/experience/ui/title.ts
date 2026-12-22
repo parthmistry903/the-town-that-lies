@@ -1,5 +1,6 @@
 import { FALLBACK, TITLE } from '../../content/copy.ts';
 import { parseDevFlags } from '../../shared/dev.ts';
+import { memory } from '../memory.ts';
 import { prefs } from '../prefs.ts';
 import { el } from './dom.ts';
 
@@ -49,6 +50,16 @@ export const mountTitle = (): void => {
     return;
   }
   const page = root;
+  // /#room opens the last room at once. The town loads behind it.
+  if (location.hash === '#room') {
+    page.setAttribute('inert', '');
+    void import('./room.ts').then(({ Room }) =>
+      new Room({
+        visit: () => ({ found: memory.data.found, seconds: memory.data.time }),
+        back: () => page.removeAttribute('inert'),
+      }).open(),
+    );
+  }
   button = page.querySelector<HTMLButtonElement>('.title-start');
   const words = page.querySelector<HTMLElement>('.title-words');
   const sound = page.querySelector<HTMLButtonElement>('.title-sound');

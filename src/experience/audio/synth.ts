@@ -352,3 +352,15 @@ export const impulse = (): [Samples, Samples] => {
   };
   return [side(1, 0.017, 0.041), side(2, 0.021, 0.036)];
 };
+
+/** The reverb only accepts the browser's own sample rate. Straight lines between samples are good enough for an echo. */
+export const resample = (x: Samples, to: number): Samples => {
+  if (to === RATE) return x;
+  const out = new Float32Array(Math.floor((x.length * to) / RATE));
+  for (let i = 0; i < out.length; i++) {
+    const at = (i * RATE) / to;
+    const k = Math.floor(at);
+    out[i] = (x[k] ?? 0) + ((x[k + 1] ?? 0) - (x[k] ?? 0)) * (at - k);
+  }
+  return out;
+};

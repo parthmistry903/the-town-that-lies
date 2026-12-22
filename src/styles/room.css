@@ -1,0 +1,86 @@
+/* A page in a warm room. The picture of the room stays behind it, dark enough to read on. */
+.room {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: radial-gradient(90% 60% at 50% 0%, rgb(58 34 17 / 0.9), rgb(18 11 7 / 0.965) 70%), #120b07;
+  background-color: rgb(18 11 7 / 0.9);
+  color: #ecdfc9;
+  font-size: 18px;
+  animation: room-in 0.9s ease-out;
+}
+@keyframes room-in {
+  from {
+    opacity: 0;
+  }
+}
+html[data-calm="true"] .room {
+  animation: none;
+}
+.room-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: clamp(48px, 10vh, 110px) var(--edge) calc(var(--edge-bottom) + 60px);
+}
+.room h1 {
+  margin: 0 0 20px;
+  color: #fff3dc;
+  font: 400 clamp(38px, 6.4vw, 66px) / 1.04 var(--font-sign);
+  text-wrap: balance;
+}
+.room h1:focus {
+  outline: none;
+}
+.room .lead {
+  max-width: 32em;
+  font-size: clamp(19px, 2vw, 22px);
+  line-height: 1.45;
+}
+.room h2 {
+  margin: 64px 0 14px;
+  color: #fff3dc;
+  font: 400 clamp(27px, 3.6vw, 36px) / 1.1 var(--font-sign);
+}
+.room h3 {
+  margin: 30px 0 4px;
+  color: #fff3dc;
+  font-size: 22px;
+}
+.room p {
+  margin: 0 0 10px;
+}
+/* What works and what does not: the same list, the same size, the same weight. */
+.results {
+  list-style: none;
+  margin: 14px 0;
+  padding: 0;
+  font-size: 19px;
+  line-height: 1.42;
+}
+.results li {
+  padding: 12px 0;
+  border-top: 1px solid rgb(236 223 201 / 0.22);
+}
+.results strong {
+  color: #fff3dc;
+}
+.room .links a {
+  color: #fff3dc;
+}
+.room .links a:hover {
+  color: var(--lime);
+}
+.room .copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+.room .copy span {
+  overflow-wrap: anywhere;
+}
+.room .primary {
+  margin-top: 46px;
+}

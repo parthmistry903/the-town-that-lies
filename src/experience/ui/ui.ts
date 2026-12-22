@@ -121,6 +121,7 @@ export class TownUi {
   }
 
   show(on: boolean): void {
+    this.root.classList.remove('quiet');
     this.root.classList.toggle('on', on);
     this.root.toggleAttribute('inert', !on);
     if (!on) {
@@ -194,18 +195,34 @@ export class TownUi {
     )
       this.notebook.close();
 
+    this.write();
+    const hint = this.captions.text ? null : this.hintText(s);
+    if (hint !== this.shownHint) {
+      this.shownHint = hint;
+      if (hint) this.hint.textContent = hint;
+      this.hint.classList.toggle('on', hint !== null);
+    }
+  }
+
+  /** Nothing but the picture and one line: for the last door. */
+  quiet(): void {
+    this.root.classList.add('quiet');
+    this.notebook.close();
+    this.coming = null;
+    this.captions.clear();
+    this.ring(0, 0, 0);
+    this.shownHint = null;
+    this.hint.classList.remove('on');
+  }
+
+  /** Puts the current caption on the screen. */
+  write(): void {
     const { text } = this.captions;
     if (text !== this.shownLine) {
       this.shownLine = text;
       // The old words stay while they fade out.
       if (text) this.line.textContent = text;
       this.line.classList.toggle('on', text !== null);
-    }
-    const hint = text ? null : this.hintText(s);
-    if (hint !== this.shownHint) {
-      this.shownHint = hint;
-      if (hint) this.hint.textContent = hint;
-      this.hint.classList.toggle('on', hint !== null);
     }
   }
 

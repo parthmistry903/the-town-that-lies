@@ -243,15 +243,19 @@ export class Sound {
     else void ctx.suspend();
   }
 
+  /** A browser that refuses sound still gets the whole town. */
   private create(): void {
     if (this.ctx) return;
-    let ctx: AudioContext;
     try {
-      ctx = new AudioContext({ latencyHint: 'interactive' });
-    } catch {
-      return;
+      this.ctx = new AudioContext({ latencyHint: 'interactive' });
+      this.build(this.ctx);
+    } catch (error) {
+      console.warn('No sound here:', error);
+      this.on = false;
     }
-    this.ctx = ctx;
+  }
+
+  private build(ctx: AudioContext): void {
     void ctx.resume();
 
     const squeeze = (threshold: number, ratio: number, attack: number, release: number) => {
@@ -263,14 +267,15 @@ export class Sound {
       return c;
     };
     const master = ctx.createGain();
+    master.gain.value = 1.5;
     master
       .connect(squeeze(-20, 2.2, 0.02, 0.3))
       .connect(squeeze(-4, 18, 0.002, 0.12))
       .connect(ctx.destination);
 
     const space = ctx.createConvolver();
-    const [l, r] = make.impulse();
-    const ir = ctx.createBuffer(2, l.length, make.RATE);
+    const [l, r] = make.impulse().map((x) => make.resample(x, ctx.sampleRate)) as [make.Samples, make.Samples];
+    const ir = ctx.createBuffer(2, l.length, ctx.sampleRate);
     ir.copyToChannel(l, 0);
     ir.copyToChannel(r, 1);
     space.buffer = ir;

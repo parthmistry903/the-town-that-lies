@@ -230,9 +230,9 @@ export class Visitor {
   }
 
   /** @param flame where the lantern's flame hangs, in the visitor's own space */
-  update(dt: number, t: number, pose: Readonly<PlayerPose>, flame: Vector3, hang: number): void {
+  update(dt: number, t: number, pose: Readonly<PlayerPose>, flame: Vector3, hang: number, lift = 0): void {
     const { group, body, move } = this;
-    group.position.set(pose.x, 0, pose.z);
+    group.position.set(pose.x, lift, pose.z);
     group.rotation.y = pose.yaw;
 
     const turned = angleDelta(this.lastYaw, pose.yaw);

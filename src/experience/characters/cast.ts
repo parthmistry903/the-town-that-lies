@@ -277,7 +277,7 @@ export class Cast {
     const map = made.paint.texture();
     const he = new Person(made.parts, map, lamp, 'neutral', 4.2, 'lie');
     he.addToHead(made.cap, lacquer(map, lamp, 'neutral'), 'neutral');
-    // No face: smooth, bare wood, as if nobody had painted it yet.
+    // No face: bare wood, sanded down to the grain.
     he.addToHead(made.empty, blank(this.postFace, map), 'truth').castShadow = false;
     he.group.add(blob(0.4, 0.4));
     this.place(he.group, 'postman');
@@ -316,14 +316,18 @@ const blank = (face: { value: number }, map: Texture): ShaderMaterial =>
         float edge = pow(clamp(1. - abs(dot(normalize(vN), v)), 0., 1.), 5.);
         vec3 n = normalize(vN);
         vec3 toFlame = normalize(uLanternPos - vP);
-        // Pale and smooth, clearly lit. That is the uncanny part.
-        float light = .16 + .84 * max(dot(n, toFlame), 0.);
-        float shine = pow(max(dot(n, normalize(toFlame + v)), 0.), 40.) * .5;
-        vec3 c = vec3(.62, .68, .4) * light * .8 + shine + uLime * edge * .12;
+        // Bare wood, sanded down. The painted face came off, only a breath of it is left in the grain.
+        float light = .34 + .66 * max(dot(n, toFlame), 0.);
+        float grain = rvNoise(vP * vec3(95., 7., 95.)) * .65 + rvNoise(vP * vec3(230., 16., 230.)) * .35;
+        vec3 wood = mix(vec3(.6, .27, .02), vec3(.88, .48, .05), smoothstep(.2, .8, grain));
+        vec3 paint = texture2D(tMap, vUv).rgb;
+        float trace = clamp((.42 - dot(paint, vec3(.3, .6, .1))) * 2.6, 0., 1.) * smoothstep(.2, .55, grain) * .6;
+        wood = mix(wood, vec3(.24, .1, .03), trace);
+        vec3 c = wood * light + uLime * edge * .1;
         // The answer of the check paints a face on the dark, from the middle outwards.
         float there = smoothstep(.0, .35, uFace * 1.5 - distance(vUv, vec2(.5, .38)) * 3. + (rvNoise(vP * 60.) - .5) * .5);
         vec3 lit = texture2D(tMap, vUv).rgb * vec3(1.5, 1.9, .8) * light;
         c = mix(c, lit, there * min(1., uFace * 1.15));
-        gl_FragColor = vec4(c + uLime * revealEdge(m) * 2., 1.);
+        gl_FragColor = vec4(c + uLime * revealEdge(m) * 1.2, 1.);
       }`,
   });

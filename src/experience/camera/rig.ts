@@ -16,13 +16,13 @@ const euler = new Euler(0, 0, 0, 'YXZ');
 /** On tall screens the board of the house would be cut off, so the picture turns towards it. */
 const TALL_HOUSE: Shot = { pos: [-1.95, 2.6, -17.6], target: [3.05, 2.0, -23.9], fov: 46 };
 /** From here the raised lantern stands beside the two people, not in front of one of them. */
-const BENCH: Shot = { pos: [-0.38, 1.95, -40.1], target: [1.45, 0.92, -45.0], fov: 42 };
+const BENCH: Shot = { pos: [-0.2, 1.8, -40.6], target: [1.62, 0.82, -44.9], fov: 36 };
 /** More from the front than the plan's picture: the heir stands free in the doorway, and the puddle mirrors it. */
 const HOUSE: Shot = { pos: [-2.6, 2.4, -20.3], target: [2.95, 1.42, -24.9], fov: 47 };
 /** From the south, so that the lantern hangs between the visitor and the counter in both states. High enough to see the coins. */
 const TEA: Shot = { pos: [1.5, 2.35, -29.3], target: [-1.62, 0.92, -33.3], fov: 31 };
 /** From the right: the lantern does not cover the letter, and the puddle mirrors the man and what he holds. */
-const POST: Shot = { pos: [8.2, 1.95, -62.8], target: [4.45, 1.2, -68.4], fov: 45 };
+const POST: Shot = { pos: [8.05, 1.95, -62.95], target: [4.45, 1.17, -68.4], fov: 44 };
 /** Lower and closer than the plan's picture, with the visitor off the middle, so that nobody stands in front of the machine. */
 const CHOWK: Shot = { pos: [0.9, 3.1, -50.6], target: [2.3, 0.3, -60], fov: 45 };
 const TALL_POST: Shot = { pos: [6.9, 1.9, -61.8], target: [4.85, 1.4, -68.6], fov: 44 };

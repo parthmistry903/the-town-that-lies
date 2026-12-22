@@ -231,16 +231,18 @@ export const lacquer = (
         diffuseColor.rgb = mix(diffuseColor.rgb, lid, inEye * step(.01, uBlink) * step(eye.y, -.165 + .33 * uBlink));
         // Rings from the lathe
         float ring = ltNoise(vec2(vObj.y * 210., 3.)) * .6 + ltNoise(vec2(vObj.y * 640., 9.)) * .4;
-        diffuseColor.rgb *= .86 + ring * .2;
+        diffuseColor.rgb *= .9 + ring * .13;
         // Paint that has seen some years
         float worn = ltNoise(vObj.xy * 47. + vObj.z * 29.) * ltNoise(vObj.zy * 71. + vObj.x * 37.);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .062, .034), smoothstep(.69, .76, worn) * .7);`,
       rough: 'roughnessFactor = mix(roughnessFactor, .75, smoothstep(.6, .76, worn)); roughnessFactor += (ring - .5) * .16;',
-      normal: 'normal = normalize(normal + (viewMatrix * vec4(0., (ring - .5) * .09, 0., 0.)).xyz);',
+      normal: 'normal = normalize(normal + (viewMatrix * vec4(0., (ring - .5) * .05, 0., 0.)).xyz);',
       emissive: 'if (uShow < .999) totalEmissiveRadiance += uTruth * smoothstep(uShow - .16, uShow, grain) * 2.5;',
       wrap: 0.1,
     }),
     mode,
+    // Someone who does not change gets no burning line: it would run across the face.
+    mode === 'neutral' ? 0 : undefined,
   );
 
 export interface PersonParts {

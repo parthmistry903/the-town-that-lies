@@ -499,11 +499,12 @@ const paintCard = (p: Painter, name: string, photo: string): void => {
 };
 
 export type Twin = 'a' | 'b' | 'truth';
+/** One skin tone in every version: the light changes who they claim to be, never their colour. */
 export const twin = (who: Twin, scale: number): Made => {
   const p = new Painter(low(SEATED), top(SEATED), scale);
   const head: BufferGeometry[] = [headGeometry(SEATED_R)];
   if (who === 'a') {
-    swatches(p, COLOR.skinB, '#d9cfb9', COLOR.plasterIndigo, '#231a16', GOLD, '#1d1a1d', '#5b2420', '#39424f');
+    swatches(p, COLOR.skinA, '#d9cfb9', COLOR.plasterIndigo, '#231a16', GOLD, '#1d1a1d', '#5b2420', '#39424f');
     p.band(-1, 2, '#d9cfb9');
     // Knitted vest
     p.band(-1, 0.5, '#9a3f1f');
@@ -518,7 +519,7 @@ export const twin = (who: Twin, scale: number): Made => {
       '#5b2015',
       9,
     );
-    p.head({ skin: COLOR.skinB, hair: '#8a837a', mouth: 'calm', moustache: 'thin', hairline: 0.66, parting: true, brow: 0.08 });
+    p.head({ skin: COLOR.skinA, hair: '#8a837a', mouth: 'calm', moustache: 'thin', hairline: 0.66, parting: true, brow: 0.08 });
     // The disguise is only a pair of glasses and grey hair. Nothing that marks a faith, a community or a caste.
     for (const x of [-1, 1]) {
       head.push(plain(new TorusGeometry(0.27 * SEATED_R, 0.028 * SEATED_R, 6, 22).translate(x * 0.41 * SEATED_R, 0, -1.03 * SEATED_R), 5));
@@ -587,7 +588,7 @@ export const twin = (who: Twin, scale: number): Made => {
     paintCard(p, TWINS.b, '#c67a22');
   } else {
     // The same person twice, dressed: same shirt, same scarf, same face. Dark enough to keep its colours in the light.
-    swatches(p, COLOR.skinB, '#2c4a78', '#8a2a1c', '#1d1512', '#c9a04a', '#1d1512', '#8a2a1c', '#4a2d1d');
+    swatches(p, COLOR.skinA, '#2c4a78', '#8a2a1c', '#1d1512', '#c9a04a', '#1d1512', '#8a2a1c', '#4a2d1d');
     p.band(-1, 2, '#2c4a78');
     for (let i = 0; i < 6; i++) p.band(0.06 + i * 0.085, 0.072 + i * 0.085, '#1d3357');
     p.shape(
@@ -610,7 +611,7 @@ export const twin = (who: Twin, scale: number): Made => {
       7,
     );
     for (let i = 0; i < 4; i++) p.dot(0.05, 0.08 + i * 0.1, 7, '#c9a04a');
-    p.head({ skin: COLOR.skinB, hair: '#1d1512', mouth: 'calm', hairline: 0.64, parting: true, eyes: 1, brow: 0.06 });
+    p.head({ skin: COLOR.skinA, hair: '#1d1512', mouth: 'calm', hairline: 0.64, parting: true, eyes: 1, brow: 0.06 });
     paintCard(p, TWINS.truth, '#2c4a78');
   }
   const lap =

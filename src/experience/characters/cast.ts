@@ -319,7 +319,7 @@ const blank = (face: { value: number }, map: Texture): ShaderMaterial =>
         // Bare wood, sanded down. The painted face came off, only a breath of it is left in the grain.
         float light = .34 + .66 * max(dot(n, toFlame), 0.);
         float grain = rvNoise(vP * vec3(95., 7., 95.)) * .65 + rvNoise(vP * vec3(230., 16., 230.)) * .35;
-        vec3 wood = mix(vec3(.68, .38, .11), vec3(.98, .66, .26), smoothstep(.2, .8, grain));
+        vec3 wood = mix(vec3(.64, .33, .06), vec3(.95, .59, .16), smoothstep(.2, .8, grain));
         vec3 paint = texture2D(tMap, vUv).rgb;
         float trace = clamp((.42 - dot(paint, vec3(.3, .6, .1))) * 2.6, 0., 1.) * smoothstep(.2, .55, grain) * .6;
         wood = mix(wood, vec3(.24, .1, .03), trace);

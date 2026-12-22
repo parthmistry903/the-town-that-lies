@@ -180,7 +180,7 @@ const bigSheet =
     // Shouted between the lines, over and over
     const [first, second] = [SHEET.hidden.split(' ').slice(0, 3).join(' '), SHEET.hidden.split(' ').slice(3).join(' ')];
     const shout = (text: string, y: number, size: number, strength: number) => {
-      const s = fit(g, text, SMALL, size, w * 0.86);
+      const s = fit(g, text, SMALL, size, w * 0.76);
       g.font = `800 ${s}px ${SMALL}`;
       g.globalAlpha = strength;
       g.shadowColor = COLOR.lime;
@@ -231,7 +231,7 @@ const smallSheet =
     const pair = [words.slice(0, 3).join(' '), words.slice(3).join(' ')] as const;
     const times = 2 + (kind % 2);
     for (let i = 0; i < times * 2; i++) {
-      const s = fit(g, pair[i % 2] as string, SMALL, h * (times > 2 ? 0.115 : 0.15), w * 0.88);
+      const s = fit(g, pair[i % 2] as string, SMALL, h * (times > 2 ? 0.115 : 0.15), w * 0.76);
       g.font = `800 ${s}px ${SMALL}`;
       g.fillStyle = COLOR.lime;
       g.fillText(pair[i % 2] as string, w * 0.06, h * (0.17 + (i + Math.floor(i / 2) * 0.55) * (times > 2 ? 0.128 : 0.17)));

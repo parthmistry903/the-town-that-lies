@@ -16,6 +16,7 @@ import {
   detailTexture,
   PLAIN_LIGHT,
   quietDoor,
+  REACHING_LIGHTS,
   ROOM_LIGHT,
   SAFE_OUT,
   TOWN_VERTEX,
@@ -68,8 +69,8 @@ float gHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 3
 
 // Old paving: rows across the lane, stones of uneven width. xy = tilt, z = distance to the joint in metres, w = the stone's own number.
 vec4 pave(vec2 p) {
-  float bend = sin(p.x * 1.1) * .03 + (rvNoise(vec3(p * 1.9, 2.)) - .5) * .07;
-  p.x += (rvNoise(vec3(p.yx * 2.3, 5.)) - .5) * .09;
+  float bend = sin(p.x * 1.1) * .03 + (texture2D(tDetail, p * .11).a - .5) * .06;
+  p.x += (texture2D(tDetail, p.yx * .13 + .4).a - .5) * .08;
   float r = (p.y + bend) / .55;
   float row = floor(r);
   float wide = mix(.55, .95, gHash(vec2(row, 3.)));
@@ -137,7 +138,8 @@ void groundSurface(vec3 p, inout vec3 col) {
   float calm = 1. - smoothstep(.01, .05, px);
   vec2 slope = stone.xy * .11 * (1. - gWet);
   float bump = (d.r - .5) * .05 * (1. - gWet) * calm;
-  gRipple = (vec2(rvNoise(vec3(q * 7., uTime * .8)), rvNoise(vec3(q.yx * 7. + 7., uTime * .8))) - .5) * .012 * gWet;
+  gRipple = vec2(0.);
+  if (gWet > .02) gRipple = (vec2(rvNoise(vec3(q * 7., uTime * .8)), rvNoise(vec3(q.yx * 7. + 7., uTime * .8))) - .5) * .012 * gWet;
   if (gWet > .1) gRipple += rings(q) * .09 * gWet;
   float dip = gJoint * .12 * (1. - gWet);
   gNormal = normalize(vec3(slope.x + bump + gRipple.x, 1. - dip, slope.y - bump + gRipple.y));
@@ -160,7 +162,7 @@ export const GROUND_LIGHT = /* glsl */ `
   // A long soft streak below each lamp, bent by the same water
   vec3 streaks = vec3(0.);
   vec3 R = reflect(-V, normalize(mix(vec3(0., 1., 0.), gNormal, .8)));
-  for (int i = 0; i < ${STREAKS}; i++) {
+  if (gWet < .9 || uMirrorOn < .5) for (int i = 0; i < ${STREAKS}; i++) {
     vec3 L = uStreakPos[i] - vRevealPos;
     float dist = length(L);
     L /= dist;
@@ -178,10 +180,16 @@ export const GROUND_LIGHT = /* glsl */ `
   // Rough wet stone draws every lamp out into a long streak towards you
   float reach = mix(.034, .001, gWet) * (1. + 2.4 * gRough);
   float total = 0.;
+  if (gWet > .85) {
+    // Clear water: one look is enough
+    refl = textureLod(tMirror, clamp(muv + bend, .002, .998), lod).rgb;
+    total = 1.;
+  } else {
   for (int i = -2; i <= 2; i++) {
     float w = exp(-float(i * i) * .22);
     refl += textureLod(tMirror, clamp(muv + bend + vec2(0., float(i) * reach), .002, .998), lod).rgb * w;
     total += w;
+  }
   }
   refl /= total;
   refl += streaks * .55 * (1. - gWet);
@@ -232,13 +240,15 @@ const GLASS = /* glsl */ `
   if (open > .01) {
     vec3 V = normalize(cameraPosition - vRevealPos);
     // Look 8 cm deeper along the ray: where that point is still stone, you see the cut side of the slab
-    vec3 inner = vRevealPos - V * (.09 / max(V.y, .15));
+    vec3 inner = vRevealPos - V * (.24 / max(V.y, .2));
     float side = smoothstep(.45, .55, open) * (1. - smoothstep(.45, .55, glassAt(inner)));
     float rim = smoothstep(.35, .5, open) * (1. - smoothstep(.5, .68, open));
     float fres = pow(1. - clamp(V.y, 0., 1.), 4.);
-    vec3 glass = gMirror * (.05 + fres * .5) + uLime * (gJoint * .02 + .0025 + fres * .012);
-    glass = mix(glass, vec3(.05, .055, .045) + uLime * .05, side);
-    float a = mix(.1 + fres * .3 + gJoint * .05, 1., side);
+    vec3 glass = gMirror * (.05 + fres * .5) + uLime * (.0025 + fres * .012);
+    // Cut stone with rough grain, lit from below
+    float grain = texture2D(tDetail, vRevealPos.xz * 1.7 + vRevealPos.y).r;
+    glass = mix(glass, vec3(.13, .115, .095) * mix(.5, 1.3, grain) + uLime * .03, side);
+    float a = mix(.1 + fres * .3, 1., side);
     float k = smoothstep(.48, .52, open);
     outgoingLight = mix(outgoingLight, glass, k) + uLime * rim * 1.1;
     diffuseColor.a = mix(1., a, k);
@@ -274,6 +284,7 @@ export const groundMaterial = (tier: Tier, square = false): MeshStandardMaterial
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNormal, 0.)).xyz);')
       .replace('#include <emissivemap_fragment>', `${GROUND_TRUTH}\n#include <emissivemap_fragment>`)
       .replace('#include <lights_fragment_end>', `${PLAIN_LIGHT}\n#include <lights_fragment_end>\n${GROUND_LIGHT}`)
+      .replace('#include <lights_fragment_begin>', REACHING_LIGHTS)
       .replace('#include <opaque_fragment>', `${GLASS}\n${SAFE_OUT}`);
   };
   m.customProgramCacheKey = () => 'ground';

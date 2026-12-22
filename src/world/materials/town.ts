@@ -6,6 +6,7 @@ import {
   MeshStandardMaterial,
   RepeatWrapping,
   RGBAFormat,
+  ShaderChunk,
   type Texture,
   UnsignedByteType,
   Vector3,
@@ -170,7 +171,7 @@ void plainSurface(vec3 p, inout vec3 col) {
 }
 void townSurface(vec3 p, inout vec3 col) {
   int m = int(vMatId + .5);
-  if (uPlain > .5 || dot(vViewPosition, vViewPosition) > 900.) { plainSurface(p, col); return; }
+  if (uPlain > .5 || dot(vViewPosition, vViewPosition) > 484.) { plainSurface(p, col); return; }
   vec2 q = townPlane(p, vWN);
   vec4 d = texture2D(tDetail, q * .83);
   float stain = texture2D(tDetail, q * .137 + .31).a;
@@ -277,8 +278,8 @@ export const PLAIN_LIGHT = /* glsl */ `
   float plain = 1. - smoothstep(-91., -87.5, vRevealPos.z);
   if (plain > 0.) {
     const vec3 lum = vec3(.2126, .7152, .0722);
-    reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, dot(reflectedLight.directDiffuse, lum) * vec3(.8, .57, .32), plain);
-    reflectedLight.directSpecular = mix(reflectedLight.directSpecular, dot(reflectedLight.directSpecular, lum) * vec3(.8, .57, .32), plain);
+    reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, dot(reflectedLight.directDiffuse, lum) * vec3(.52, .325, .16), plain);
+    reflectedLight.directSpecular = mix(reflectedLight.directSpecular, dot(reflectedLight.directSpecular, lum) * vec3(.52, .325, .16), plain);
   }
 }
 `;
@@ -313,6 +314,9 @@ export const TOWN_LIGHT = /* glsl */ `
 export const SAFE_OUT = `if (!(dot(outgoingLight, vec3(1.)) < 1e4)) outgoingLight = vec3(0.);
 #include <opaque_fragment>`;
 
+/** three.js calculates every light everywhere. A light that does not reach this pixel can be skipped: about a millisecond a frame. */
+export const REACHING_LIGHTS = ShaderChunk.lights_fragment_begin.replaceAll('RE_Direct(', 'if (directLight.visible) RE_Direct(');
+
 const DETAIL: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3 };
 
 /** Takes the burning edge away around the last door, where the light changes nothing. */
@@ -333,7 +337,7 @@ export const townMaterial = (mode: RevealMode, tier: Tier, rattle = false): Mesh
   const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 });
   // Faces that nobody can see are not in the files, so the faces towards the lantern must cast the shadow.
   m.shadowSide = FrontSide;
-  m.defines = { ...m.defines, TOWN_DETAIL: DETAIL[tier], ...(rattle ? { TOWN_RATTLE: 1 } : {}) };
+  m.defines = { ...m.defines, TOWN_DETAIL: DETAIL[tier], GLOW: (1.25 / LAMP_GAIN).toFixed(4), ...(rattle ? { TOWN_RATTLE: 1 } : {}) };
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, townUniforms);
     shader.vertexShader = shader.vertexShader
@@ -352,9 +356,10 @@ export const townMaterial = (mode: RevealMode, tier: Tier, rattle = false): Mesh
       )
       .replace(
         '#include <emissivemap_fragment>',
-        'totalEmissiveRadiance += vCol * tGlow * step(7.5, vMatId) * step(vMatId, 8.5) * 1.25;\n#include <emissivemap_fragment>',
+        'totalEmissiveRadiance += vCol * tGlow * step(7.5, vMatId) * step(vMatId, 8.5) * uLampGain * GLOW;\n#include <emissivemap_fragment>',
       )
       .replace('#include <lights_fragment_end>', `${PLAIN_LIGHT}\n#include <lights_fragment_end>\n${TOWN_LIGHT}`)
+      .replace('#include <lights_fragment_begin>', REACHING_LIGHTS)
       .replace('#include <opaque_fragment>', SAFE_OUT);
   };
   m.customProgramCacheKey = () => 'town';

@@ -133,7 +133,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   COINS.filter((_, i) => i !== COIN.real).forEach(([x, y, z], i) => {
     rings.setMatrixAt(i, new Matrix4().makeTranslation(x, y + 0.006, z));
   });
-  town.add(createGlint([COINS[COIN.real]?.[0] ?? 0, 1.1, COINS[COIN.real]?.[2] ?? 0]));
+  town.add(createGlint([COINS[COIN.real]?.[0] ?? 0, 1.17, COINS[COIN.real]?.[2] ?? 0]));
   town.add(rings, createSteam(KETTLE), createSteam([-2.33, 1.12, -32.3], 3, 0.07, 0.3));
 
   // The machine under the square. Only there when somebody looks through the stone.

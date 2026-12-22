@@ -30,6 +30,8 @@ import { Machine, WORKERS } from './sim.ts';
 
 const JOBS: Readonly<Record<Tier, number>> = { low: 20, medium: 40, high: 60 };
 const LINKS = 18;
+/** Size of the workers. */
+const BIG = 1.32;
 
 /** The belt: first in line at t = 0, next to the workers. New work arrives far left. */
 const belt = (i: number, out: Vector3): Vector3 => {
@@ -51,6 +53,8 @@ vec3 under(vec3 p, vec3 n, vec3 base, float glow) {
   vec3 h = normalize(v + normalize(vec3(-.3, .8, .4)));
   float shine = pow(max(dot(n, h), 0.), 40.);
   vec3 c = base * (top + .1) * 1.15 + uLime * (rim * .16 + shine * .34);
+  // A warm lamp somewhere above the workers
+  c += base * vec3(1., .55, .22) * max(dot(n, normalize(vec3(.2, .6, .7))), 0.) * (1. - smoothstep(1.6, 4.6, length(p - vec3(2.8, -.9, -60.6)))) * 1.6;
   c = mix(c, c * vec3(.25, .42, .75), smoothstep(.3, 1., deep));
   c *= 1. - smoothstep(.55, 1.05, deep) * .85;
   return c + base * glow * mix(1., .45, deep);
@@ -60,15 +64,53 @@ const HEAD = `uniform vec3 uLime; varying vec3 vP; varying vec3 vN; varying vec3
 const ink = (instanced: boolean) =>
   new ShaderMaterial({
     uniforms: { uLime: revealUniforms.uLime, uTime: revealUniforms.uTime },
-    vertexShader: `attribute vec4 aTint; varying vec3 vP; varying vec3 vN; varying vec3 vC; varying float vG;
+    vertexShader: `attribute vec4 aTint; ${instanced ? 'attribute vec3 aBase;' : ''} varying vec3 vP; varying vec3 vN; varying vec3 vC; varying float vG;
       void main() {
         ${instanced ? 'mat4 m = modelMatrix * instanceMatrix;' : 'mat4 m = modelMatrix;'}
         vec4 w = m * vec4(position, 1.);
-        vP = w.xyz; vN = normalize(mat3(m) * normal); vC = aTint.rgb; vG = aTint.a;
+        vP = w.xyz; vN = normalize(mat3(m) * normal); vC = aTint.rgb${instanced ? ' * aBase' : ''}; vG = aTint.a;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: `${HEAD} void main() { gl_FragColor = vec4(under(vP, normalize(vN), vC, vG), 1.); }`,
   });
+
+/** One ledger volume: leather, pages, raised bands on the spine, a stamp on the cover. White = keeps the colour it is given. */
+const book = (): BufferGeometry => {
+  const b = new MeshBuilder(mulberry32(3));
+  b.paint(MAT.paper, '#ffffff', 0);
+  b.at(0, -0.12, -0.01, () => b.box(0.4, 0.24, 0.27, { maxEdge: 9 }));
+  b.paint(MAT.cloth, '#8c9a6a', 0);
+  for (const y of [-0.15, 0.12]) b.at(0, y, 0, () => b.box(0.47, 0.035, 0.34, { bevel: 0.008, maxEdge: 9 }));
+  b.at(0, -0.15, 0.155, () => b.box(0.47, 0.3, 0.035, { bevel: 0.01, maxEdge: 9 }));
+  b.paint(MAT.cloth, '#ffffff', 0);
+  for (const x of [-0.15, 0, 0.15]) b.at(x, -0.15, 0.172, () => b.box(0.022, 0.3, 0.014, { maxEdge: 9 }));
+  b.at(0, 0.156, 0, () =>
+    b.lathe(
+      [
+        [0.08, 0],
+        [0.08, 0.008],
+        [0.06, 0.008],
+        [0.055, 0.003],
+        [0, 0.003],
+      ],
+      14,
+      20,
+    ),
+  );
+  const part = b.parts.get('neutral|town');
+  if (!part) throw new Error('No book');
+  const read = (from: number) => {
+    const out: number[] = [];
+    for (let i = 0; i < part.vertices.length; i += STRIDE) for (let k = 0; k < 3; k++) out.push(part.vertices[i + from + k] as number);
+    return new Float32BufferAttribute(out, 3);
+  };
+  const g = new BufferGeometry();
+  g.setAttribute('position', read(0));
+  g.setAttribute('normal', read(3));
+  g.setAttribute('aBase', read(6));
+  g.setIndex(part.indices);
+  return g;
+};
 
 /** Everything that stands still, as one mesh. */
 const still = (): BufferGeometry => {
@@ -162,60 +204,66 @@ const still = (): BufferGeometry => {
   // Four machines: a foot, a body with a window, a shoulder for the arms, a table for one job
   for (let w = 0; w < WORKERS; w++) {
     workerAt(w, p);
-    b.at(p.x, p.y, p.z, () => {
-      b.paint(MAT.iron, dark, 0.05);
-      b.at(0, -3.4, 0, () => b.box(0.22, 3.1, 0.22, { maxEdge: 3 }));
-      b.at(0, -0.34, 0, () =>
-        b.lathe(
-          [
-            [0.2, 0],
-            [0.44, 0.06],
-            [0.46, 0.12],
-            [0.42, 0.16],
-            [0, 0.16],
-          ],
-          16,
-          40,
-        ),
-      );
-      b.paint(MAT.iron, metal, 0.06);
-      b.at(0, -0.18, 0, () =>
-        b.lathe(
-          [
-            [0.3, 0],
-            [0.31, 0.1],
-            [0.27, 0.42],
-            [0.31, 0.5],
-            [0.28, 0.62],
-            [0.14, 0.72],
-            [0.1, 0.78],
-          ],
-          18,
-          40,
-        ),
-      );
-      b.at(0, 0.02, 0.27, () => b.box(0.3, 0.2, 0.05, { bevel: 0.02 }));
-      b.paint(MAT.iron, dark, 0.05);
-      b.at(0, -0.12, 0.62, () =>
-        b.lathe(
-          [
-            [0, 0],
-            [0.22, 0],
-            [0.24, 0.03],
-            [0.22, 0.06],
-            [0, 0.06],
-          ],
-          14,
-          40,
-        ),
-      );
-      b.at(0, -0.6, 0.62, () => b.box(0.07, 0.5, 0.07));
-      const ring = Array.from(
-        { length: 24 },
-        (_, i): P3 => [Math.sin((i / 24) * Math.PI * 2) * 0.225, -0.062, 0.62 + Math.cos((i / 24) * Math.PI * 2) * 0.225],
-      );
-      b.paint(MAT.glow, COLOR.lime, 0).tube(ring, 0.007, 4, { closed: true });
-    });
+    b.at(
+      p.x,
+      p.y,
+      p.z,
+      () => {
+        b.paint(MAT.iron, dark, 0.05);
+        b.at(0, -3.4, 0, () => b.box(0.22, 3.1, 0.22, { maxEdge: 3 }));
+        b.at(0, -0.34, 0, () =>
+          b.lathe(
+            [
+              [0.2, 0],
+              [0.44, 0.06],
+              [0.46, 0.12],
+              [0.42, 0.16],
+              [0, 0.16],
+            ],
+            16,
+            40,
+          ),
+        );
+        b.paint(MAT.brass, '#9A6A34', 0.05);
+        b.at(0, -0.18, 0, () =>
+          b.lathe(
+            [
+              [0.3, 0],
+              [0.31, 0.1],
+              [0.27, 0.42],
+              [0.31, 0.5],
+              [0.28, 0.62],
+              [0.14, 0.72],
+              [0.1, 0.78],
+            ],
+            18,
+            40,
+          ),
+        );
+        b.at(0, 0.02, 0.27, () => b.box(0.3, 0.2, 0.05, { bevel: 0.02 }));
+        b.paint(MAT.iron, dark, 0.05);
+        b.at(0, -0.12, 0.62, () =>
+          b.lathe(
+            [
+              [0, 0],
+              [0.22, 0],
+              [0.24, 0.03],
+              [0.22, 0.06],
+              [0, 0.06],
+            ],
+            14,
+            40,
+          ),
+        );
+        b.at(0, -0.6, 0.62, () => b.box(0.07, 0.5, 0.07));
+        const ring = Array.from(
+          { length: 24 },
+          (_, i): P3 => [Math.sin((i / 24) * Math.PI * 2) * 0.225, -0.062, 0.62 + Math.cos((i / 24) * Math.PI * 2) * 0.225],
+        );
+        b.paint(MAT.glow, COLOR.lime, 0).tube(ring, 0.007, 4, { closed: true });
+      },
+      { s: BIG },
+    );
   }
   // The bed of the ledger, and the side tray for jobs that always fail
   const rail: P3[] = [];
@@ -323,6 +371,10 @@ const STEEL = new Color('#4a554d');
 const tinted = (geometry: BufferGeometry, count: number): { mesh: InstancedMesh; tint: InstancedBufferAttribute } => {
   const tint = new InstancedBufferAttribute(new Float32Array(count * 4), 4);
   geometry.setAttribute('aTint', tint);
+  if (!geometry.hasAttribute('aBase')) {
+    const white = new Float32Array(geometry.getAttribute('position').count * 3).fill(1);
+    geometry.setAttribute('aBase', new Float32BufferAttribute(white, 3));
+  }
   const mesh = new InstancedMesh(geometry, ink(true), count);
   mesh.frustumCulled = false;
   return { mesh, tint };
@@ -338,7 +390,7 @@ export const createUnderground = (atlas: Atlas, tier: Tier): Underground => {
   const machine = new Machine(JOBS[tier]);
   const group = new Group();
   const jobs = tinted(new BoxGeometry(0.2, 0.2, 0.2), JOBS[tier]);
-  const links = tinted(new BoxGeometry(0.46, 0.3, 0.34), LINKS);
+  const links = tinted(book(), LINKS);
   const arms = tinted(new BoxGeometry(0.055, 0.4, 0.055).translate(0, -0.2, 0), WORKERS * 4);
   const lamps = tinted(new BoxGeometry(0.13, 0.09, 0.13), WORKERS * 2);
   group.add(new Mesh(still(), ink(false)), jobs.mesh, links.mesh, arms.mesh, lamps.mesh);
@@ -362,6 +414,7 @@ export const createUnderground = (atlas: Atlas, tier: Tier): Underground => {
   const q = new Quaternion();
   const e = new Euler();
   const one = new Vector3(1, 1, 1);
+  const large = new Vector3(BIG, BIG, BIG);
   const size = new Vector3();
   const p = new Vector3();
   const c = new Color();
@@ -394,8 +447,8 @@ export const createUnderground = (atlas: Atlas, tier: Tier): Underground => {
         if (job.state === 'queued') belt(order[i] as number, target);
         else if (job.state === 'leased') {
           workerAt(job.worker, target);
-          target.y += 0.06;
-          target.z += 0.62;
+          target.y += 0.08;
+          target.z += 0.62 * BIG;
           const worker = machine.workers[job.worker];
           // Its worker is gone, but only the clock knows: the job goes dim until the lease ends
           if (worker && worker.job !== i) glow = 0.35;
@@ -441,11 +494,11 @@ export const createUnderground = (atlas: Atlas, tier: Tier): Underground => {
         const side = s ? 1 : -1;
         const swing = down ? 0.1 : busy ? 0.95 + Math.sin(now * 7 + s * 2.2 + w) * 0.3 : 0.5;
         const i = w * 4 + s * 2;
-        const [x, y, z] = [p.x + side * 0.27, p.y + 0.36, p.z + 0.02];
-        m.compose(target.set(x, y, z), q.setFromEuler(e.set(-swing, 0, side * (down ? 0.05 : 0.18))), one);
+        const [x, y, z] = [p.x + side * 0.27 * BIG, p.y + 0.36 * BIG, p.z + 0.02];
+        m.compose(target.set(x, y, z), q.setFromEuler(e.set(-swing, 0, side * (down ? 0.05 : 0.18))), large);
         arms.mesh.setMatrixAt(i, m);
         // Forearm from the end of the upper arm
-        target.set(0, -0.4, 0).applyQuaternion(q);
+        target.set(0, -0.4 * BIG, 0).applyQuaternion(q);
         target.x += x;
         target.y += y;
         target.z += z;
@@ -454,20 +507,20 @@ export const createUnderground = (atlas: Atlas, tier: Tier): Underground => {
           q.setFromEuler(
             e.set(-(down ? 0.1 : swing * 0.55 + 0.35 + Math.sin(now * 9 + s * 3) * (busy ? 0.25 : 0)), 0, -side * (down ? 0 : 0.35)),
           ),
-          one,
+          large,
         );
         arms.mesh.setMatrixAt(i + 1, m);
-        c.set(down ? '#1d2222' : '#8f9c86');
+        c.set(down ? '#1d2222' : '#C79A5A');
         set(arms.tint, i, c, 0);
         set(arms.tint, i + 1, c, 0);
       }
       // Head lamp, and the small window in the body
       const blink = down && Math.sin(now * 9) > 0 ? 1 : 0;
       c.copy(down ? AMBER : LIME);
-      m.compose(target.set(p.x, p.y + 0.66, p.z), q.identity(), one);
+      m.compose(target.set(p.x, p.y + 0.66 * BIG, p.z), q.identity(), large);
       lamps.mesh.setMatrixAt(w * 2, m);
       set(lamps.tint, w * 2, c, down ? blink * 2.4 : busy ? 2 : 0.7);
-      m.compose(target.set(p.x, p.y + 0.12, p.z + 0.27), q, size.set(1.9, 1.3, 0.6));
+      m.compose(target.set(p.x, p.y + 0.12 * BIG, p.z + 0.27 * BIG), q, size.set(2.4, 1.7, 0.8));
       lamps.mesh.setMatrixAt(w * 2 + 1, m);
       set(lamps.tint, w * 2 + 1, c, down ? 0.05 : busy ? 0.8 : 0.25);
     }

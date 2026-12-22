@@ -26,7 +26,7 @@ export const mirrorUniforms = {
   uPlain: { value: 0 },
 };
 
-const SCALE: Readonly<Record<Tier, number>> = { low: 0.25, medium: 0.35, high: 0.5 };
+const SCALE: Readonly<Record<Tier, number>> = { low: 0.25, medium: 0.35, high: 0.42 };
 const EVERY: Readonly<Record<Tier, number>> = { low: 3, medium: 2, high: 1 };
 
 const up = new Vector3(0, 1, 0);

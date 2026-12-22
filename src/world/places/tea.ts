@@ -162,7 +162,7 @@ export const teaStall = (b: MeshBuilder): void => {
     b.at(x(-34.55), 0, -0.12, () => {
       b.paint(MAT.plaster, '#8E5A3C', 0.08);
       b.box(0.62, 0.92, 0.6, { bevel: 0.04, skip: ['bottom'] });
-      b.paint(MAT.glow, '#FF7A28', 0);
+      b.paint(MAT.glow, '#7E2408', 0);
       b.at(0, 0.36, 0.302, () => b.box(0.2, 0.18, 0.01, { skip: ['back'] }));
       b.paint(MAT.iron, '#24262b', 0.05);
       b.at(0, 0.92, 0, () =>
@@ -247,6 +247,6 @@ const coins = (b: MeshBuilder) => {
   b.paint(MAT.brass, '#F2B84B', 0);
   b.mode('truth').surface('town');
   // Turned to whoever stands at the counter
-  b.at(x, y + 0.1, z, () => b.at(0, 0, 0, () => coin(b, 2.1), { x: Math.PI / 2 - 0.25 }), { y: 0.95 });
+  b.at(x, y + 0.155, z, () => b.at(0, 0, 0, () => coin(b, 3.4), { x: Math.PI / 2 - 0.25 }), { y: 0.95 });
   b.mode('neutral').surface('town').sway(null);
 };

@@ -7,7 +7,7 @@ export const TITLE = {
   lie: 'A Perfect Town',
   truth: 'The Town That Lies',
   line: 'Everything here looks fine. Carry the light.',
-  start: 'Light the lantern',
+  start: 'Take the lantern',
   loading: 'Getting the street ready',
   text: 'Read it as text',
   portfolio: 'Go to my portfolio',

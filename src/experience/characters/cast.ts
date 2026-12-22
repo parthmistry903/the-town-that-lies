@@ -132,7 +132,7 @@ export class Cast {
         const seen = Math.max(revealAt(door), revealAt(LOAN)) > 0.5;
         drop = dt > 0 ? damp(drop, seen ? 1 : 0, seen ? 5 : 1.6, dt) : seen ? 1 : 0;
         face.map = drop > 0.35 ? caught : smile;
-        arm.rotation.set(-0.12 * drop, 0.25 * drop, -1.02 * drop + Math.sin(t * 1.5 + 1.3) * 0.02);
+        arm.rotation.set(-0.12 * drop, 0.12 * drop, -0.6 * drop + Math.sin(t * 1.5 + 1.3) * 0.02);
         he.update(dt, t, x, z);
       },
     });

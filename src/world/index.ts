@@ -8,6 +8,7 @@ import { COLOR } from '../shared/tokens.ts';
 import { createDust } from './air/dust.ts';
 import { createGlint } from './air/glint.ts';
 import { allBulbs, createGlow } from './air/glow.ts';
+import { createMist } from './air/mist.ts';
 import { createMoths } from './air/moths.ts';
 import { createDrips } from './air/rain.ts';
 import { createSteam } from './air/steam.ts';
@@ -26,7 +27,7 @@ import { truthLine } from './materials/truth.ts';
 import { chunkMesh } from './mesh.ts';
 import { lastLeaf } from './places/door.ts';
 import { gateSignFrame, SIGN_HINGE } from './places/gate.ts';
-import { firstLaneLife } from './places/life.ts';
+import { firstLaneLife, OIL_LAMPS } from './places/life.ts';
 import { BALCONY_STRING } from './places/sale.ts';
 import { STRINGS } from './places/square.ts';
 import { COIN, COINS, KETTLE } from './places/tea.ts';
@@ -231,7 +232,15 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   const strings: V3[] = BALCONY_STRING.flatMap((line) => line.slice(1, -1).map((p) => [p[0], p[1] - 0.05, p[2]] as const));
   for (const line of STRINGS) for (const p of line.slice(1, -1)) strings.push([p[0], p[1] - 0.05, p[2]]);
   strings.push([-2.55, 1.46, -2.35]);
-  scene.add(createMoths(), ...createGlow(allBulbs(strings)), dust, drips.mesh, new HemisphereLight(COLOR.moonlight, '#1a120d', 0.5));
+  for (const [x, y, z] of OIL_LAMPS) strings.push([x, y + 0.075, z + 0.045]);
+  scene.add(
+    createMoths(),
+    createMist(),
+    ...createGlow(allBulbs(strings)),
+    dust,
+    drips.mesh,
+    new HemisphereLight(COLOR.moonlight, '#1a120d', 0.5),
+  );
   events.on('step', ({ x, z, wet }) => {
     if (wet > 0.15) drips.ring(x, z, time, 1);
   });

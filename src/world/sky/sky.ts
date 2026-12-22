@@ -60,11 +60,12 @@ export const createSky = (): Mesh => {
         // The moon
         const float R = 2.2;
         float truth = smoothstep(cos(.1396), cos(.0873), dot(uBeamDir, uMoonDir)) * uBeam.w;
+        // Before the branch: neighbours outside it would give wrong differences, and a dashed ring
+        float px = max(fwidth(angle) / R, 1e-4);
         if (angle < R * 1.4) {
           vec3 e1 = normalize(cross(vec3(0., 1., 0.), uMoonDir)), e2 = cross(uMoonDir, e1);
           vec2 m = vec2(dot(d, e1), dot(d, e2)) * 57.2958 / R;
           float r = length(m);
-          float px = fwidth(r);
           float disc = 1. - smoothstep(1. - px, 1. + px, r);
           vec3 n = vec3(m, sqrt(max(0., 1. - r * r)));
           float seas = smoothstep(.42, .62, fbm(n * 1.7 + 4.));

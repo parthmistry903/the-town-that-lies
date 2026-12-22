@@ -135,8 +135,8 @@ void groundSurface(vec3 p, inout vec3 col) {
   col *= mix(.62, .2, gWet);
 #else
   // Without a mirror the stones stay visible through the water, and the edge is sharper
-  gWet = smoothstep(.2, .85, gWet) * .72;
-  col *= mix(.62, .42, gWet);
+  gWet = smoothstep(.2, .95, gWet) * .5;
+  col *= mix(.62, .5, gWet);
 #endif
   gRough = mix(mix(.42, .26, stain) + stone.w * .1, .02, gWet) + gJoint * .25 * (1. - gWet);
   float calm = 1. - smoothstep(.01, .05, px);

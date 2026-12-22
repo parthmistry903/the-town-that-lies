@@ -159,10 +159,11 @@ const take = async (ctx: BrowserContext, job: Job): Promise<void> => {
 try {
   const ctx = await browser.newContext(size);
   const queue = [...jobs];
+  // Chrome mixes up phone pictures when several pages are captured at once: they come out tiled
   const worker = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) await take(ctx, job);
   };
-  await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker));
+  await Promise.all(Array.from({ length: arg.size === 'phone' ? 1 : Math.min(4, jobs.length) }, worker));
 } finally {
   await browser.close();
   server.close();

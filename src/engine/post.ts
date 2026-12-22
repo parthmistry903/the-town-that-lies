@@ -31,7 +31,7 @@ export interface Post {
   dispose(): void;
 }
 
-const SAMPLES: Readonly<Record<Tier, number>> = { low: 2, medium: 2, high: 4 };
+const SAMPLES: Readonly<Record<Tier, number>> = { low: 4, medium: 4, high: 4 };
 const LEVELS = 6;
 
 const VERTEX = 'varying vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';

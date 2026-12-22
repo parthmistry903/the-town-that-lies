@@ -14,7 +14,7 @@ export interface Machine {
   area: number;
 }
 
-const TOP: Readonly<Record<Tier, number>> = { low: 1.25, medium: 1.5, high: 2 };
+const TOP: Readonly<Record<Tier, number>> = { low: 1.5, medium: 1.5, high: 2 };
 const FLOOR: Readonly<Record<Tier, number>> = { low: 0.8, medium: 1, high: 1.25 };
 const BELOW: Readonly<Record<Tier, Tier | null>> = { low: null, medium: 'low', high: 'medium' };
 const ABOVE: Readonly<Record<Tier, Tier | null>> = { low: 'medium', medium: 'high', high: null };

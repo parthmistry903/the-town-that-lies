@@ -152,9 +152,10 @@ export const startApp = async (stage: HTMLElement, dev: DevFlags): Promise<void>
 
   startLoop({
     frozen: dev.time,
-    idle: () => {
+    // The room covers the street, and behind the title little moves
+    pause: () => {
       const { phase } = ctx.progress.get();
-      return phase === 'room' || (phase === 'title' && !dev.enabled);
+      return phase === 'room' ? 0.1 : phase === 'title' && !dev.enabled ? 1 / 30 : 0;
     },
     frame(f, gap) {
       const t0 = performance.now();

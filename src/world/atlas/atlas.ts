@@ -346,6 +346,62 @@ const engraved =
     g.fillRect(0, 0, w, h);
     light(g, text, w / 2, h * 0.7, h * 0.62, w * 0.9);
   };
+/** What children once drew on the wall by the gate: a house, a kite on its string, a moon with a face, somebody with a lantern. */
+const chalk: Draw = (g, w, h, random) => {
+  g.fillStyle = '#1b1d12';
+  g.fillRect(0, 0, w, h);
+  g.lineCap = g.lineJoin = 'round';
+  const line = (color: string, ...p: number[]) => {
+    for (let pass = 0; pass < 3; pass++) {
+      g.strokeStyle = color;
+      g.globalAlpha = 0.5;
+      g.lineWidth = 2.2 + random() * 1.6;
+      g.beginPath();
+      for (let i = 0; i < p.length; i += 2)
+        g.lineTo((p[i] as number) * w + (random() - 0.5) * 4, (p[i + 1] as number) * h + (random() - 0.5) * 4);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  };
+  const ring = (color: string, x: number, y: number, r: number) =>
+    line(
+      color,
+      ...Array.from({ length: 17 }, (_, i) => [x + Math.cos((i / 16) * 6.4) * r, y + (Math.sin((i / 16) * 6.4) * r * w) / h]).flat(),
+    );
+  const [lime, pale] = [COLOR.lime, COLOR.limePale];
+  line(pale, 0.03, 0.92, 0.97, 0.9);
+  line(lime, 0.08, 0.91, 0.08, 0.55, 0.2, 0.38, 0.32, 0.55, 0.32, 0.91);
+  line(pale, 0.17, 0.91, 0.17, 0.7, 0.24, 0.7, 0.24, 0.91);
+  line(lime, 0.05, 0.56, 0.2, 0.36, 0.35, 0.56);
+  ring(pale, 0.83, 0.2, 0.075);
+  line(lime, 0.805, 0.17, 0.806, 0.18);
+  line(lime, 0.85, 0.17, 0.851, 0.18);
+  line(lime, 0.8, 0.225, 0.83, 0.255, 0.86, 0.225);
+  // Somebody with a lantern
+  ring(pale, 0.56, 0.52, 0.04);
+  line(pale, 0.56, 0.58, 0.56, 0.76, 0.51, 0.91);
+  line(pale, 0.56, 0.76, 0.61, 0.91);
+  line(pale, 0.48, 0.66, 0.56, 0.62, 0.67, 0.55);
+  line(lime, 0.67, 0.55, 0.67, 0.62);
+  ring(lime, 0.67, 0.68, 0.03);
+  for (let i = 0; i < 8; i++)
+    line(
+      lime,
+      0.67 + Math.cos(i * 0.785) * 0.05,
+      0.68 + Math.sin(i * 0.785) * 0.07,
+      0.67 + Math.cos(i * 0.785) * 0.08,
+      0.68 + Math.sin(i * 0.785) * 0.112,
+    );
+  // The kite, and its string to a small hand
+  line(lime, 0.5, 0.1, 0.57, 0.2, 0.5, 0.33, 0.43, 0.2, 0.5, 0.1);
+  line(pale, 0.5, 0.1, 0.5, 0.33);
+  line(pale, 0.43, 0.2, 0.57, 0.2);
+  line(pale, 0.5, 0.33, 0.45, 0.45, 0.41, 0.5, 0.4, 0.7);
+  ring(pale, 0.4, 0.66, 0.026);
+  line(pale, 0.4, 0.7, 0.4, 0.82, 0.375, 0.91);
+  line(pale, 0.4, 0.82, 0.425, 0.91);
+};
+
 /** Pencil drawings on the wall of the last room: the town itself, as a plan. */
 const sketch =
   (kind: number): Draw =>
@@ -416,6 +472,7 @@ const ITEMS = {
   letterLie: { w: 340, h: 240, draw: letter(SIGNS.letterLie.en, false) },
   letterTruth: { w: 340, h: 240, draw: letter(SIGNS.letterTruth.en, true) },
   nameplate: { w: 384, h: 128, draw: nameplate },
+  chalk: { w: 420, h: 297, draw: chalk },
   loanTag: { w: 240, h: 150, draw: tag },
   queue: { w: 256, h: 72, draw: engraved(SIGNS.queue.en) },
   workers: { w: 256, h: 72, draw: engraved(SIGNS.workers.en) },
@@ -447,6 +504,31 @@ export interface Atlas {
 const SIZE = 2048;
 const GAP = 8;
 
+/** Rows of falling height. Inside a row, smaller things stack below each other. Tallest first, please. */
+export const arrange = (items: readonly { w: number; h: number }[]): (readonly [x: number, y: number])[] => {
+  let rowY = GAP;
+  let rowH = 0;
+  // The open column of the row: where it begins, how wide it is, how far it is filled
+  let column = { x: GAP, w: 0, y: GAP };
+  return items.map(({ w, h }) => {
+    if (w <= column.w && column.y + h <= rowY + rowH) {
+      const at = [column.x, column.y] as const;
+      column.y += h + GAP;
+      return at;
+    }
+    let x = column.w === 0 ? GAP : column.x + column.w + GAP;
+    if (rowH === 0) rowH = h;
+    if (x + w + GAP > SIZE) {
+      rowY += rowH + GAP;
+      rowH = h;
+      x = GAP;
+    }
+    if (rowY + h > SIZE) throw new Error('The sign canvas is full');
+    column = { x, w, y: rowY + h + GAP };
+    return [x, rowY] as const;
+  });
+};
+
 /** Waits for the fonts, both halves: the Gujarati part is a separate file that loads only when asked for. */
 export const createAtlas = async (tier: Tier): Promise<Atlas> => {
   await Promise.all([
@@ -461,15 +543,9 @@ export const createAtlas = async (tier: Tier): Promise<Atlas> => {
   g.scale(scale, scale);
   const spots = new Map<string, Spot>();
   const list = (Object.entries(ITEMS) as [Word, Item][]).sort((a, b) => b[1].h - a[1].h);
-  let x = GAP;
-  let y = GAP;
-  let row = 0;
+  const places = arrange(list.map(([, item]) => item));
   list.forEach(([name, item], i) => {
-    if (x + item.w + GAP > SIZE) {
-      x = GAP;
-      y += row + GAP;
-      row = 0;
-    }
+    const [x, y] = places[i] as readonly [number, number];
     g.save();
     g.translate(x, y);
     g.beginPath();
@@ -478,10 +554,7 @@ export const createAtlas = async (tier: Tier): Promise<Atlas> => {
     item.draw(g, item.w, item.h, mulberry32(100 + i));
     g.restore();
     spots.set(name, [x / SIZE, 1 - (y + item.h) / SIZE, (x + item.w) / SIZE, 1 - y / SIZE]);
-    x += item.w + GAP;
-    row = Math.max(row, item.h);
   });
-  if (y + row > SIZE) throw new Error('The sign canvas is full');
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;

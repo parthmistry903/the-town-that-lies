@@ -118,7 +118,13 @@ const take = async (ctx: BrowserContext, job: Job): Promise<void> => {
   broken.catch(() => {});
   try {
     await page.goto(`http://localhost:${port}/?${job.query}`);
-    await Promise.race([page.waitForFunction(() => window.__town?.ready === true, undefined, { timeout: 20_000 }), broken]);
+    await Promise.race([
+      page.waitForFunction(() => window.__town?.ready === true || document.documentElement.dataset['webgl'] === 'failed', undefined, {
+        timeout: 20_000,
+      }),
+      broken,
+    ]);
+    if (await page.evaluate(() => document.documentElement.dataset['webgl'] === 'failed')) throw new Error('the 3D part did not start');
     await page.screenshot({ path: join(OUT, `${job.name}.png`) });
     if (arg.colour) {
       // Hue 65 to 170 degrees, clearly coloured, clearly visible

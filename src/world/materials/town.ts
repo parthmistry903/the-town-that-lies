@@ -188,10 +188,26 @@ void townSurface(vec3 p, inout vec3 col) {
     float run = texture2D(tDetail, vec2(q.x * .9, q.y * .045 + .4)).r;
     col *= mix(1., .72, smoothstep(.55, .9, run) * smoothstep(.5, 3.5, p.y) * smoothstep(.35, .75, stain) * mix(.9, .3, vCare));
 #endif
+#if TOWN_DETAIL > 1
+    // Old lime wash: each coat a little different, damp climbing out of the ground with a pale line of salt on top
+    float coat = texture2D(tDetail, q * vec2(.043, .057) + .13).a;
+    float patchy = smoothstep(.42, .56, texture2D(tDetail, q * .071 + .57).a);
+    col *= mix(1., mix(.62, 1.16, coat) * mix(.86, 1.04, patchy), 1. - vCare);
+    float damp = p.y - .35 - coat * 1.5 - mid * .5;
+    float wetWall = (1. - smoothstep(-.12, .12, damp)) * (1. - vCare);
+    col *= mix(vec3(1.), vec3(.56, .52, .5), wetWall);
+    col += col * .55 * smoothstep(.13, .02, abs(damp - .05)) * d.r * (1. - vCare);
+    // Hairline cracks, only here and there
+    float hair = 1. - smoothstep(.0, .22, texture2D(tDetail, q * .19 + .41).b);
+    col *= 1. - hair * .6 * smoothstep(.5, .75, coat) * (1. - vCare);
+#endif
     float worn = smoothstep(.95, .25, p.y + (mid - .5) * 1.5 + (d.r - .5) * .35);
     float where = texture2D(tDetail, q * .061 + .7).a;
     float chip = smoothstep(.8, .85, mid * .6 + d.b * .12 + where * .34 - smoothstep(1.2, 5., p.y) * .05) * .9;
     float bare = max(worn * .85, chip) * (1. - vCare);
+    // The broken edge shows how thick the plaster is
+    float broken = smoothstep(.05, .4, bare) * (1. - smoothstep(.45, .8, bare));
+    col *= 1. + broken * .7;
     vec2 brick = vec2(q.x / .23 + step(.5, fract(q.y / .15)) * .5, q.y / .075);
     vec2 bf = abs(fract(brick) - .5);
     float joint = max(smoothstep(.42, .47, bf.x), smoothstep(.36, .46, bf.y));

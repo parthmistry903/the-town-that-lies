@@ -58,10 +58,9 @@ varying vec3 vWN;
 flat varying float vMatId;
 flat varying float vAxis;
 uniform vec4 uRings[${RINGS}];
-#if TOWN_DETAIL > 1
 uniform sampler2D tMirror;
 uniform mat4 uMirrorMat;
-#endif
+uniform float uMirrorOn;
 uniform vec3 uStreakPos[${STREAKS}];
 uniform vec3 uStreakColor[${STREAKS}];
 ${WET_GLSL}
@@ -131,13 +130,9 @@ void groundSurface(vec3 p, inout vec3 col) {
   col *= mix(vec3(1.), vec3(1.07, 1., .9), gHash(vec2(stone.w * 91., 1.)));
   col = mix(col, col * .5, gJoint);
   // Water makes stone darker
-#if TOWN_DETAIL > 1
-  col *= mix(.62, .2, gWet);
-#else
-  // Without a mirror the stones stay visible through the water, and the edge is sharper
-  gWet = smoothstep(.2, .95, gWet) * .5;
-  col *= mix(.62, .5, gWet);
-#endif
+  // Without a mirror the stones stay visible through the water
+  if (uMirrorOn < .5) gWet = smoothstep(.2, .95, gWet) * .5;
+  col *= mix(.62, mix(.5, .2, uMirrorOn), gWet);
   gRough = mix(mix(.42, .26, stain) + stone.w * .1, .02, gWet) + gJoint * .25 * (1. - gWet);
   float calm = 1. - smoothstep(.01, .05, px);
   vec2 slope = stone.xy * .11 * (1. - gWet);
@@ -175,7 +170,7 @@ export const GROUND_LIGHT = /* glsl */ `
     float tight = mix(260., 1500., gWet);
     streaks += uStreakColor[i] * exp(-side * tight) * exp(-rise * rise * mix(9., 120., gWet)) / (1. + dist * .12);
   }
-#if TOWN_DETAIL > 1
+  if (uMirrorOn > .5) {
   vec4 mp = uMirrorMat * vec4(vRevealPos.x, 0., vRevealPos.z, 1.);
   vec2 muv = mp.xy / mp.w;
   vec2 bend = gNormal.xz * mix(.16, .55, gWet) / max(1., mp.w * .16);
@@ -190,13 +185,13 @@ export const GROUND_LIGHT = /* glsl */ `
   }
   refl /= total;
   refl += streaks * .55 * (1. - gWet);
-#else
+  } else {
   // No mirror on small machines, so the streaks have to do all of it
   refl += streaks;
   // The street around it, roughly: warm walls low, night sky above
   float roofs = smoothstep(.34, .46, R.y + (rvNoise(vec3(vRevealPos.xz * .5 + R.xz * 3., 4.)) - .5) * .2);
   refl += mix(vec3(.05, .026, .012) + lamp * .12, vec3(.022, .034, .07), roofs);
-#endif
+  }
   // Every stone is tilted a little differently and catches the lamp on its own
   vec3 lampV = normalize((viewMatrix * vec4(vLampDir + vec3(0., .001, 0.), 0.)).xyz);
   float nl = saturate(dot(normal, lampV));
@@ -274,7 +269,7 @@ export const groundMaterial = (tier: Tier, square = false): MeshStandardMaterial
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GROUND_PARS}`)
       .replace('#include <color_fragment>', 'vec3 gCol = vCol;\ngroundSurface(vRevealPos, gCol);\ndiffuseColor.rgb = gCol;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(gRough, .08);')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(gRough, .3);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNormal, 0.)).xyz);')
       .replace('#include <emissivemap_fragment>', `${GROUND_TRUTH}\n#include <emissivemap_fragment>`)

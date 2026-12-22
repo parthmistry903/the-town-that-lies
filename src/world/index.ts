@@ -326,7 +326,8 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
         turned = !turned;
       }
       // Not at the last door: nothing changes there
-      hush = 1 - 0.42 * revealUniforms.uBeam.value.w * smoothstep(-88, -80, eye.z);
+      const quiet = 0.42 + 0.16 * smoothstep(-6, 0, eye.z);
+      hush = 1 - quiet * revealUniforms.uBeam.value.w * smoothstep(-88, -80, eye.z);
       townUniforms.uLampGain.value = LAMP_GAIN * hush;
       const told = ctx.progress.get().found.includes('heir') ? 1 : revealAt(heir);
       board.value = f.dt === 0 ? told : damp(board.value, told, 5, f.dt);

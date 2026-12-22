@@ -60,10 +60,11 @@ vec3 roomLight(vec3 p, vec3 n) {
   float soft = .04 + (p.z + 96.) * .035;
   float wide = .75 * uDoorLight;
   float in1 = smoothstep(wide + soft, wide - soft, abs(q.x)) * smoothstep(.45 - soft, .45 + soft, q.y) * smoothstep(2.95 + soft, 2.95 - soft, q.y);
-  return vec3(1., .66, .34) * in1 * max(dot(n, L / d), 0.) * 22. / (d * d + 1.);
+  return vec3(1., .66, .34) * in1 * max(dot(n, L / d), 0.) * 85. / (d * d + 2.);
 }
 // Nothing burns and nothing shows through near the last door.
-float honest(float z) { return smoothstep(-90., -87., z); }
+// Outside the gate the edge would hang in the air as loose arcs around the sign.
+float honest(float z) { return smoothstep(-90., -87., z) * (1. - smoothstep(-8., -6., z)); }
 `;
 
 /** Reads the packed vertex data. Everything arrives in the fragment shader under names that start with v. */
@@ -113,7 +114,8 @@ export const TOWN_VERTEX = /* glsl */ `
 #endif
   vCol = aColor.rgb * aColor.rgb;
   vMatId = floor(aColor.a * 255. / 20. + .5);
-  float on = clamp((home.z - uLampFront) / 4., 0., 1.);
+  // The sweep of the intro lights the street, not the room behind the last door
+  float on = home.z < -96.05 ? 1. : clamp((home.z - uLampFront) / 4., 0., 1.);
   vLit = vec4(aLight.rgb * aLight.rgb * 4. * on, aLight.a);
   vLampDir = townDir(aDir);
   vWN = normalize(mat3(modelMatrix) * normal);

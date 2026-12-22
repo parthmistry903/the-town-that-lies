@@ -45,7 +45,7 @@ export const signMaterial = (atlas: Atlas, mode: RevealMode, force?: { value: nu
       .replace(
         '#include <project_vertex>',
         `vec3 home = (modelMatrix * vec4(position, 1.)).xyz;
-        vLamp = aLamp.rgb * clamp((aLamp.a - uLampFront) / 4., 0., 1.);
+        vLamp = aLamp.rgb * (aLamp.a < -96.05 ? 1. : clamp((aLamp.a - uLampFront) / 4., 0., 1.));
         vLag = aLag;
         if (aSway > 0.) {
           float s = uTime * 1.25 + home.x * 1.9 + home.z * 2.7;

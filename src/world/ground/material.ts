@@ -52,10 +52,9 @@ uniform vec4 uRings[${RINGS}];
 #if TOWN_DETAIL > 1
 uniform sampler2D tMirror;
 uniform mat4 uMirrorMat;
-#else
+#endif
 uniform vec3 uStreakPos[${STREAKS}];
 uniform vec3 uStreakColor[${STREAKS}];
-#endif
 ${WET_GLSL}
 float gHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 
@@ -154,6 +153,19 @@ export const GROUND_LIGHT = /* glsl */ `
   // Wet stone mirrors more than dry stone, and everything mirrors more at a flat angle
   float strength = mix(fresnel * .95 + .11, fresnel * .95 + .14, gWet) * (1. - gJoint * .8 * (1. - gWet));
   vec3 refl = vec3(0.);
+  // A long soft streak below each lamp, bent by the same water
+  vec3 streaks = vec3(0.);
+  vec3 R = reflect(-V, normalize(mix(vec3(0., 1., 0.), gNormal, .8)));
+  for (int i = 0; i < ${STREAKS}; i++) {
+    vec3 L = uStreakPos[i] - vRevealPos;
+    float dist = length(L);
+    L /= dist;
+    vec2 a = normalize(R.xz + 1e-4), c = normalize(L.xz + 1e-4);
+    float side = 1. - clamp(dot(a, c), 0., 1.);
+    float rise = R.y - L.y;
+    float tight = mix(260., 1500., gWet);
+    streaks += uStreakColor[i] * exp(-side * tight) * exp(-rise * rise * mix(9., 120., gWet)) / (1. + dist * .12);
+  }
 #if TOWN_DETAIL > 1
   vec4 mp = uMirrorMat * vec4(vRevealPos.x, 0., vRevealPos.z, 1.);
   vec2 muv = mp.xy / mp.w;
@@ -168,19 +180,10 @@ export const GROUND_LIGHT = /* glsl */ `
     total += w;
   }
   refl /= total;
+  refl += streaks * .55 * (1. - gWet);
 #else
-  // No mirror on small machines: a long soft streak below each lamp, bent by the same water
-  vec3 R = reflect(-V, normalize(mix(vec3(0., 1., 0.), gNormal, .8)));
-  for (int i = 0; i < ${STREAKS}; i++) {
-    vec3 L = uStreakPos[i] - vRevealPos;
-    float dist = length(L);
-    L /= dist;
-    vec2 a = normalize(R.xz + 1e-4), c = normalize(L.xz + 1e-4);
-    float side = 1. - clamp(dot(a, c), 0., 1.);
-    float rise = R.y - L.y;
-    float tight = mix(260., 1500., gWet);
-    refl += uStreakColor[i] * exp(-side * tight) * exp(-rise * rise * mix(9., 120., gWet)) / (1. + dist * .12);
-  }
+  // No mirror on small machines, so the streaks have to do all of it
+  refl += streaks;
   // The street around it, roughly: warm walls low, night sky above
   float roofs = smoothstep(.34, .46, R.y + (rvNoise(vec3(vRevealPos.xz * .5 + R.xz * 3., 4.)) - .5) * .2);
   refl += mix(vec3(.05, .026, .012) + lamp * .12, vec3(.022, .034, .07), roofs);

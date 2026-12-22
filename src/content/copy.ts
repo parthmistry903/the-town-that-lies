@@ -25,6 +25,18 @@ export const HINTS = {
   still: 'The flame is standing still',
 } as const;
 
+/** The names of the places, for the menu and for screen readers. */
+export const PLACES: Readonly<Record<PlaceId, string>> = {
+  gate: 'The gate',
+  house: 'The house for sale',
+  tea: 'The tea stall',
+  office: 'The hiring office',
+  bench: 'The bench',
+  chowk: 'The square',
+  post: 'The post office',
+  door: 'The last door',
+};
+
 /** One line when the visitor arrives. */
 export const ARRIVE: Readonly<Record<PlaceId, string>> = {
   gate: 'A quiet street, just after the rain.',
@@ -151,6 +163,16 @@ export const PAGES: Readonly<Record<LieId, Page>> = {
   },
 };
 
+/** The labels on every notebook page. */
+export const NOTE = {
+  looked: 'What it looked like',
+  truth: 'What the light showed',
+  all: 'All pages',
+  close: 'Close the notebook',
+  /** Until a script has measured the finished town, the moon’s page says no number. */
+  moonUnmeasured: 'This town is made of triangles and code, with no image files.',
+} as const;
+
 /** The live check on the postman’s page. {domain} is what the visitor typed. */
 export const DOMAIN_CHECK = {
   heading: 'Could someone forge a letter from your company?',
@@ -214,7 +236,15 @@ export const MENU = {
   qualityMedium: 'Balanced',
   qualityHigh: 'Best',
   restart: 'Start again',
+  restartSure: 'Forget what I found?',
   close: 'Close',
+} as const;
+
+/** Only for people who cannot see the picture. */
+export const SPOKEN = {
+  street: 'A 3D street at night. Walk with W A S D or the arrow keys, hold Space to raise the lantern. The menu lists every place.',
+  at: 'You are at: {place}.',
+  count: 'Notebook, {n} of {total} found',
 } as const;
 
 export const FALLBACK = {

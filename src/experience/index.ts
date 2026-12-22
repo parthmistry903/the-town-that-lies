@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { CreateExperience } from '../shared/api.ts';
 import { LIE_COUNT, LIE_IDS, LIE_PLACE, type LieId, type Phase, type PlaceId } from '../shared/ids.ts';
-import { DOOR_FOCUS, FOCUS, MOON_DIR, SHOTS, STAND } from '../shared/layout.ts';
+import { DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, SHOTS, STAND } from '../shared/layout.ts';
 import { smoothstep } from '../shared/math.ts';
 import { revealAt } from '../shared/reveal.ts';
 import { Rig, type View } from './camera/rig.ts';
@@ -9,12 +9,17 @@ import { Cast } from './characters/cast.ts';
 import { sampleLamps } from './characters/lit.ts';
 import { Visitor } from './characters/visitor.ts';
 import { Finder, type Sight } from './finding/finder.ts';
+import { Marks } from './finding/marks.ts';
+import { safeBox } from './finding/saved.ts';
 import { bindInput } from './input/bind.ts';
+import { Intro } from './intro.ts';
 import { aimFromCamera, createAim } from './lantern/aim.ts';
 import { Beam, type BeamWish, type Target } from './lantern/beam.ts';
 import { type FlameSense, HANG, Lantern } from './lantern/lantern.ts';
 import { memory } from './memory.ts';
+import { prefs } from './prefs.ts';
 import { title } from './ui/title.ts';
+import { TownUi, type UiSense } from './ui/ui.ts';
 import { Walker } from './walk/walker.ts';
 
 /** What the lantern shows in a composed picture when nothing else is asked for. */
@@ -31,18 +36,21 @@ const SHOT_AIM: Readonly<Record<PlaceId | 'moon', Target>> = {
 };
 /** A good spot to look up from. */
 const MOON_STAND = [0, -76] as const;
+const MOON = new Vector3(...MOON_DIR);
+/** Fade of the dark when the menu carries you to another place. */
+const HOP = 0.25;
 
 const p = new Vector3();
-const MOON = new Vector3(...MOON_DIR);
 
 export const createExperience: CreateExperience = async (ctx, world) => {
   const { scene, camera, events, progress, settings, dev, renderer } = ctx;
   const canvas = renderer.domElement;
   canvas.tabIndex = 0;
 
-  settings.set(memory.data.settings);
+  // The choices were made before the 3D part existed. From here on both stores say the same.
+  settings.set(prefs.get());
   if (dev.tier) settings.set({ tier: dev.tier });
-  settings.subscribe((now) => memory.save({ settings: { ...now } }));
+  prefs.subscribe((now) => settings.set(now));
   if (dev.found === 'none' && !dev.shot) progress.set({ found: [...memory.data.found], doorOpened: memory.data.doorOpened });
 
   const setPhase = (to: Phase): void => {
@@ -65,18 +73,23 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   core.setActive(false);
 
   let tested = 0;
+  let focused: LieId | null = null;
+  let focusAmount = 0;
   const finder = new Finder(
     {
-      focus: (id, amount) => events.emit('focus', { id, progress: amount }),
+      focus: (id, amount) => {
+        focused = id;
+        focusAmount = amount;
+        events.emit('focus', { id, progress: amount });
+      },
       found: (id, count) => {
         const found = [...progress.get().found, id];
         progress.set({ found });
         memory.save({ found });
         events.emit('found', { id, count, total: LIE_COUNT });
-        if (id === 'moon') {
-          p.copy(MOON).multiplyScalar(60).add(camera.position);
-          events.emit('pulse', { x: p.x, y: p.y, z: p.z });
-        }
+        if (id !== 'moon') return;
+        p.copy(MOON).multiplyScalar(60).add(camera.position);
+        events.emit('pulse', { x: p.x, y: p.y, z: p.z });
       },
       doorTested: () => {
         tested++;
@@ -88,33 +101,52 @@ export const createExperience: CreateExperience = async (ctx, world) => {
 
   const visitor = new Visitor();
   const lantern = new Lantern(visitor.lamp);
-  scene.add(visitor.group, lantern.swing, lantern.cone, beam.group);
   const cast = new Cast(world, ctx.quality.get().tier === 'low');
+  const marks = new Marks();
+  scene.add(visitor.group, lantern.swing, lantern.cone, beam.group, cast.group, marks.group);
   if (progress.get().found.includes('heir')) cast.heirFound();
-  events.on('found', ({ id }) => id === 'heir' && cast.heirFound());
-  scene.add(cast.group);
-  const flameHere = new Vector3();
-  const hook = new Vector3();
-  const sense: FlameSense = { x: 0, z: -1, pull: 0, still: 0 };
+  if (!dev.shot) marks.set(progress.get().found);
+
+  // ------------------------------------------------------------ words on top
+
+  const intro = new Intro();
+  let hop: { to: PlaceId; time: number } | null = null;
+  const ui = new TownUi(document.querySelector<HTMLElement>('#ui') ?? document.body, canvas, memory.data.hints, {
+    found: () => progress.get().found,
+    go: (to) => {
+      hop = { to, time: 0 };
+    },
+    restart: () => {
+      memory.restart();
+      progress.set({ found: [], doorOpened: false });
+      finder.reset();
+      marks.set([]);
+      world.setDoor(0);
+      ui.reset();
+      hop = { to: 'gate', time: 0 };
+    },
+    street: (on) => core.setActive(on && progress.get().phase === 'play'),
+    remember: (hints) => memory.save({ hints }),
+  });
+  events.on('place', ({ id }) => {
+    if (progress.get().phase === 'play') ui.arrive(id);
+  });
+  events.on('found', ({ id }) => {
+    ui.found(id);
+    marks.set(progress.get().found);
+    if (id === 'heir') cast.heirFound();
+  });
+
+  // ------------------------------------------------------------ helpers for a frame
 
   const open: Target[] = [];
-  const wish: BeamWish = {
-    raise: false,
-    byKey: false,
-    touch: false,
-    aimMoved: 0,
-    aim,
-    open,
-    cameraYaw: 0,
-    forced: null,
-  };
+  const wish: BeamWish = { raise: false, byKey: false, touch: false, aimMoved: 0, aim, open, cameraYaw: 0, forced: null };
   const view: View = { pose, aimX: 0, aimY: 0, touch: false, lookUp: 0, calm: false };
-  const sight: Sight = {
-    place: null,
-    reveal: (id) => revealAt(p.set(...FOCUS[id])),
-    moonAngle: Number.POSITIVE_INFINITY,
-    door: 0,
-  };
+  const sight: Sight = { place: null, reveal: (id) => revealAt(p.set(...FOCUS[id])), moonAngle: Number.POSITIVE_INFINITY, door: 0 };
+  const sense: FlameSense = { x: 0, z: -1, pull: 0, still: 0 };
+  const uiSense: UiSense = { time: 0, raised: 0, walked: 0, found: 0, pull: 0, atDoor: false, touch: false, keys: true };
+  const flameHere = new Vector3();
+  const hook = new Vector3();
   /** Tests and pictures hold the lantern themselves. */
   let hold: { on: boolean; aim: Target | null } | null = null;
 
@@ -155,14 +187,42 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     visitor.update(dt, t, pose, flameHere, HANG);
     hook.set(beam.flame.x, beam.flame.y + HANG, beam.flame.z);
     cast.update(dt, t, pose.x, pose.z, camera.position.x, camera.position.z);
+    marks.update(t);
     lantern.update(dt, t, hook, beam.flame, beam.dir, pose.raise, sense, settings.get().calm);
   };
 
-  const begin = (): void => {
-    world.setLampFront(-100);
-    core.setActive(true);
-    canvas.focus({ preventScroll: true });
+  /** Pixels on the screen, into p. False when it is behind the camera. */
+  const onScreen = (id: Target): boolean => {
+    if (id === 'moon') p.copy(MOON).multiplyScalar(60).add(camera.position);
+    else p.set(...(id === 'door' ? DOOR_FOCUS : FOCUS[id]));
+    p.project(camera);
+    const ahead = p.z < 1;
+    p.set(((p.x + 1) / 2) * canvas.clientWidth, ((1 - p.y) / 2) * canvas.clientHeight, 0);
+    return ahead;
+  };
+
+  // ------------------------------------------------------------ the parts of a visit
+
+  const takeControl = (): void => {
     setPhase('play');
+    core.setActive(true);
+    ui.show(dev.hud);
+    ui.arrive(walker.place);
+    canvas.focus({ preventScroll: true });
+  };
+
+  let startedByKey = true;
+  const session = safeBox('sessionStorage');
+  const begin = (): void => {
+    if (progress.get().phase === 'intro' || progress.get().phase === 'play') return;
+    setPhase('intro');
+    rig.cut();
+    intro.start(world, settings.get().calm || session?.getItem('town.seen') === '1', () => {});
+    try {
+      session?.setItem('town.seen', '1');
+    } catch {
+      // Blocked storage: the crane simply runs again next time.
+    }
   };
 
   const stand = (id: PlaceId): void => {
@@ -178,12 +238,18 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     walker.put(x, z, target === 'moon' ? Math.atan2(-tx, -tz) : Math.atan2(-(tx - x), -(tz - z)));
     hold = { on: true, aim: target };
     beam.setRaise(dev.raise ?? 1);
+    if ((dev.raise ?? 1) > 0.5) cast.heirFound();
     world.setLampFront(-100);
     setPhase('play');
+    if (dev.hud) ui.show(true);
   } else {
+    walker.put(...PLAYER.start);
     void world.sections[0]?.then(() => {
       setPhase('title');
-      title.arm(begin);
+      title.arm((byKey) => {
+        startedByKey = byKey;
+        begin();
+      });
     });
   }
 
@@ -193,41 +259,56 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       pose: () => ({ ...pose }),
       found: () => progress.get().found,
       go: stand,
-      /** Where a hidden thing is on the screen, in CSS pixels. For the browser tests. */
-      where: (id: Target) => {
-        if (id === 'moon') p.copy(MOON).multiplyScalar(60).add(camera.position);
-        else p.set(...(id === 'door' ? DOOR_FOCUS : FOCUS[id]));
-        p.project(camera);
-        return [((p.x + 1) / 2) * canvas.clientWidth, ((1 - p.y) / 2) * canvas.clientHeight] as const;
-      },
-      doorTested: () => tested,
       raise: (on: boolean, target?: LieId | 'door') => {
         hold = on || target ? { on, aim: target ?? null } : null;
       },
+      /** Where a hidden thing is on the screen, in CSS pixels. For the browser tests. */
+      where: (id: Target) => {
+        onScreen(id);
+        return [p.x, p.y] as const;
+      },
+      doorTested: () => tested,
     });
   }
 
+  const still = (t: number): void => {
+    listOpen();
+    wish.forced = hold?.aim ?? null;
+    beam.update(0, pose, wish, true);
+    if (dev.shot === 'moon') {
+      view.lookUp = 1;
+      rig.cut();
+      rig.update(10, 0, view);
+    } else if (dev.shot) rig.still(SHOTS[dev.shot]);
+    dress(0, t, 1);
+  };
+
+  const changePlace = (dt: number): void => {
+    if (!hop) return;
+    const before = hop.time;
+    hop.time += dt;
+    if (before < HOP && hop.time >= HOP) stand(hop.to);
+    intro.dark(hop.time < HOP ? hop.time / HOP : Math.max(0, 1 - (hop.time - HOP) / (HOP * 1.6)));
+    if (hop.time > HOP * 2.6) hop = null;
+  };
+
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  let saveIn = 5;
   return {
     pose,
     begin,
     update(f) {
+      if (dev.shot) return still(f.t);
       const { phase } = progress.get();
       const { calm } = settings.get();
-      if (dev.shot) {
-        listOpen();
-        wish.forced = hold?.aim ?? null;
-        beam.update(0, pose, wish, true);
-        dress(0, f.t, 1);
-        if (dev.shot === 'moon') {
-          view.lookUp = 1;
-          rig.cut();
-          rig.update(10, 0, view);
-        } else rig.still(SHOTS[dev.shot]);
-        return;
-      }
+      if (phase === 'boot' || phase === 'title') title.progress(world.loaded);
+      if (phase === 'intro' && intro.update(f.dt, world, rig)) takeControl();
 
       const intent = core.update(f.dt, performance.now());
-      if (phase === 'play') walker.update(f.dt, intent, rig.yaw, beam.face);
+      const playing = phase === 'play';
+      if (playing && !hop) walker.update(f.dt, intent, rig.yaw, beam.face);
+      changePlace(f.dt);
+
       listOpen();
       aimFromCamera(camera, intent.aim.x, intent.aim.y, aim);
       wish.raise = hold ? hold.on : intent.raise;
@@ -237,7 +318,6 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       wish.cameraYaw = rig.yaw;
       wish.forced = hold?.aim ?? null;
       beam.update(f.dt, pose, wish);
-      dress(f.dt, f.t, 1 - Math.exp(-6 * f.dt));
 
       view.aimX = intent.aim.x;
       view.aimY = intent.aim.y;
@@ -245,13 +325,32 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       view.lookUp = Math.max(beam.lookUp, hold?.aim === 'moon' ? 1 : 0);
       view.calm = calm;
       rig.update(f.dt, f.t, view);
+      dress(f.dt, f.t, 1 - Math.exp(-6 * f.dt));
+      if (!playing) return;
 
-      if (phase !== 'play') return;
       sight.place = walker.place;
       const up = pose.raise > 0.5;
       sight.moonAngle = up ? (Math.acos(Math.min(1, beam.dir.dot(MOON))) * 180) / Math.PI : Number.POSITIVE_INFINITY;
       sight.door = revealAt(p.set(...DOOR_FOCUS));
       finder.update(f.dt, sight);
+
+      if (focused && onScreen(focused)) ui.ring(p.x, p.y, focusAmount);
+      else ui.ring(0, 0, 0);
+      uiSense.time += f.dt;
+      if (up) uiSense.raised += f.dt;
+      uiSense.walked = walker.walked;
+      uiSense.found = progress.get().found.length;
+      uiSense.pull = sense.pull;
+      uiSense.atDoor = walker.place === 'door';
+      uiSense.touch = intent.touch || (uiSense.time < 3 && coarse);
+      uiSense.keys = startedByKey && intent.aimMoved > 60;
+      ui.update(f.dt, uiSense);
+
+      memory.data.time += f.dt;
+      saveIn -= f.dt;
+      if (saveIn > 0) return;
+      saveIn = 5;
+      memory.save();
     },
   };
 };

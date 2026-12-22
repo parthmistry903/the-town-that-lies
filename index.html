@@ -4,18 +4,42 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>The Town That Lies</title>
+    <meta name="description" content="A small 3D street where everything looks perfect and hides something. Carry a lantern, find nine lies, and see what Parth Mistry builds." />
+    <meta name="theme-color" content="#07080a" />
+    <link rel="canonical" href="https://town.parthmistry.me/" />
     <link rel="icon" href="data:," />
-    <style>
-      html, body { margin: 0; height: 100%; background: #07080a; overflow: hidden; }
-      #stage { position: fixed; inset: 0; }
-      #stage canvas { display: block; width: 100%; height: 100%; }
-      #ui { position: fixed; inset: 0; pointer-events: none; }
-    </style>
+    <link rel="stylesheet" href="/src/styles/main.css" />
   </head>
   <body>
     <div id="stage"></div>
     <div id="ui"></div>
-    <noscript><a href="/text/">Read it as text</a></noscript>
+    <div id="veil"></div>
+    <main id="title">
+      <div class="title-pool" aria-hidden="true"></div>
+      <div class="title-all">
+        <h1 class="sr">The Town That Lies</h1>
+        <div class="title-words" aria-hidden="true">
+          <span class="title-lie">A Perfect <br />Town</span>
+          <span class="title-truth">The Town <br />That Lies</span>
+        </div>
+        <div class="title-below">
+          <p class="title-line">Everything here looks fine. Carry the light.</p>
+          <button class="title-start" type="button" disabled>Getting the street ready</button>
+          <nav class="title-foot" aria-label="More">
+            <button class="title-sound" type="button">Sound on</button>
+            <a href="/text/">Read it as text</a>
+            <a href="https://code.parthmistry.me/">Go to my portfolio</a>
+          </nav>
+        </div>
+      </div>
+      <div class="title-flame" aria-hidden="true">
+        <svg viewBox="0 0 26 44">
+          <path d="M13 1C15 12 24 18 24 29.500a11 11 0 0 1-22 0C2 21 11 14 13 1Z" fill="#c8ff4d" />
+          <path d="M13 18c1 6 6 9 6 15a6 6 0 0 1-12 0c0-5 5-9 6-15Z" fill="#f6ffe2" />
+        </svg>
+      </div>
+      <noscript><p class="title-problem">This street needs JavaScript. <a href="/text/">Read it as text</a> instead.</p></noscript>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

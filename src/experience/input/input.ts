@@ -85,6 +85,11 @@ export class InputCore {
   private swipeV = 0;
   private swipeT = 0;
 
+  /** Before the first event: this device has a finger, not a mouse. */
+  expectTouch(): void {
+    this.intent.touch = true;
+  }
+
   resize(width: number, height: number): void {
     this.width = Math.max(1, width);
     this.height = Math.max(1, height);

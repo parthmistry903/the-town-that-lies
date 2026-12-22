@@ -8,6 +8,7 @@ import { loanChain } from './places/chain.ts';
 import { lastHouse } from './places/door.ts';
 import { flanks, gate } from './places/gate.ts';
 import { house } from './places/house.ts';
+import { life } from './places/life.ts';
 import { benchHouse, office } from './places/office.ts';
 import { houseForSale, lowWall } from './places/sale.ts';
 import { birdTower, clutter, postOffice, squareAwning } from './places/square.ts';
@@ -36,6 +37,7 @@ export const buildTown = (): MeshBuilder[] => {
   add(16, squareAwning);
   add(17, postOffice);
   add(18, lastHouse);
+  add(19, life);
   add(5, (b) => {
     for (const lamp of LAMPS)
       if (lamp.kind === 'arm' && lamp.out)

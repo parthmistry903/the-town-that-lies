@@ -6,7 +6,9 @@ import { damp, mulberry32, smoothstep } from '../shared/math.ts';
 import { revealAt, revealUniforms } from '../shared/reveal.ts';
 import { COLOR } from '../shared/tokens.ts';
 import { createDust } from './air/dust.ts';
+import { createGlint } from './air/glint.ts';
 import { allBulbs, createGlow } from './air/glow.ts';
+import { createMoths } from './air/moths.ts';
 import { createDrips } from './air/rain.ts';
 import { createSteam } from './air/steam.ts';
 import { createAtlas } from './atlas/atlas.ts';
@@ -24,6 +26,7 @@ import { truthLine } from './materials/truth.ts';
 import { chunkMesh } from './mesh.ts';
 import { lastLeaf } from './places/door.ts';
 import { gateSignFrame, SIGN_HINGE } from './places/gate.ts';
+import { firstLaneLife } from './places/life.ts';
 import { BALCONY_STRING } from './places/sale.ts';
 import { STRINGS } from './places/square.ts';
 import { COIN, COINS, KETTLE } from './places/tea.ts';
@@ -117,11 +120,12 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   for (const mode of ['lie', 'truth'] as const) town.add(signMesh(atlas, smallSheets(mode), mode, signMaterial(atlas, mode, ink, true)));
   const page = new Vector3(...FOCUS.ink);
   // Forty-nine coins that were never there: thin rings of light
-  const ring = new RingGeometry(0.0265, 0.0305, 22).rotateX(-Math.PI / 2);
-  const rings = new InstancedMesh(ring, truthLine(1.9), COINS.length - 1);
+  const ring = new RingGeometry(0.0385, 0.0415, 26).rotateX(-Math.PI / 2);
+  const rings = new InstancedMesh(ring, truthLine(1), COINS.length - 1);
   COINS.filter((_, i) => i !== COIN.real).forEach(([x, y, z], i) => {
     rings.setMatrixAt(i, new Matrix4().makeTranslation(x, y + 0.006, z));
   });
+  town.add(createGlint(COINS[COIN.real] as V3));
   town.add(rings, createSteam(KETTLE), createSteam([-2.33, 1.12, -32.3], 3, 0.07, 0.3));
 
   // The machine under the square. Only there when somebody looks through the stone.
@@ -129,6 +133,10 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   below.group.visible = false;
   town.add(below.group);
   const middle = new Vector3(...FOCUS.street);
+
+  const extras = new MeshBuilder(mulberry32(33));
+  firstLaneLife(extras);
+  show(cut([extras]).map((raw) => packLive(raw, liveLight())));
 
   // The two leaves of the last door
   const leaves = [-1, 1].map((side) => {
@@ -216,7 +224,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   const strings: V3[] = BALCONY_STRING.flatMap((line) => line.slice(1, -1).map((p) => [p[0], p[1] - 0.05, p[2]] as const));
   for (const line of STRINGS) for (const p of line.slice(1, -1)) strings.push([p[0], p[1] - 0.05, p[2]]);
   strings.push([-2.55, 1.46, -2.35]);
-  scene.add(...createGlow(allBulbs(strings)), dust, drips.mesh, new HemisphereLight(COLOR.moonlight, '#1a120d', 0.5));
+  scene.add(createMoths(), ...createGlow(allBulbs(strings)), dust, drips.mesh, new HemisphereLight(COLOR.moonlight, '#1a120d', 0.5));
   events.on('step', ({ x, z, wet }) => {
     if (wet > 0.15) drips.ring(x, z, time, 1);
   });
@@ -264,6 +272,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     update(f) {
       time = f.t;
       eye.setFromMatrixPosition(camera.matrixWorld);
+      const reach = quality.get().tier === 'low' ? 13 : 29;
       for (const mesh of chunks) {
         const far = mesh.userData['far'] as BufferGeometry | undefined;
         if (!far) continue;
@@ -271,7 +280,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
         const away = Math.abs(mesh.position.z - eye.z) - sphere.radius * mesh.scale.x * 0.55;
         // A little slack, so that standing on the line does not make it flicker
         const now = mesh.geometry === far;
-        if (away > (now ? 26 : 29)) mesh.geometry = far;
+        if (away > (now ? reach - 3 : reach)) mesh.geometry = far;
         else mesh.geometry = mesh.userData['near'] as BufferGeometry;
       }
       // Not at the last door: nothing changes there

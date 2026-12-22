@@ -11,7 +11,7 @@ import { signBack } from './office.ts';
 
 /** Where the steam rises. */
 export const KETTLE: V3 = [-2.72, 1.36, -34.55];
-export const COIN = { across: 5, along: 10, step: 0.075, r: 0.03, real: 23 } as const;
+export const COIN = { across: 5, along: 10, step: 0.098, r: 0.042, real: 27 } as const;
 /** Middle of every coin, on the counter. */
 export const COINS: readonly V3[] = Array.from({ length: COIN.across * COIN.along }, (_, i) => [
   FOCUS.coins[0] + ((i % COIN.across) - (COIN.across - 1) / 2) * COIN.step,
@@ -225,14 +225,14 @@ const coins = (b: MeshBuilder) => {
       () =>
         b.lathe(
           [
-            [0.03, 0],
-            [0.03, 0.011],
-            [0.026, 0.0125],
-            [0.024, 0.01],
-            [0.012, 0.0095],
-            [0, 0.013],
+            [0.042, 0],
+            [0.042, 0.013],
+            [0.036, 0.015],
+            [0.033, 0.0115],
+            [0.016, 0.011],
+            [0, 0.016],
           ],
-          12,
+          14,
           30,
         ),
       0.003,

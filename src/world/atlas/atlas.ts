@@ -177,18 +177,24 @@ const bigSheet =
       g.globalAlpha = 1;
     });
     if (!truth) return;
-    for (let n = 0; n < 15; n++) {
-      if (n === 0 || (n - 3) % 3 === 0) continue;
-      const y = row(n + 0.35);
-      const s = fit(g, SHEET.hidden, SMALL, h * 0.043, w * (n % 2 ? 0.86 : 0.8));
-      g.font = `700 ${s}px ${SMALL}`;
+    // Shouted between the lines, over and over
+    const [first, second] = [SHEET.hidden.split(' ').slice(0, 3).join(' '), SHEET.hidden.split(' ').slice(3).join(' ')];
+    const shout = (text: string, y: number, size: number, strength: number) => {
+      const s = fit(g, text, SMALL, size, w * 0.86);
+      g.font = `800 ${s}px ${SMALL}`;
+      g.globalAlpha = strength;
       g.shadowColor = COLOR.lime;
-      g.shadowBlur = s * 0.5;
+      g.shadowBlur = s * 0.3;
       g.fillStyle = COLOR.lime;
-      g.fillText(SHEET.hidden, w * 0.07 + (n % 3) * w * 0.012, y);
+      g.fillText(text, w * 0.07, y);
       g.shadowBlur = 0;
       g.fillStyle = COLOR.limePale;
-      g.fillText(SHEET.hidden, w * 0.07 + (n % 3) * w * 0.012, y);
+      g.fillText(text, w * 0.07, y);
+      g.globalAlpha = 1;
+    };
+    for (let i = 0; i < SHEET.lines.length; i++) {
+      shout(first, row(4.55 + i * 3), h * 0.077, i === 0 ? 1 : 0.85);
+      shout(second, row(5.65 + i * 3), h * 0.077, i === 0 ? 1 : 0.85);
     }
   };
 
@@ -222,10 +228,12 @@ const smallSheet =
     if (!truth) return;
     g.textAlign = 'left';
     for (let i = 0; i < 8; i++) {
-      const s = fit(g, SHEET.hidden, SMALL, h * 0.07, w * 0.92);
+      const s = fit(g, SHEET.hidden, SMALL, h * 0.07, w * (0.7 + ((i * 7 + kind * 3) % 5) * 0.06));
       g.font = `700 ${s * 1.0}px ${SMALL}`;
       g.fillStyle = COLOR.lime;
+      g.globalAlpha = 0.55 + ((i * 5 + kind * 2) % 4) * 0.15;
       g.fillText(SHEET.hidden, w * 0.04, h * (0.12 + i * 0.112));
+      g.globalAlpha = 1;
     }
   };
 
@@ -238,17 +246,16 @@ const letter =
       g.strokeStyle = '#b9a98a';
       g.lineWidth = 2;
       g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(w / 2, h * 0.46);
-      g.lineTo(w, 0);
+      g.moveTo(0, h * 0.94);
+      g.lineTo(w, h * 0.94);
       g.stroke();
       g.fillStyle = '#7A1D1A';
-      g.fillRect(w * 0.82, h * 0.62, w * 0.11, h * 0.24);
+      g.fillRect(w * 0.82, h * 0.1, w * 0.11, h * 0.24);
     }
     const [first, second] = text.split(': ') as [string, string];
     g.textAlign = 'left';
     const put = (t: string, y: number, size: number, weight: string) => {
-      const s = fit(g, t, SMALL, size, w * 0.72);
+      const s = fit(g, t, SMALL, size, w * 0.86);
       g.font = `${weight} ${s}px ${SMALL}`;
       g.fillStyle = truth ? COLOR.limePale : '#231A12';
       if (truth) {
@@ -258,8 +265,8 @@ const letter =
       g.fillText(t, w * 0.08, y);
       g.shadowBlur = 0;
     };
-    put(`${first}:`, h * 0.62, h * 0.13, '400');
-    put(second, h * 0.84, h * 0.2, '700');
+    put(`${first}:`, h * 0.4, h * 0.2, '400');
+    put(second, h * 0.76, h * 0.34, '800');
   };
 
 const nameplate: Draw = (g, w, h, random) => {

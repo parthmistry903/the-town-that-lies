@@ -101,14 +101,21 @@ export class Notebook {
       });
     }
     this.root.replaceChildren(
+      this.closeButton(),
       el('h2', { tabindex: '-1' }, page.title),
-      el('dl', {}, el('dt', {}, NOTE.looked), el('dd.looked', {}, page.looked), el('dt', {}, NOTE.truth), el('dd.truth', {}, page.truth)),
+      el(
+        'dl',
+        {},
+        el('dt.looked-label', {}, NOTE.looked),
+        el('dd.looked', {}, page.looked),
+        el('dt', {}, NOTE.truth),
+        el('dd.truth', {}, page.truth),
+      ),
       el('p', {}, builtText(id)),
       ...(fact ? [el('p.note-fact', {}, el('b', {}, fact.big), el('span', {}, fact.text))] : []),
       ...(extra ? [extra] : []),
       ...(page.links.length > 0 ? [linkList(page.links)] : []),
       ...(again ? [again] : []),
-      this.closeButton(),
     );
   }
 
@@ -125,7 +132,7 @@ export class Notebook {
       });
       return el('li', {}, b);
     });
-    this.root.replaceChildren(el('h2', { tabindex: '-1' }, MENU.notebook), el('ul.pages', {}, ...rows), this.closeButton());
+    this.root.replaceChildren(this.closeButton(), el('h2', { tabindex: '-1' }, MENU.notebook), el('ul.pages', {}, ...rows));
   }
 }
 

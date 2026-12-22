@@ -62,6 +62,9 @@ export const REVEALED: Readonly<Record<LieId, string>> = {
   moon: 'There is no moon. I drew it.',
 };
 
+/** The house hides two things. Said after the first one. */
+export const MORE = 'This house is hiding one more thing.';
+
 export interface PageLink {
   label: string;
   href: string;

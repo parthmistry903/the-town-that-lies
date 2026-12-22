@@ -22,11 +22,14 @@ import { applyReveal, BEAM, revealUniforms } from '../../shared/reveal.ts';
 import { COLOR } from '../../shared/tokens.ts';
 import { type LampUniforms, lit, NOISE } from '../characters/lit.ts';
 
-/** From the hook of the staff down to the flame. */
-export const HANG = 0.27;
+/** The lantern is a little too big for its owner. It is the one thing everybody must see. */
+const SIZE = 1.36;
+/** From the hook down to the flame, in the lantern's own measure and in the street's. */
+const DROP = 0.27;
+export const HANG = DROP * SIZE;
 const RAD = Math.PI / 180;
 
-/** Brass frame around the flame. Origin at the hook, the flame sits at y = -HANG. */
+/** Brass frame around the flame. Origin at the hook, the flame sits at y = -DROP. */
 export const lanternGeometry = (): BufferGeometry => {
   const parts: BufferGeometry[] = [];
   const lathe = (points: readonly (readonly [number, number])[]) =>
@@ -34,7 +37,7 @@ export const lanternGeometry = (): BufferGeometry => {
       points.map(([x, y]) => new Vector2(x, y)),
       18,
     );
-  const base = -HANG - 0.05;
+  const base = -DROP - 0.05;
   parts.push(
     lathe([
       [0, base - 0.018],
@@ -56,12 +59,12 @@ export const lanternGeometry = (): BufferGeometry => {
       [0.012, -0.056],
       [0, -0.05],
     ]),
-    new TorusGeometry(0.058, 0.0035, 5, 20).rotateX(Math.PI / 2).translate(0, -HANG + 0.03, 0),
+    new TorusGeometry(0.058, 0.0035, 5, 20).rotateX(Math.PI / 2).translate(0, -DROP + 0.03, 0),
     new TorusGeometry(0.017, 0.0032, 5, 14).translate(0, -0.036, 0),
   );
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + 0.3;
-    parts.push(new CylinderGeometry(0.0034, 0.0034, 0.182, 5).translate(Math.cos(a) * 0.058, -HANG + 0.042, Math.sin(a) * 0.058));
+    parts.push(new CylinderGeometry(0.0034, 0.0034, 0.182, 5).translate(Math.cos(a) * 0.058, -DROP + 0.042, Math.sin(a) * 0.058));
   }
   // Two links up to the staff
   parts.push(new TorusGeometry(0.012, 0.0026, 5, 12).rotateY(Math.PI / 2).translate(0, -0.014, 0));
@@ -225,7 +228,7 @@ export class Lantern {
         uniforms: { uHot: this.flameU.uHot },
         head: 'uniform float uHot;',
         // The flame lights its own cage from inside.
-        emissive: `vec3 toFlame = vec3(0., ${(-HANG).toFixed(3)}, 0.) - vObj;
+        emissive: `vec3 toFlame = vec3(0., ${(-DROP).toFixed(3)}, 0.) - vObj;
           totalEmissiveRadiance += diffuseColor.rgb * vec3(.45, 1., .12) * uHot * .007 / (dot(toFlame, toFlame) + .004);`,
       }),
       'neutral',
@@ -243,14 +246,15 @@ export class Lantern {
         fragmentShader,
       });
     const flame = new Mesh(quad(), sheet(FLAME_VERT, FLAME_FRAG));
-    flame.position.y = -HANG;
+    flame.position.y = -DROP;
     flame.renderOrder = 3;
     flame.frustumCulled = false;
     const halo = new Mesh(quad(), sheet(HALO_VERT, HALO_FRAG));
-    halo.position.y = -HANG;
+    halo.position.y = -DROP;
     halo.renderOrder = 2;
     halo.frustumCulled = false;
     this.swing.add(frame, flame, halo);
+    this.swing.scale.setScalar(SIZE);
 
     this.cone = new Mesh(
       cone(),
@@ -301,8 +305,8 @@ export class Lantern {
     this.lean.z = lerp(this.lean.z, wz, k);
     const flicker = 1 + (Math.sin(t * 11.3) * 0.05 + Math.sin(t * 23.1) * 0.03) * loose;
     u.uHot.value = lerp(1.25, 2.4, raise) * flicker;
-    u.uShape.value.set(lerp(0.034, 0.05, raise), lerp(0.1, 0.155, raise));
-    u.uSize.value = lerp(0.3, 0.36, raise);
+    u.uShape.value.set(lerp(0.046, 0.066, raise), lerp(0.135, 0.205, raise));
+    u.uSize.value = lerp(0.34, 0.46, raise);
 
     const c = this.coneU;
     c.uRaise.value = smoothstep(0, 1, raise);

@@ -22,7 +22,7 @@ export const INPUT = {
   wheelMaxPerFrame: 140,
   /** 95 % of a wheel tick is walked after 120 ms. */
   wheelLambda: 25,
-  metresPerSwipePixel: 0.016,
+  metresPerSwipePixel: 0.021,
   tapSlop: 10,
   holdMs: 180,
   /** A finger that was swiping and then rests this long raises the lantern. */

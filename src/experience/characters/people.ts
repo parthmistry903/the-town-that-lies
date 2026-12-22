@@ -184,7 +184,7 @@ export const heir = (scale: number): Made & { arms: BufferGeometry } => {
       line,
       6,
     );
-  p.head({ skin: '#000', hair: '#5c5c5c', mouth: 'sad', eyes: 0.92, brow: -0.24, browWidth: 0.045, hairline: 0.62, parting: true, line });
+  p.head({ skin: '#000', hair: '#5c5c5c', mouth: 'calm', eyes: 1.12, brow: -0.3, browWidth: 0.045, hairline: 0.62, parting: true, line });
   // Only the lines stay: the red mouth and the whites would be too loud
   const body = bodyGeometry(HEIR, 0.82);
   const sleeve = 3;

@@ -108,6 +108,9 @@ export class Cast {
     arm.position.set(...SELLER_SHOULDER);
     he.group.add(arm, blob(0.44, 0.44));
     this.place(he.group, 'seller');
+    // Half a step aside: nobody may stand in front of the heir.
+    he.group.position.x += 0.05;
+    he.group.position.z += 0.32;
     const face = he.face.material as MeshStandardMaterial;
     const door = new Vector3(...FOCUS.heir);
     let drop = 0;
@@ -135,8 +138,8 @@ export class Cast {
     head.position.set(...made.parts.neck);
     root.add(ghostMesh(made.parts.body, map), head, arms);
     // A little larger than life: this is the person everybody left out.
-    root.scale.set(1.26, 1.06, 1.26);
-    head.scale.setScalar(1.14);
+    root.scale.set(1.28, 1.02, 1.28);
+    head.scale.set(1.06, 1.16, 1.06);
     this.place(root, 'heir');
     // A step to the side, clear of the carved column.
     root.position.z -= 0.13;

@@ -89,6 +89,7 @@ export const mountTitle = (): void => {
   addEventListener('pointermove', follow, { signal: listening.signal, passive: true });
 
   let burning = -1;
+  const born = performance.now();
   let grown = 0;
   let still = 0;
   let last = performance.now();
@@ -103,20 +104,20 @@ export const mountTitle = (): void => {
       let tx = px;
       let ty = py;
       if (!pointer) {
-        // Across the words and back in six seconds. In calm mode it rests, half on the title.
-        const a = calm ? 0.35 : 0.5 - 0.5 * Math.cos((now / 6000) * Math.PI * 2);
-        tx = box.left + box.width * (0.12 + 0.76 * a);
-        ty = box.top + box.height * (0.5 + (calm ? 0 : 0.16 * Math.sin((now / 2600) * Math.PI)));
+        // Resting at the beginning of the words. In calm mode it stands still.
+        tx = box.left + box.width * (calm ? 0.35 : 0.1 + 0.07 * Math.sin(now / 1300));
+        ty = box.top + box.height * (calm ? 0.5 : 0.2 + 0.1 * Math.sin(now / 900));
       }
       // A light that rests grows, until the whole name is true. That is the one move of the town, already here.
       const speed = Math.hypot(tx - x, ty - y);
       still = speed < 40 ? still + dt : 0;
       const over = Math.abs(ty - (box.top + box.height / 2)) < box.height;
-      const cycle = (now % 6000) / 6000;
-      const full = pointer ? still > 0.35 && over : calm || cycle < 0.24 || (cycle > 0.42 && cycle < 0.72);
+      // Alone, the light grows and shrinks: first the lie, then the truth, each long enough to read.
+      const cycle = ((now - born) % 7000) / 7000;
+      const full = pointer ? still > 0.35 && over : calm || (cycle > 0.2 && cycle < 0.66);
       grown += ((full ? 1 : 0) - grown) * (calm ? 1 : 1 - Math.exp(-(full ? 3.4 : 6) * dt));
-      const small = Math.min(200, Math.max(104, innerWidth * 0.13));
-      page.style.setProperty('--r', `${(small + grown * box.width * 1.15).toFixed(0)}px`);
+      const small = Math.min(200, Math.max(104, innerWidth * 0.13)) * (pointer ? 1 : 0.42);
+      page.style.setProperty('--r', `${(small + grown * Math.hypot(box.width, box.height)).toFixed(0)}px`);
       const k = calm && !pointer ? 1 : 1 - Math.exp(-(pointer ? 13 : 5) * dt);
       x += (tx - x) * k;
       y += (ty - y) * k;

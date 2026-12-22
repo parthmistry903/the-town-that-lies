@@ -16,7 +16,9 @@
 }
 /* Once the street is there, the light lets it glimmer through the dark. */
 #title.street:not(.burn) {
-  background: radial-gradient(circle at var(--x) var(--y), rgb(7 8 10 / 0.12), rgb(7 8 10 / 0.46) 340px, rgb(7 8 10 / 0.86) 900px);
+  background:
+    radial-gradient(circle at var(--x) var(--y), transparent, rgb(7 8 10 / 0.3) 420px, rgb(7 8 10 / 0.62) 1100px),
+    linear-gradient(90deg, rgb(7 8 10 / 0.5), transparent 70%);
 }
 #title.burn {
   background: none;
@@ -234,6 +236,47 @@
   pointer-events: none;
 }
 
+/* Wide screens: one block on the left. The visitor stands free on the right. */
+@media (min-width: 900px) and (min-aspect-ratio: 5 / 4) {
+  .title-all {
+    justify-items: start;
+    text-align: left;
+    padding-left: clamp(40px, 6.5vw, 120px);
+  }
+  .title-words {
+    width: auto;
+    font-size: clamp(64px, 10.4vw, 188px);
+    line-height: 0.92;
+  }
+  .title-words br {
+    display: inline;
+  }
+  .title-below {
+    align-items: flex-start;
+  }
+  .title-foot {
+    justify-content: flex-start;
+  }
+  .title-foot a,
+  .title-foot button {
+    padding-left: 0;
+  }
+}
+@media (max-aspect-ratio: 4 / 5) {
+  /* Tall screens: words on top, button at the bottom, the visitor in between. */
+  .title-all {
+    grid-template-rows: 5vh auto 1fr;
+  }
+  .title-start {
+    margin-top: auto;
+  }
+  .title-foot {
+    margin-top: 0;
+    padding-top: 8px;
+    gap: 0 18px;
+    font-size: 15px;
+  }
+}
 @media (max-width: 640px) {
   .title-words {
     font-size: clamp(44px, 16.6vw, 104px);

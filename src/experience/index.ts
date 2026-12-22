@@ -1,11 +1,12 @@
 import { Vector3 } from 'three';
+import { MORE } from '../content/copy.ts';
 import type { CreateExperience } from '../shared/api.ts';
 import { LIE_COUNT, LIE_IDS, LIE_PLACE, type LieId, type Phase, type PlaceId } from '../shared/ids.ts';
-import { BOARDS, DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, STAND, type V3 } from '../shared/layout.ts';
+import { BOARDS, DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, SQUARE, STAND, type V3 } from '../shared/layout.ts';
 import { smoothstep } from '../shared/math.ts';
 import { revealAt } from '../shared/reveal.ts';
 import { Sound } from './audio/sound.ts';
-import { Rig, type View } from './camera/rig.ts';
+import { Rig, TITLE_SHOT, type View } from './camera/rig.ts';
 import { Cast } from './characters/cast.ts';
 import { sampleLamps } from './characters/lit.ts';
 import { Others } from './characters/others.ts';
@@ -51,6 +52,7 @@ const MOON = new Vector3(...MOON_DIR);
 const HOP = 0.25;
 
 const p = new Vector3();
+const inSquare = (v: Vector3): boolean => v.z < SQUARE.maxZ - 1 && v.z > SQUARE.minZ && Math.abs(v.x) < SQUARE.maxX;
 
 export const createExperience: CreateExperience = async (ctx, world) => {
   const { scene, camera, events, progress, settings, dev, renderer } = ctx;
@@ -158,6 +160,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   });
   events.on('found', ({ id }) => {
     ui.found(id);
+    const twin = id === 'heir' ? 'loan' : id === 'loan' ? 'heir' : null;
+    if (twin && !progress.get().found.includes(twin)) ui.captions.say(MORE, 'arrive');
     marks.set(progress.get().found);
     if (id === 'heir') cast.heirFound();
     client.tell(findMessage(LIE_IDS.indexOf(id)));
@@ -173,6 +177,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const sight: Sight = {
     place: null,
     reveal: (id) => {
+      // Anywhere on the ground of the square is good enough: the whole ground is the lie.
+      if (id === 'street' && pose.raise > 0.8 && !hold && !aim.sky && aim.point.y < 0.05 && inSquare(aim.point)) return 1;
       const also = ALSO[id];
       const direct = revealAt(p.set(...FOCUS[id]));
       return also ? Math.max(direct, revealAt(p.set(...also))) : direct;
@@ -316,6 +322,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const begin = (): void => {
     if (progress.get().phase === 'intro' || progress.get().phase === 'play') return;
     setPhase('intro');
+    rig.script.k = 0;
     rig.cut();
     intro.start(world, settings.get().calm || session?.getItem('town.seen') === '1', (z) => sound.lampFront(z));
     sound.start();
@@ -347,7 +354,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     setPhase('play');
     if (dev.hud) ui.show(true);
   } else {
-    walker.put(...PLAYER.start);
+    // On the title the visitor stands turned a little, so that the lantern can be seen.
+    walker.put(...PLAYER.start, -0.62);
     void world.sections[0]?.then(() => {
       setPhase('title');
       title.arm((byKey) => {
@@ -406,7 +414,14 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       if (dev.shot) return still(f.t);
       const { phase } = progress.get();
       const { calm } = settings.get();
-      if (phase === 'boot' || phase === 'title') title.progress(world.loaded);
+      if (phase === 'boot' || phase === 'title') {
+        title.progress(world.loaded);
+        const shot = TITLE_SHOT[camera.aspect < 0.9 ? 'tall' : 'wide'];
+        rig.script.k = 1;
+        rig.script.pos.set(...shot.pos);
+        rig.script.target.set(...shot.target);
+        rig.script.fov = shot.fov;
+      }
       if (phase === 'intro' && intro.update(f.dt, world, rig)) takeControl();
 
       const intent = core.update(f.dt, performance.now());
@@ -463,7 +478,9 @@ export const createExperience: CreateExperience = async (ctx, world) => {
 
       sight.place = walker.place;
       const up = pose.raise > 0.5;
-      sight.moonAngle = up ? (Math.acos(Math.min(1, beam.dir.dot(MOON))) * 180) / Math.PI : Number.POSITIVE_INFINITY;
+      // The moon counts only when nothing stands between: from the gate, the sign hangs right in front of it.
+      const toSky = hold ? hold.aim === 'moon' : aim.sky || beam.lookUp > 0.5;
+      sight.moonAngle = up && toSky ? (Math.acos(Math.min(1, beam.dir.dot(MOON))) * 180) / Math.PI : Number.POSITIVE_INFINITY;
       sight.door = Math.max(revealAt(p.set(...DOOR_FOCUS)), revealAt(p.set(...BOARDS.nameplate.pos)));
       finder.update(f.dt, sight);
       // The last door has just begun: from here on it is quiet.

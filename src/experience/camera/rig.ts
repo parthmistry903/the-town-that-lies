@@ -17,8 +17,19 @@ const euler = new Euler(0, 0, 0, 'YXZ');
 const TALL_HOUSE: Shot = { pos: [-1.95, 2.6, -17.6], target: [3.05, 2.0, -23.9], fov: 46 };
 /** Nearer to the postman: an empty face must be seen. */
 const POST: Shot = { pos: [6.85, 1.82, -63.3], target: [5.0, 1.42, -68.6], fov: 42 };
-export const shotFor = (id: PlaceId, aspect: number): Shot =>
-  id === 'house' && aspect < 0.8 ? TALL_HOUSE : id === 'post' && aspect >= 0.8 ? POST : SHOTS[id];
+const TALL_POST: Shot = { pos: [6.0, 1.9, -62.1], target: [4.95, 1.4, -68.6], fov: 44 };
+export const shotFor = (id: PlaceId, aspect: number): Shot => {
+  const tall = aspect < 0.8;
+  if (id === 'house' && tall) return TALL_HOUSE;
+  if (id === 'post') return tall ? TALL_POST : POST;
+  return SHOTS[id];
+};
+
+/** Behind the title: the visitor whole and clear, the words beside or above. */
+export const TITLE_SHOT: Readonly<Record<'wide' | 'tall', Shot>> = {
+  wide: { pos: [-1.6, 1.4, 5.5], target: [-1.25, 1.75, -5], fov: 44 },
+  tall: { pos: [0.1, 2.35, 8.4], target: [0, 2.15, -5], fov: 46 },
+};
 
 /** Always looking north. Between places the camera follows, at a place it drifts into the composed picture. Returns the lens. */
 export const wantedView = (x: number, z: number, outPos: Vector3, outTarget: Vector3, aspect = 1.6): number => {
@@ -104,7 +115,7 @@ export class Rig {
     return this.camera.aspect > 1 ? this.aside * 0.26 : 0;
   }
   get slidY(): number {
-    return this.camera.aspect > 1 ? 0 : this.aside * 0.4;
+    return this.camera.aspect > 1 ? 0 : this.aside * 0.46;
   }
 
   /** The next frame jumps to where the camera should be. */
@@ -186,7 +197,7 @@ export class Rig {
           cam.aspect,
           1,
           cam.aspect > 1 ? this.aside * 0.13 * cam.aspect : 0,
-          cam.aspect > 1 ? 0 : this.aside * 0.2,
+          cam.aspect > 1 ? 0 : this.aside * 0.23,
           cam.aspect,
           1,
         );

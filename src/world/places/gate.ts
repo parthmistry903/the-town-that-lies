@@ -143,17 +143,31 @@ export const gateBroken = (b: MeshBuilder): void => {
       0,
       () => {
         gatePost(b, 1);
-        b.paint(MAT.wood, '#050302', 0);
-        const jag = [0, 0.05, -0.03, 0.06, -0.02, 0.07, 0, 0.05, -0.05, 0.02, -0.04, 0.03];
-        const left: [number, number][] = [];
-        const right: [number, number][] = [];
-        jag.forEach((x, i) => {
-          const t = i / (jag.length - 1);
-          const wide = 0.012 + 0.046 * Math.sin(t * Math.PI) ** 0.7;
-          left.push([x - wide, 0.05 + t * 3.25]);
-          right.push([x + wide, 0.05 + t * 3.25 + 0.03]);
-        });
-        b.at(-0.02, 0, 0.289, () => b.extrude([...right, ...left.reverse()], 0.008, { back: false }));
+        // It opens towards the foot. Torn pale wood on one side catches the lamp, the other falls into the dark
+        const jag = [0.02, -0.03, 0.05, -0.01, 0.06, 0.02, 0.07, -0.02, 0.03, -0.05, 0.01, -0.03, 0.02, -0.01];
+        const wide = [0.075, 0.058, 0.066, 0.036, 0.05, 0.022, 0.034, 0.014, 0.026, 0.009, 0.015, 0.006, 0.009, 0.002];
+        const split = (dx: number, grow: number, z: number, color: string) => {
+          const left: [number, number][] = [];
+          const right: [number, number][] = [];
+          jag.forEach((x, n) => {
+            const y = 0.03 + (n / (jag.length - 1)) ** 0.92 * 3.3;
+            const w = (wide[n] as number) * grow;
+            left.push([x - w + dx, y]);
+            right.push([x + w + dx + 0.004, y + 0.04]);
+          });
+          b.paint(MAT.wood, color, 0.05);
+          b.at(-0.02, 0, z, () => b.extrude([...right, ...left.reverse()], 0.004, { back: false }));
+        };
+        split(0.022, 1.35, 0.288, '#86603A');
+        split(0, 1, 0.293, '#070403');
+        // Long splinters still hanging on
+        for (let n = 0; n < 7; n++) {
+          b.paint(MAT.wood, n % 2 ? '#B98C58' : '#8a5f38', 0.15);
+          b.at(0.03 + (n % 3) * 0.03, 0.12 + n * 0.3, 0.29, () => b.box(0.014, 0.26, 0.02, { maxEdge: 9 }), {
+            z: (n % 2 ? -0.2 : 0.14) * (1 + (n % 3) * 0.4),
+            x: 0.14,
+          });
+        }
       },
       { z: 0.062 },
     );
@@ -164,24 +178,11 @@ export const gateBroken = (b: MeshBuilder): void => {
       const turn = { y: Math.atan2(x1 - x0, z1 - z0), x: Math.atan2(run, y1) };
       b.paint(MAT.wood, '#8C6A43', 0.12);
       b.at(x0, 0, z0, () => b.box(0.17, Math.hypot(run, y1), 0.15, { bevel: 0.014, grain: 'y' }), turn);
-      // Mud splashed up, a flat stone, trodden earth
+      // Mud splashed up, and a flat stone
       b.paint(MAT.fibre, '#241810', 0.1);
       b.at(x0, 0.04, z0, () => b.box(0.182, 0.55, 0.162, { grain: 'y' }), turn);
       b.paint(MAT.stone, '#5b534b', 0.1);
       b.at(x0, 0, z0, () => b.box(0.42, 0.08, 0.36, { bevel: 0.015 }));
-      b.paint(MAT.fibre, '#1c130c', 0.1);
-      b.at(x0, 0.002, z0, () =>
-        b.lathe(
-          [
-            [0.5, 0],
-            [0.4, 0.016],
-            [0.24, 0.045],
-            [0, 0.06],
-          ],
-          13,
-          80,
-        ),
-      );
     };
     prop(-1.72, 0.5);
     prop(1.72, 0.62);

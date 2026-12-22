@@ -53,6 +53,8 @@ export const createMirror = (renderer: WebGLRenderer, scene: Scene, camera: Pers
 
   const target = new WebGLRenderTarget(4, 4, {
     type: HalfFloatType,
+    // Smooth edges: without them a small mirror turns every roof into dots
+    samples: 4,
     generateMipmaps: true,
     minFilter: LinearMipmapLinearFilter,
     magFilter: LinearFilter,

@@ -42,10 +42,10 @@ const N = LAST_LANE_HALF;
 const ROWS: readonly Row[] = [
   // Outside the gate: two quiet flanks that frame the first picture.
   ['W0', 'left', -4.4, 8, -L, 2, 6.2, 'cream', 0, 4, ['shut']],
-  ['E0', 'right', -4.4, 8, L, 2, 5.6, 'terracotta', 0, 4, ['shut']],
+  ['E0', 'right', -4.4, 8, L, 2, 5.6, 'rose', 0, 4, ['shut']],
   // First lane
   ['W1', 'left', -13, -6, -L, 3, 8.9, 'indigo', 0.14, 6, ['otla', 'columns', 'balcony']],
-  ['E1', 'right', -13, -6, L, 3, 9.3, 'rose', 0.12, 6, ['otla', 'columns', 'lattice']],
+  ['E1', 'right', -13, -6, L, 3, 9.3, 'terracotta', 0.12, 6, ['otla', 'columns', 'lattice']],
   ['W2', 'left', -20, -13, -L, 2, 6.7, 'rose', 0.05, 6, ['otla', 'lattice']],
   ['E2', 'right', -20, -13, L, 2, 6.3, 'cream', 0.06, 6, ['otla', 'columns', 'balcony']],
   ['W3', 'left', -29, -20, -L, 1, 1.5, 'cream', 0, 0.35, ['lowWall']],

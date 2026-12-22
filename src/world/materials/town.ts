@@ -207,9 +207,11 @@ void townSurface(vec3 p, inout vec3 col) {
     float hair = 1. - smoothstep(.0, .22, texture2D(tDetail, q * .19 + .41).b);
     col *= 1. - hair * .6 * smoothstep(.5, .75, coat) * (1. - vCare);
 #endif
-    float worn = smoothstep(.95, .25, p.y + (mid - .5) * 1.5 + (d.r - .5) * .35);
+    // The wall right of the gate has had the hardest life
+    float hard = step(2.3, p.x) * step(-4.45, p.z) * (1. - vCare);
+    float worn = smoothstep(.95 + hard * .75, .25 + hard * .5, p.y + (mid - .5) * 1.5 + (d.r - .5) * .35);
     float where = texture2D(tDetail, q * .061 + .7).a;
-    float chip = smoothstep(.8, .85, mid * .6 + d.b * .12 + where * .34 - smoothstep(1.2, 5., p.y) * .05) * .9;
+    float chip = smoothstep(.8, .85, mid * .6 + d.b * .12 + where * .34 - smoothstep(1.2, 5., p.y) * .05 + hard * (.1 + .09 * smoothstep(3.6, .8, p.y))) * .9;
     float bare = max(worn * .85, chip) * (1. - vCare);
     // The broken edge shows how thick the plaster is
     float broken = smoothstep(.05, .4, bare) * (1. - smoothstep(.45, .8, bare));

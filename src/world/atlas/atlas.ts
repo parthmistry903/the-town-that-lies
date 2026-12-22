@@ -406,7 +406,7 @@ const fakeWindow: Draw = (g, w, h, random) => {
     [0.62, 0.14],
   ] as const)
     g.fillRect(x * w, h * 0.8, 2.5, h * l);
-  // Where plaster and paint fell off together: a pale broken edge, shade under it, brick at the bottom of the hole
+  // Where plaster and paint fell off together: a deep shaded upper edge, brick at the bottom of the hole
   const flake = (x: number, y: number, r: number) => {
     const edge = Array.from({ length: 19 }, (_, k) => {
       const a = (k / 19) * Math.PI * 2;
@@ -418,21 +418,22 @@ const fakeWindow: Draw = (g, w, h, random) => {
       for (const [a, b] of edge) g.lineTo(x * w + a * k + dx, y * h + b * k + dy);
       g.closePath();
     };
-    trace(1.1);
-    g.fillStyle = '#a58f7c';
+    // Only the lower right lip of the hole catches a little light
+    trace(1.02, 1.6, 2.2);
+    g.fillStyle = 'rgba(150,120,95,.45)';
     g.fill();
     g.save();
     trace(1);
     g.clip();
     g.fillStyle = '#1c0f0b';
     g.fillRect(0, 0, w, h);
-    trace(1, 3.5, 5);
+    trace(1, 6, 8);
     g.clip();
-    g.fillStyle = '#2a1812';
+    g.fillStyle = '#22130e';
     g.fillRect(0, 0, w, h);
     for (let row = 0; row < 30; row++)
       for (let c = -1; c < 16; c++) {
-        g.fillStyle = ['#6e3626', '#5b2b1e', '#7a402d'][(row * 5 + c * 3 + 9) % 3] as string;
+        g.fillStyle = ['#542a1e', '#452117', '#5e3123'][(row * 5 + c * 3 + 9) % 3] as string;
         g.fillRect((c + (row % 2) * 0.5) * w * 0.072 + 1, (row * h) / 30 + 1, w * 0.072 - 2.4, h / 30 - 2.4);
       }
     g.restore();

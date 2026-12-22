@@ -321,7 +321,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   let time = 0;
   const eye = new Vector3();
   const near = LAMPS.filter((l) => !l.inside).map((lamp) => ({ lamp, d: 0 }));
-  /** The street holds its breath while the lantern is up: its lamps go down to a little more than half. */
+  /** The street holds its breath while the lantern is up: its lamps go down to three quarters. */
   let hush = 1;
   const gain = (lampZ: number) => lampGain(lampZ, front) * hush;
 
@@ -379,8 +379,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
         else pass++;
       }
       // Not at the last door: nothing changes there
-      const quiet = 0.42 + 0.16 * smoothstep(-6, 0, eye.z);
-      hush = 1 - quiet * revealUniforms.uBeam.value.w * smoothstep(-88, -80, eye.z);
+      hush = 1 - 0.25 * revealUniforms.uBeam.value.w * smoothstep(-88, -80, eye.z);
       townUniforms.uLampGain.value = LAMP_GAIN * hush;
       const told = ctx.progress.get().found.includes('heir') ? 1 : revealAt(heir);
       board.value = f.dt === 0 ? told : damp(board.value, told, 5, f.dt);

@@ -226,8 +226,9 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   };
 
   const dress = (dt: number, t: number, ease: number): void => {
-    sampleLamps(visitor.lamp, world, pose.x, 0.8, pose.z, ease);
     feel();
+    // The street dims while the lantern is up. Whoever holds it must not go dark with it.
+    sampleLamps(visitor.lamp, world, pose.x, 0.8, pose.z, ease, { gain: 1 + 0.8 * pose.raise * (1 - sense.plain) });
     const c = Math.cos(pose.yaw);
     const s = Math.sin(pose.yaw);
     const dx = beam.flame.x - pose.x;

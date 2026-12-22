@@ -13,13 +13,32 @@ export const lampUniforms = (): LampUniforms => ({
 
 const d = new Vector3();
 /** Samples the street lamps at a point. ease 1 = at once. */
-export const sampleLamps = (u: LampUniforms, world: Pick<World, 'lightAt'>, x: number, y: number, z: number, ease = 1): void => {
+/** Changes to the lamp light itself. Never change the uniforms afterwards: they carry over to the next frame, so it would add up. */
+export interface LampChange {
+  gain?: number;
+  /** Bends the light towards this direction, by this much. */
+  front?: Vector3;
+  mix?: number;
+}
+
+export const sampleLamps = (
+  u: LampUniforms,
+  world: Pick<World, 'lightAt'>,
+  x: number,
+  y: number,
+  z: number,
+  ease = 1,
+  change: LampChange = {},
+): void => {
   const l: LampLight = world.lightAt(x, y, z);
   // Right under a lamp the light would burn out everything. Eyes get used to it, so do we.
   const top = Math.max(l.color[0], l.color[1], l.color[2]);
   const k = top > 0.7 ? (0.7 + (1 - Math.exp(-(top - 0.7) * 0.8)) * 0.45) / top : 1;
-  u.uLampColor.value.lerp(d.set(l.color[0] * k, l.color[1] * k, l.color[2] * k), ease);
-  u.uLampDir.value.lerp(d.set(l.dir[0], l.dir[1], l.dir[2]), ease).normalize();
+  const g = k * (change.gain ?? 1);
+  u.uLampColor.value.lerp(d.set(l.color[0] * g, l.color[1] * g, l.color[2] * g), ease);
+  d.set(l.dir[0], l.dir[1], l.dir[2]);
+  if (change.front) d.lerp(change.front, change.mix ?? 0);
+  u.uLampDir.value.lerp(d, ease).normalize();
 };
 
 export interface LitOptions {

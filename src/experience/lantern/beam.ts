@@ -68,7 +68,7 @@ export class Beam {
   private far = 5;
   private soft = 1;
   private readonly wish = new Vector3(0, 0, -1);
-  private readonly spot = new SpotLight(COLOR.lime, 0, BEAM.range * 1.3, BEAM.outer * 1.02, 0.55, 1.6);
+  private readonly spot = new SpotLight(COLOR.lime, 0, BEAM.range * 1.3, BEAM.outer * 1.02, 1, 1.6);
   private readonly glow = new PointLight(new Color(COLOR.lime).lerp(new Color(COLOR.lamp), 0.35), 1.2, 6, 2.5);
 
   constructor(tier: Tier) {

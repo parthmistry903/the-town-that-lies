@@ -17,8 +17,8 @@ const euler = new Euler(0, 0, 0, 'YXZ');
 const TALL_HOUSE: Shot = { pos: [-1.95, 2.6, -17.6], target: [3.05, 2.0, -23.9], fov: 46 };
 /** From here the raised lantern stands beside the two people, not in front of one of them. */
 const BENCH: Shot = { pos: [-0.38, 1.95, -40.1], target: [1.45, 0.92, -45.0], fov: 42 };
-/** A little lower than the plan's picture: the puddle that mirrors the door belongs to it. */
-const HOUSE: Shot = { pos: [-1.9, 2.45, -19.1], target: [2.95, 1.42, -25.2], fov: 47 };
+/** More from the front than the plan's picture: the heir stands free in the doorway, and the puddle mirrors it. */
+const HOUSE: Shot = { pos: [-2.6, 2.4, -20.3], target: [2.95, 1.42, -24.9], fov: 47 };
 /** From the south, so that the lantern hangs between the visitor and the counter in both states. High enough to see the coins. */
 const TEA: Shot = { pos: [1.5, 2.35, -29.3], target: [-1.62, 0.92, -33.3], fov: 31 };
 /** From the right: the lantern does not cover the letter, and the puddle mirrors the man and what he holds. */

@@ -93,11 +93,10 @@ export class Cast {
 
   private light(a: Actor, ease: number): void {
     const [x, y, z] = CAST[a.id].pos;
-    sampleLamps(a.lamp, this.world, x, y + 1, z, ease);
     // Wet stone and pale walls throw light back. Faces must be read from where you stand, also with the lamp behind them.
-    const { value: dir } = a.lamp.uLampDir;
-    dir.lerp(FRONT.set(this.eyeX - x, 1.1, this.eyeZ - z).normalize(), a.id === 'postman' ? 0.62 : 0.3).normalize();
-    if (a.id === 'postman') a.lamp.uLampColor.value.multiplyScalar(1 + 0.55 * ease);
+    const post = a.id === 'postman';
+    FRONT.set(this.eyeX - x, 1.1, this.eyeZ - z).normalize();
+    sampleLamps(a.lamp, this.world, x, y + 1, z, ease, { gain: post ? 1.55 : 1, front: FRONT, mix: post ? 0.62 : 0.3 });
   }
   private place(o: Object3D, id: CastId): void {
     const { pos, yaw } = CAST[id];

@@ -15,7 +15,10 @@ const d = new Vector3();
 /** Samples the street lamps at a point. ease 1 = at once. */
 export const sampleLamps = (u: LampUniforms, world: Pick<World, 'lightAt'>, x: number, y: number, z: number, ease = 1): void => {
   const l: LampLight = world.lightAt(x, y, z);
-  u.uLampColor.value.lerp(d.set(l.color[0], l.color[1], l.color[2]), ease);
+  // Right under a lamp the light would burn out everything. Eyes get used to it, so do we.
+  const top = Math.max(l.color[0], l.color[1], l.color[2]);
+  const k = top > 0.7 ? (0.7 + (1 - Math.exp(-(top - 0.7) * 0.8)) * 0.45) / top : 1;
+  u.uLampColor.value.lerp(d.set(l.color[0] * k, l.color[1] * k, l.color[2] * k), ease);
   u.uLampDir.value.lerp(d.set(l.dir[0], l.dir[1], l.dir[2]), ease).normalize();
 };
 

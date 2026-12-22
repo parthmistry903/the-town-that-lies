@@ -14,6 +14,7 @@ export const HELP = { idle: 1.2, reach: 7, side: 75 * RAD, touch: 9 * RAD, pull:
 const MOON = new Vector3(...MOON_DIR);
 const UP = new Vector3(0, 1, 0);
 const v = new Vector3();
+const c = new Vector3();
 const low = new Vector3();
 const high = new Vector3();
 
@@ -60,7 +61,7 @@ export class Beam {
   private alone = 0;
   private readonly wish = new Vector3(0, 0, -1);
   private readonly spot = new SpotLight(COLOR.lime, 0, BEAM.range * 1.3, BEAM.outer * 1.02, 0.55, 1.6);
-  private readonly glow = new PointLight(new Color(COLOR.lime).lerp(new Color(COLOR.lamp), 0.35), 1.2, 5, 1.8);
+  private readonly glow = new PointLight(new Color(COLOR.lime).lerp(new Color(COLOR.lamp), 0.35), 1.2, 6.5, 1.7);
 
   constructor(tier: Tier) {
     const s = this.spot;
@@ -109,7 +110,8 @@ export class Beam {
     // A dark lamp still counts as a light, so the shaders never change. Only its shadow picture sleeps.
     this.spot.shadow.autoUpdate = pose.raise > 0.01;
     this.glow.position.copy(this.flame);
-    this.glow.intensity = lerp(3.6, 7.5, pose.raise);
+    // Inside the last house the room has its own warm light. The lantern is not needed any more.
+    this.glow.intensity = lerp(3.8, 12, pose.raise) * (1 - 0.85 * smoothstep(0.05, 0.45, this.lift));
   }
 
   setRaise(raise: number): void {
@@ -134,7 +136,7 @@ export class Beam {
       this.alone = 0;
       if (w.aim.sky) this.wish.copy(w.aim.ray);
       else {
-        this.wish.copy(w.aim.point).sub(this.flame);
+        this.wish.copy(this.reachFor(w)).sub(this.flame);
         const d = this.wish.length();
         // Something right in front of the flame would make the light spin. Look a bit further along the view.
         if (d < 1.5) this.wish.addScaledVector(w.aim.ray, 1.5 - d);
@@ -144,6 +146,28 @@ export class Beam {
     }
     this.lookUp = damp(this.lookUp, look, 2, dt);
     if (this.wish.lengthSq() < 0.5) this.wish.set(0, 0, -1);
+  }
+
+  /**
+   * The pointer covers a line, not a point. When something hidden lies along that line, the light goes there,
+   * even if a person or a board stands a little in the way.
+   */
+  private reachFor(w: Readonly<BeamWish>): Vector3 {
+    const { aim } = w;
+    v.copy(aim.point);
+    let best = 0;
+    for (const id of w.open) {
+      if (id === 'moon') continue;
+      c.set(...pointOf(id)).sub(aim.origin);
+      const along = c.dot(aim.ray);
+      if (along <= 0) continue;
+      const beside = Math.sqrt(Math.max(0, c.lengthSq() - along * along));
+      const k = 1 - smoothstep(0.55, 0.95, beside);
+      if (k <= best) continue;
+      best = k;
+      v.copy(aim.point).lerp(c.copy(aim.origin).addScaledVector(aim.ray, along), k);
+    }
+    return v;
   }
 
   private toward(id: Target): void {

@@ -40,11 +40,12 @@ const THINGS: readonly Box[] = [
 export interface Aim {
   /** The point under the pointer. Meaningless while sky is true. */
   point: Vector3;
-  /** The view ray itself. */
+  /** The view ray itself, and where it starts. */
   ray: Vector3;
+  origin: Vector3;
   sky: boolean;
 }
-export const createAim = (): Aim => ({ point: new Vector3(), ray: new Vector3(0, 0, -1), sky: false });
+export const createAim = (): Aim => ({ point: new Vector3(), ray: new Vector3(0, 0, -1), origin: new Vector3(), sky: false });
 
 const inAir = (x: number, z: number): boolean => {
   for (const r of AIR) if (x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]) return true;
@@ -75,6 +76,7 @@ const hitBox = (b: Box, o: Vector3, d: Vector3): number => {
 /** Follows a ray through the street and writes what it meets into out. */
 export const castStreet = (origin: Vector3, out: Aim): Aim => {
   const d = out.ray;
+  out.origin.copy(origin);
   let hit = Number.POSITIVE_INFINITY;
   for (const b of THINGS) hit = Math.min(hit, hitBox(b, origin, d));
   if (d.y < -1e-4) hit = Math.min(hit, -origin.y / d.y);

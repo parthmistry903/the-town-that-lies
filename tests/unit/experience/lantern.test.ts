@@ -104,7 +104,7 @@ describe('help', () => {
       .sub(flame)
       .normalize()
       .applyAxisAngle(new Vector3(0, 1, 0), 0.14);
-    const aim = { point: new Vector3(), ray: off, sky: true };
+    const aim = { point: new Vector3(), ray: off, origin: new Vector3(), sky: true };
     const angle = (touch: boolean) => settle(wish({ touch, aim, open: ['sign'] }), 'gate').dir.angleTo(goal.clone().sub(flame).normalize());
     expect(angle(true)).toBeLessThan(angle(false) * 0.7);
   });

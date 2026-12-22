@@ -32,9 +32,9 @@ const ROWS: readonly (readonly [y: number, w: number, d: number, back: number])[
   [0.24, 0.365, 0.33, 0.035],
   [0.42, 0.345, 0.305, 0.025],
   [0.6, 0.335, 0.285, 0.018],
-  [0.74, 0.322, 0.262, 0.012],
-  [0.83, 0.285, 0.235, 0.01],
-  [0.9, 0.225, 0.212, 0.012],
+  [0.74, 0.336, 0.262, 0.012],
+  [0.83, 0.312, 0.232, 0.01],
+  [0.9, 0.206, 0.198, 0.012],
   [0.96, 0.194, 0.206, 0.016],
   [1.04, 0.19, 0.214, 0.024],
   [1.12, 0.176, 0.206, 0.036],
@@ -85,7 +85,7 @@ export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
       const over = 0.07 * smoothstep(0.86, 0.97, u) * smoothstep(0.97, 0.84, y);
       const k = 1 + fold / w + rim * 0.12 + over;
       const lop = 0.02 * smoothstep(0.8, 1.2, y);
-      pos.push(Math.sin(a) * w * k + lop, y + fold * 0.35 * loose, -Math.cos(a) * d * k + back);
+      pos.push(Math.sin(a) * w * k + lop, y + fold * 0.6 * loose, -Math.cos(a) * d * k + back);
       uv.push(u, v);
       // Deep folds keep the dark.
       const deep = clamp(1 + fold * 13, 0.32, 1.25) * lerp(0.75, 1, smoothstep(0.86, 0.95, Math.abs(y - 0.9) + 0.86));
@@ -222,7 +222,7 @@ export class Visitor {
     this.staff.castShadow = true;
 
     const cuff = applyReveal(
-      lit(new MeshStandardMaterial({ color: '#83725e', roughness: 0.96, side: DoubleSide }), this.lamp, {
+      lit(new MeshStandardMaterial({ color: '#a08c74', roughness: 0.96, side: DoubleSide }), this.lamp, {
         head: NOISE,
         color: 'diffuseColor.rgb *= (.7 + .45 * ltNoise(vec2(vSkin.x * 14., vSkin.y * 9.))) * (gl_FrontFacing ? 1. : .12);',
         wrap: 0.1,
@@ -233,8 +233,8 @@ export class Visitor {
     // From the shoulder (origin) along +Y, one metre long; stretched to the hand every frame.
     this.sleeve = new Mesh(new CylinderGeometry(0.068, 0.1, 1, 16, 6, true).translate(0, 0.5, 0), cuff);
     this.sleeve.castShadow = true;
-    const skin = applyReveal(lit(new MeshStandardMaterial({ color: COLOR.skinA, roughness: 0.6 }), this.lamp), 'neutral', 0.1);
-    this.hand = new Mesh(new SphereGeometry(0.036, 12, 10).scale(1, 1.25, 1), skin);
+    const skin = applyReveal(lit(new MeshStandardMaterial({ color: COLOR.skinB, roughness: 0.6 }), this.lamp), 'neutral', 0.1);
+    this.hand = new Mesh(new SphereGeometry(0.041, 12, 10).scale(1, 1.3, 1), skin);
     this.group.add(this.body, this.staff, this.sleeve, this.hand, blob(0.62, 0.6));
   }
 

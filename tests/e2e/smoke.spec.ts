@@ -3,7 +3,8 @@ import { found, start, watch } from './helpers.ts';
 
 test('open, start, and find the gate sign with the keyboard only', async ({ page }) => {
   const { problems } = watch(page);
-  await start(page, undefined, true);
+  // The real street, not the grey one, with the whole opening shot
+  await start(page, 'dev', true);
   await page.keyboard.down('KeyW');
   await page.waitForFunction(() => (window.__town?.pose?.().z ?? 9) < -0.5);
   await page.keyboard.up('KeyW');

@@ -1,7 +1,8 @@
 import { lookups, readTxt, type Spf, type TxtReply, type Verdict, verdict } from './rules.ts';
 
 const DNS = 'https://cloudflare-dns.com/dns-query';
-const LIMIT_MS = 4000;
+/** Some name servers really take more than four seconds. A slow true answer is better than "try again". */
+const LIMIT_MS = 8000;
 
 const ask = async (name: string, get: typeof fetch): Promise<TxtReply> => {
   try {

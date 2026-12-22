@@ -14,7 +14,7 @@ const sumTarget = new Vector3();
 const euler = new Euler(0, 0, 0, 'YXZ');
 
 /** On tall screens the board of the house would be cut off, so the picture turns towards it. */
-const TALL_HOUSE: Shot = { pos: [-2.0, 2.45, -18.6], target: [3.1, 2.05, -24.1], fov: 46 };
+const TALL_HOUSE: Shot = { pos: [-1.95, 2.6, -17.6], target: [3.05, 2.0, -23.9], fov: 46 };
 export const shotFor = (id: PlaceId, aspect: number): Shot => (id === 'house' && aspect < 0.8 ? TALL_HOUSE : SHOTS[id]);
 
 /** Always looking north. Between places the camera follows, at a place it drifts into the composed picture. Returns the lens. */
@@ -87,6 +87,7 @@ export class Rig {
   private px = 0;
   private py = 0;
   private up = 0;
+  private skyward = false;
   private near = 0;
   private aside = 0;
   private fresh = true;
@@ -138,7 +139,11 @@ export class Rig {
     const live = !view.touch || pose.raise > 0.5;
     this.px = damp(this.px, live ? view.aimX : 0, 4, dt);
     this.py = damp(this.py, live ? view.aimY : 0, 4, dt);
-    this.up = damp(this.up, Math.max(view.lookUp, live ? smoothstep(0.62, 0.97, view.aimY) : 0), 2.6 * slow, dt);
+    // At the top edge the camera looks up, and stays up while the pointer moves onto the moon.
+    if (!live || view.aimY < 0.12) this.skyward = false;
+    else if (view.aimY > 0.9) this.skyward = true;
+    const up = Math.max(view.lookUp, this.skyward ? 1 : live ? smoothstep(0.62, 0.97, view.aimY) : 0);
+    this.up = damp(this.up, up, 2.6 * slow, dt);
     this.near = calm ? 0 : damp(this.near, pose.raise, 1.5, dt);
     this.aside = damp(this.aside, view.aside ? 1 : 0, 3.2, dt);
     this.write(calm ? 0 : 1, this.up, calm ? 0 : Math.sin(t * 0.55) * 0.016);

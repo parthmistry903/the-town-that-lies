@@ -34,17 +34,17 @@ const material = (map: Texture): ShaderMaterial =>
         float grain = rvNoise(vec3(vP.x * 130., vP.y * 90. - uTime * 2.4, vP.z * 130.));
         float mist = rvNoise(vec3(vP.x * 5., vP.y * 4. - uTime * .35, vP.z * 5.));
         vec3 c = mix(uLime, vec3(.86, 1., .66), .5);
-        float light = rim * 1.15 + lines * .85 + .045 + smoothstep(.55, .95, grain) * .13 + mist * .06;
+        float light = rim * 1.5 + lines * 1.35 + .1 + smoothstep(.55, .95, grain) * .13 + mist * .06;
         light *= mix(.45, 1., smoothstep(-.1, .55, vH + mist * .3));
         gl_FragColor = vec4(c * light + uLime * revealEdge(m) * 1.2, 1.);
       }`,
   });
 
-/** The near surface only: a silent first pass writes depth, so arms and back do not shine through. */
+/** First the near surface as a dark shape, so the light stands out even in front of a bright door. Then the light on top. */
 export const ghostMesh = (geometry: BufferGeometry, map: Texture): Group => {
   const g = new Group();
   const front = applyReveal(
-    new MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }),
+    new MeshBasicMaterial({ color: '#050a04', opacity: 0.8, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }),
     'truth',
   );
   const first = new Mesh(geometry, front);

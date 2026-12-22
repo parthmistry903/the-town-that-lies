@@ -210,7 +210,7 @@ export const headGeometry = (r: number, o: { nose?: boolean; ears?: boolean; lon
 /** Lacquered, turned wood: thin rings from the lathe, a clear highlight, small chips. */
 export const lacquer = (map: Texture, lamp: LampUniforms, mode: RevealMode, blink?: { value: number }): MeshStandardMaterial =>
   applyReveal(
-    lit(new MeshStandardMaterial({ map, roughness: 0.27, vertexColors: true }), lamp, {
+    lit(new MeshStandardMaterial({ map, roughness: 0.4, vertexColors: true }), lamp, {
       uniforms: { uBlink: blink ?? { value: 0 } },
       head: `${NOISE}\nuniform float uBlink;`,
       color: /* glsl */ `
@@ -226,7 +226,7 @@ export const lacquer = (map: Texture, lamp: LampUniforms, mode: RevealMode, blin
         // Paint that has seen some years
         float worn = ltNoise(vObj.xy * 47. + vObj.z * 29.) * ltNoise(vObj.zy * 71. + vObj.x * 37.);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .062, .034), smoothstep(.69, .76, worn) * .7);`,
-      rough: 'roughnessFactor = mix(roughnessFactor, .6, smoothstep(.6, .76, worn)); roughnessFactor += (ring - .5) * .1;',
+      rough: 'roughnessFactor = mix(roughnessFactor, .75, smoothstep(.6, .76, worn)); roughnessFactor += (ring - .5) * .16;',
       normal: 'normal = normalize(normal + (viewMatrix * vec4(0., (ring - .5) * .09, 0., 0.)).xyz);',
       wrap: 0.1,
     }),

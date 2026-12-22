@@ -15,6 +15,7 @@ import { CAST } from '../../shared/layout.ts';
 import { damp, lerp, smoothstep } from '../../shared/math.ts';
 import { applyReveal, markMesh, REVEAL_GLSL, revealUniforms } from '../../shared/reveal.ts';
 import { COLOR } from '../../shared/tokens.ts';
+import { blob } from './blob.ts';
 import { ghostMesh } from './ghost.ts';
 import { lacquer, limb, Person } from './kit.ts';
 import { type LampUniforms, lampUniforms, lit, sampleLamps } from './lit.ts';
@@ -101,6 +102,7 @@ export class Cast {
     const he = new Person(lie.parts, lie.paint.texture(), lamp, 'neutral', 1.3, 'lie');
     // The same head, but the smile is gone and the eyes look away.
     he.addToHead(lie.parts.head, lacquer(truth.paint.texture(), lamp, 'truth', he.blinking), 'truth');
+    he.group.add(blob(0.44, 0.44));
     this.place(he.group, 'seller');
     this.actors.push({ id: 'seller', root: he.group, lamp, update: (dt, t, x, z) => he.update(dt, t, x, z) });
   }
@@ -113,6 +115,8 @@ export class Cast {
     const arms = ghostMesh(made.arms, map);
     head.position.set(...made.parts.neck);
     root.add(ghostMesh(made.parts.body, map), head, arms);
+    // A little larger than life: this is the person everybody left out.
+    root.scale.set(1.16, 1.02, 1.16);
     this.place(root, 'heir');
     this.actors.push({
       id: 'heir',
@@ -145,6 +149,7 @@ export class Cast {
       applyReveal(lit(new MeshStandardMaterial({ color: '#8a4a1c', roughness: 0.2 }), lamp), 'lie'),
     );
     he.group.add(arm, left, one, leftTruth, tea);
+    he.group.add(blob(0.34, 0.34));
     this.place(he.group, 'teaSeller');
     const spout = new Vector3();
     this.actors.push({
@@ -177,6 +182,7 @@ export class Cast {
     const one = (who: 'a' | 'b', id: CastId, lamp: LampUniforms, seed: number): Person => {
       const made = twin(who, this.scale);
       const person = new Person(made.parts, made.paint.texture(), lamp, 'lie', seed);
+      person.group.add(blob(0.36, 0.34));
       this.place(person.group, id);
       return person;
     };
@@ -229,6 +235,7 @@ export class Cast {
     he.addToHead(made.cap, lacquer(map, lamp, 'neutral'), 'neutral');
     // Nothing under the cap: a dark that is deeper in the middle than at the edge.
     he.addToHead(made.empty, hollow(this.postFace, map), 'truth').castShadow = false;
+    he.group.add(blob(0.4, 0.4));
     this.place(he.group, 'postman');
     this.actors.push({
       id: 'postman',

@@ -16,6 +16,7 @@ import type { PlayerPose } from '../../shared/api.ts';
 import { angleDelta, clamp, damp, lerp, smoothstep } from '../../shared/math.ts';
 import { applyReveal } from '../../shared/reveal.ts';
 import { COLOR } from '../../shared/tokens.ts';
+import { blob } from './blob.ts';
 import { type LampUniforms, lampUniforms, lit, NOISE } from './lit.ts';
 
 /**
@@ -135,6 +136,14 @@ const WOOL = {
       float hy = ltNoise((w + vec2(0., e)) * 60.) + ltNoise((w + vec2(0., e)) * 150.) * .5;
       normal = normalize(normal + (vec3(hx - h, hy - h, 0.)) * .28);
     }`,
+  // Loose fibres catch the light at the outline: moon from above, lamps from their side
+  rim: /* glsl */ `
+    if (gl_FrontFacing) {
+      float edge = pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.6);
+      vec3 upV = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
+      vec3 lampV = normalize((viewMatrix * vec4(uLampDir, 0.)).xyz);
+      totalEmissiveRadiance += edge * (vec3(.05, .075, .14) * (.45 + .55 * max(dot(normal, upV), 0.)) + uLampColor * .55 * max(dot(normal, lampV) + .35, 0.));
+    }`,
 } as const;
 
 const a3 = new Vector3();
@@ -174,6 +183,7 @@ export class Visitor {
         head: WOOL.head,
         color: WOOL.color,
         normal: WOOL.normal,
+        emissive: WOOL.rim,
         wrap: 0.1,
       }),
       'neutral',
@@ -225,7 +235,7 @@ export class Visitor {
     this.sleeve.castShadow = true;
     const skin = applyReveal(lit(new MeshStandardMaterial({ color: COLOR.skinA, roughness: 0.6 }), this.lamp), 'neutral', 0.1);
     this.hand = new Mesh(new SphereGeometry(0.036, 12, 10).scale(1, 1.25, 1), skin);
-    this.group.add(this.body, this.staff, this.sleeve, this.hand);
+    this.group.add(this.body, this.staff, this.sleeve, this.hand, blob(0.62, 0.6));
   }
 
   /** @param flame where the lantern's flame hangs, in the visitor's own space */

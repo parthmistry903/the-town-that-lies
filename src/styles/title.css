@@ -243,7 +243,7 @@
   }
   .title-words {
     width: auto;
-    font-size: clamp(60px, 9.3vw, 172px);
+    font-size: clamp(58px, 8.5vw, 160px);
     line-height: 0.92;
   }
   .title-words br {
@@ -263,7 +263,7 @@
 @media (max-aspect-ratio: 4 / 5) {
   /* Tall screens: words on top, button at the bottom, the visitor in between. */
   .title-all {
-    grid-template-rows: 5vh auto 1fr;
+    grid-template-rows: max(9vh, 74px) auto 1fr;
   }
   .title-words {
     width: auto;

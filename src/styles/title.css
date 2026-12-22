@@ -16,7 +16,7 @@
 }
 /* Once the street is there, the light lets it glimmer through the dark. */
 #title.street:not(.burn) {
-  background: radial-gradient(circle at var(--x) var(--y), rgb(7 8 10 / 0.5), rgb(7 8 10 / 0.8) 320px, var(--night) 760px);
+  background: radial-gradient(circle at var(--x) var(--y), rgb(7 8 10 / 0.12), rgb(7 8 10 / 0.46) 340px, rgb(7 8 10 / 0.86) 900px);
 }
 #title.burn {
   background: none;
@@ -68,7 +68,7 @@
   position: relative;
   display: grid;
   width: 100%;
-  font: 400 clamp(46px, 9.4vw, 164px) / 0.98 var(--font-sign);
+  font: 400 clamp(46px, 8.3vw, 150px) / 0.98 var(--font-sign);
   letter-spacing: -0.01em;
   user-select: none;
   -webkit-user-select: none;
@@ -83,7 +83,7 @@
   display: none;
 }
 .title-lie {
-  color: #eadfc8;
+  color: #f1e6cf;
   -webkit-mask: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), transparent calc(var(--r) * 0.86), #000 var(--r));
   mask: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), transparent calc(var(--r) * 0.86), #000 var(--r));
 }
@@ -136,8 +136,12 @@
 .title-line {
   margin: clamp(10px, 2.2vh, 22px) 0 clamp(22px, 4.6vh, 44px);
   font-size: clamp(18px, 1.7vw, 22px);
-  color: var(--copy);
+  color: var(--ink);
   text-wrap: balance;
+  text-shadow:
+    0 0 5px #07080a,
+    0 0 18px #07080a,
+    0 0 34px #07080a;
 }
 .title-start {
   --p: 0;
@@ -147,7 +151,7 @@
   padding: 0 28px;
   border: 1px solid rgb(200 255 77 / 0.55);
   border-radius: 3px;
-  background: linear-gradient(90deg, rgb(200 255 77 / 0.2) calc(var(--p) * 100%), transparent 0) rgb(255 255 255 / 0.02);
+  background: linear-gradient(90deg, rgb(200 255 77 / 0.2) calc(var(--p) * 100%), transparent 0) rgb(7 8 10 / 0.7);
   color: var(--copy);
   font-size: 18px;
   font-weight: 600;
@@ -187,7 +191,11 @@
   padding: 0 4px;
   border: 0;
   background: none;
-  color: var(--muted);
+  color: var(--copy);
+  text-shadow:
+    0 0 4px #07080a,
+    0 0 14px #07080a,
+    0 0 26px #07080a;
   text-decoration: none;
   text-underline-offset: 5px;
 }

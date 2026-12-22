@@ -210,7 +210,7 @@ export const headGeometry = (r: number, o: { nose?: boolean; ears?: boolean; lon
 /** Lacquered, turned wood: thin rings from the lathe, a clear highlight, small chips. */
 export const lacquer = (map: Texture, lamp: LampUniforms, mode: RevealMode, blink?: { value: number }): MeshStandardMaterial =>
   applyReveal(
-    lit(new MeshStandardMaterial({ map, roughness: 0.4, vertexColors: true }), lamp, {
+    lit(new MeshStandardMaterial({ map, roughness: 0.5, vertexColors: true }), lamp, {
       uniforms: { uBlink: blink ?? { value: 0 } },
       head: `${NOISE}\nuniform float uBlink;`,
       color: /* glsl */ `

@@ -14,7 +14,7 @@ const sumTarget = new Vector3();
 const euler = new Euler(0, 0, 0, 'YXZ');
 
 /** On tall screens the board of the house would be cut off, so the picture turns towards it. */
-const TALL_HOUSE: Shot = { pos: [-2.0, 2.45, -18.6], target: [3.1, 2.05, -24.1], fov: 46 };
+const TALL_HOUSE: Shot = { pos: [-1.95, 2.6, -17.6], target: [3.05, 2.0, -23.9], fov: 46 };
 export const shotFor = (id: PlaceId, aspect: number): Shot => (id === 'house' && aspect < 0.8 ? TALL_HOUSE : SHOTS[id]);
 
 /** Always looking north. Between places the camera follows, at a place it drifts into the composed picture. Returns the lens. */

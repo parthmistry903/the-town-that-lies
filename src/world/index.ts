@@ -180,6 +180,9 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     signMesh(atlas, [{ word: 'saleTruth', mode: 'truth', ...BOARDS.saleBoard }], 'truth', signMaterial(atlas, 'truth', board)),
   );
   const heir = new Vector3(...FOCUS.heir);
+  // The sign at the gate is wider than the beam. It turns as a whole while the light is on it
+  const welcome = { value: 0 };
+  const sign = new Vector3(...FOCUS.sign);
   const gateSign = new Group();
   gateSign.position.set(0, SIGN_HINGE, BOARDS.gateSign.pos[2]);
   const inner = new Group();
@@ -193,7 +196,14 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     inner.add(mesh);
   }
   for (const mode of ['lie', 'truth'] as const)
-    inner.add(signMesh(atlas, [{ word: mode === 'lie' ? 'gateLie' : 'gateTruth', mode, ...BOARDS.gateSign }], mode));
+    inner.add(
+      signMesh(
+        atlas,
+        [{ word: mode === 'lie' ? 'gateLie' : 'gateTruth', mode, ...BOARDS.gateSign }],
+        mode,
+        signMaterial(atlas, mode, welcome),
+      ),
+    );
   town.add(gateSign);
 
   let rattled = -1;
@@ -269,6 +279,9 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
       townUniforms.uLampGain.value = LAMP_GAIN * hush;
       const told = ctx.progress.get().found.includes('heir') ? 1 : revealAt(heir);
       board.value = f.dt === 0 ? told : damp(board.value, told, 5, f.dt);
+      const greet = revealAt(sign) > 0.9 ? 1 : 0;
+      welcome.value = f.dt === 0 ? greet : damp(welcome.value, greet, greet ? 5 : 8, f.dt);
+      if (Math.abs(welcome.value - greet) < 0.012) welcome.value = greet;
       if (told === 1 && board.value > 0.985) board.value = 1;
       // Seconds of ink, running back faster than it came
       ink.value = revealAt(page) > 0.6 ? Math.min(1.4, ink.value + (f.dt || 9)) : Math.max(0, ink.value - f.dt * 3);
@@ -288,7 +301,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
       gateSign.rotation.z = Math.sin(f.t * 0.63 + 1) * 0.004 * calm;
       townUniforms.uRattle.value = rattled < 0 || f.t - rattled > 1.2 ? -1 : f.t - rattled;
       drips.update(f.t, eye.x, eye.z - 4);
-      if (quality.get().tier === 'low') streaks();
+      streaks();
     },
     setLampFront(z) {
       front = z;

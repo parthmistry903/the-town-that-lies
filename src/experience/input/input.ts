@@ -11,6 +11,8 @@ export interface Intent {
   /** Seconds since the pointer last moved. */
   aimMoved: number;
   raise: boolean;
+  /** Raised with Space, not with a pointer. */
+  byKey: boolean;
   run: boolean;
   touch: boolean;
 }
@@ -56,6 +58,7 @@ export class InputCore {
     aim: { x: 0, y: 0 },
     aimMoved: 1e3,
     raise: false,
+    byKey: false,
     run: false,
     touch: false,
   };
@@ -188,7 +191,8 @@ export class InputCore {
 
     let x = 0;
     let z = 0;
-    let raise = this.mouseDown || this.finger === 'raise';
+    const pointer = this.mouseDown || this.finger === 'raise';
+    let key = false;
     i.run = false;
     for (const code of this.held) {
       const k = KEYS[code];
@@ -197,14 +201,15 @@ export class InputCore {
       else if (k === 'left') x -= 1;
       else if (k === 'right') x += 1;
       else if (k === 'run') i.run = true;
-      else raise = true;
+      else key = true;
     }
     x = clamp(x, -1, 1);
     z = clamp(z, -1, 1);
     const long = Math.hypot(x, z) || 1;
     i.move.x = x / long;
     i.move.z = z / long;
-    i.raise = raise;
+    i.raise = pointer || key;
+    i.byKey = key && !pointer;
 
     this.wheelLeft += clamp(this.wheelFrame, -INPUT.wheelMaxPerFrame, INPUT.wheelMaxPerFrame);
     this.wheelFrame = 0;

@@ -1,0 +1,158 @@
+import { Euler, type PerspectiveCamera, Vector3 } from 'three';
+import type { PlayerPose } from '../../shared/api.ts';
+import { PLACE_IDS } from '../../shared/ids.ts';
+import { FOLLOW, fovFor, LOOK_UP_MAX, PLACE_RADIUS, SHOTS, type Shot, SQUARE, STAND } from '../../shared/layout.ts';
+import { clamp, damp, lerp, smoothstep } from '../../shared/math.ts';
+
+const RAD = Math.PI / 180;
+export const CAM = { pos: 3.2, target: 4, shift: 0.25, turn: 2 * RAD, closer: 0.06, most: 0.9, moonPitch: 9 * RAD } as const;
+
+const pos = new Vector3();
+const target = new Vector3();
+const sumPos = new Vector3();
+const sumTarget = new Vector3();
+const euler = new Euler(0, 0, 0, 'YXZ');
+
+/** Always looking north. Between places the camera follows, at a place it drifts into the composed picture. Returns the lens. */
+export const wantedView = (x: number, z: number, outPos: Vector3, outTarget: Vector3): number => {
+  outPos.set(x, FOLLOW.up, z + FOLLOW.back);
+  outTarget.set(x * 0.7, FOLLOW.lookUp, z - FOLLOW.ahead);
+  let fov: number = FOLLOW.fov;
+  let sum = 0;
+  let sumFov = 0;
+  sumPos.set(0, 0, 0);
+  sumTarget.set(0, 0, 0);
+  for (const id of PLACE_IDS) {
+    const r = PLACE_RADIUS[id];
+    const d = Math.hypot(x - STAND[id][0], z - STAND[id][1]);
+    const w = 1 - smoothstep(r * 0.35, r, d);
+    if (w <= 0) continue;
+    const s = SHOTS[id];
+    sumPos.x += s.pos[0] * w;
+    sumPos.y += s.pos[1] * w;
+    sumPos.z += s.pos[2] * w;
+    sumTarget.x += s.target[0] * w;
+    sumTarget.y += s.target[1] * w;
+    sumTarget.z += s.target[2] * w;
+    sumFov += s.fov * w;
+    sum += w;
+  }
+  if (sum > 0) {
+    const k = Math.min(1, sum) * CAM.most;
+    outPos.lerp(sumPos.divideScalar(sum), k);
+    outTarget.lerp(sumTarget.divideScalar(sum), k);
+    fov = lerp(fov, sumFov / sum, k);
+  }
+  // Off the middle of the square, the corner houses would stand between camera and visitor.
+  if (z < SQUARE.maxZ) {
+    const side = smoothstep(1.2, 2, Math.abs(x));
+    if (outPos.z > -52.8) outPos.z = lerp(outPos.z, -52.8, side);
+  }
+  return fov;
+};
+
+/** Keeps the camera out of the walls. */
+export const keepInside = (p: Vector3): void => {
+  const inSquare = p.z < -52.5 && p.z > SQUARE.minZ + 0.6;
+  p.x = clamp(p.x, inSquare ? -7.5 : -1.95, inSquare ? 7.5 : 1.95);
+};
+
+export interface View {
+  pose: Readonly<PlayerPose>;
+  /** Pointer, -1..1. */
+  aimX: number;
+  aimY: number;
+  touch: boolean;
+  /** 0..1 from the lantern: look at the sky. */
+  lookUp: number;
+  calm: boolean;
+}
+
+/** The only thing that moves the camera. */
+export class Rig {
+  /** Heading of the camera, for walking with keys. */
+  yaw = 0;
+  /** The crane shot and the ending drive the camera themselves. The street view blends in where k is below 1. */
+  readonly script = { k: 0, pos: new Vector3(), target: new Vector3(), fov: 46 };
+  private readonly camera: PerspectiveCamera;
+  private readonly pos = new Vector3();
+  private readonly target = new Vector3();
+  private fov: number = FOLLOW.fov;
+  private px = 0;
+  private py = 0;
+  private up = 0;
+  private near = 0;
+  private fresh = true;
+
+  constructor(camera: PerspectiveCamera) {
+    this.camera = camera;
+  }
+
+  /** The next frame jumps to where the camera should be. */
+  cut(): void {
+    this.fresh = true;
+  }
+
+  /** Exactly the composed picture, nothing added. */
+  still(shot: Shot): void {
+    this.pos.set(...shot.pos);
+    this.target.set(...shot.target);
+    this.fov = shot.fov;
+    this.write(0, 0, 0);
+  }
+
+  update(dt: number, t: number, view: Readonly<View>): void {
+    const { pose, calm } = view;
+    const fov = wantedView(pose.x, pose.z, pos, target);
+    keepInside(pos);
+    const slow = calm ? 0.5 : 1;
+    if (this.fresh) {
+      this.pos.copy(pos);
+      this.target.copy(target);
+      this.fov = fov;
+      this.fresh = false;
+    } else {
+      this.pos.lerp(pos, 1 - Math.exp(-CAM.pos * slow * dt));
+      this.target.lerp(target, 1 - Math.exp(-CAM.target * slow * dt));
+      this.fov = damp(this.fov, fov, 3 * slow, dt);
+      keepInside(this.pos);
+    }
+
+    // A finger only moves the camera while it holds the lantern.
+    const live = !view.touch || pose.raise > 0.5;
+    this.px = damp(this.px, live ? view.aimX : 0, 4, dt);
+    this.py = damp(this.py, live ? view.aimY : 0, 4, dt);
+    this.up = damp(this.up, Math.max(view.lookUp, live ? smoothstep(0.62, 0.97, view.aimY) : 0), 2.6 * slow, dt);
+    this.near = calm ? 0 : damp(this.near, pose.raise, 1.5, dt);
+    this.write(calm ? 0 : 1, this.up, calm ? 0 : Math.sin(t * 0.55) * 0.016);
+  }
+
+  private write(play: number, up: number, sway: number): void {
+    const cam = this.camera;
+    const { script } = this;
+    pos.copy(this.pos).lerp(script.pos, script.k);
+    target.copy(this.target).lerp(script.target, script.k);
+    const free = (1 - script.k) * play;
+    pos.lerp(target, CAM.closer * this.near * free);
+    const dx = target.x - pos.x;
+    const dy = target.y - pos.y;
+    const dz = target.z - pos.z;
+    let yaw = Math.atan2(-dx, -dz);
+    let pitch = Math.atan2(dy, Math.hypot(dx, dz));
+    pos.x += Math.cos(yaw) * CAM.shift * this.px * free;
+    pos.z += -Math.sin(yaw) * CAM.shift * this.px * free;
+    pos.y += CAM.shift * 0.45 * this.py * free + sway * free;
+    yaw -= CAM.turn * this.px * free;
+    pitch += CAM.turn * this.py * free;
+    pitch = lerp(pitch, Math.max(pitch + LOOK_UP_MAX * RAD, CAM.moonPitch), up * (1 - script.k));
+    this.yaw = yaw;
+    cam.position.copy(pos);
+    cam.quaternion.setFromEuler(euler.set(pitch, yaw, 0));
+    const fov = fovFor(lerp(this.fov, script.fov, script.k), cam.aspect);
+    if (Math.abs(cam.fov - fov) > 0.001) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
+    cam.updateMatrixWorld();
+  }
+}

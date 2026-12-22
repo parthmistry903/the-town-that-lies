@@ -27,14 +27,14 @@ export const HEIGHT = 1.25;
 
 /** Shape of the shawl from the hem up: height, half width, half depth, how far the middle leans back. */
 const ROWS: readonly (readonly [y: number, w: number, d: number, back: number])[] = [
-  [0.03, 0.4, 0.37, 0.05],
-  [0.1, 0.39, 0.355, 0.045],
+  [0.075, 0.405, 0.365, 0.05],
+  [0.13, 0.385, 0.345, 0.045],
   [0.24, 0.365, 0.33, 0.035],
   [0.42, 0.345, 0.305, 0.025],
-  [0.6, 0.335, 0.285, 0.018],
-  [0.74, 0.336, 0.262, 0.012],
-  [0.83, 0.312, 0.232, 0.01],
-  [0.9, 0.206, 0.198, 0.012],
+  [0.6, 0.318, 0.272, 0.018],
+  [0.74, 0.332, 0.255, 0.012],
+  [0.835, 0.322, 0.228, 0.01],
+  [0.895, 0.2, 0.192, 0.012],
   [0.96, 0.194, 0.206, 0.016],
   [1.04, 0.19, 0.214, 0.024],
   [1.12, 0.176, 0.206, 0.036],
@@ -78,14 +78,22 @@ export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
         (Math.sin(a * 7 + 0.6 + Math.sin(y * 4) * 0.5) * 0.034 + Math.sin(a * 11 + 2.1 + y * 2) * 0.017 + Math.sin(a * 4 - y * 3) * 0.02) *
           loose *
           (0.55 + behind * 0.8) +
-        Math.sin(a * 9 + y * 14) * 0.008 * smoothstep(0.7, 0.95, y);
+        Math.sin(a * 9 + y * 14) * 0.008 * smoothstep(0.7, 0.95, y) +
+        // Three heavy folds that run up to the shoulder with the staff
+        (Math.exp(-(((a - 3.35 + (0.8 - y) * 1.15) / 0.17) ** 2)) * 0.05 +
+          Math.exp(-(((a - 2.75 + (0.8 - y) * 0.75) / 0.13) ** 2)) * 0.036 -
+          Math.exp(-(((a - 3.03 + (0.8 - y) * 0.95) / 0.12) ** 2)) * 0.034) *
+          smoothstep(0.05, 0.25, y) *
+          smoothstep(0.86, 0.72, y);
       // The rim of the hood is rolled outwards.
       const rim = Math.exp(-((Math.min(u, 1 - u) / 0.035) ** 2)) * smoothstep(0.88, 0.98, y) * smoothstep(1.24, 1.1, y);
       // Below the chin one edge lies over the other.
       const over = 0.07 * smoothstep(0.86, 0.97, u) * smoothstep(0.97, 0.84, y);
       const k = 1 + fold / w + rim * 0.12 + over;
       const lop = 0.02 * smoothstep(0.8, 1.2, y);
-      pos.push(Math.sin(a) * w * k + lop, y + fold * 0.6 * loose, -Math.cos(a) * d * k + back);
+      // The hem hangs lower on the left.
+      const hang = (0.022 * Math.sin(a + 0.4) + 0.012 * Math.sin(a * 3)) * smoothstep(0.35, 0.05, y);
+      pos.push(Math.sin(a) * w * k + lop, y + fold * 0.6 * loose + hang, -Math.cos(a) * d * k + back);
       uv.push(u, v);
       // Deep folds keep the dark.
       const deep = clamp(1 + fold * 13, 0.32, 1.25) * lerp(0.75, 1, smoothstep(0.86, 0.95, Math.abs(y - 0.9) + 0.86));
@@ -116,16 +124,18 @@ const WOOL = {
     float patchy = ltNoise(cloth * 5.) * .6 + ltNoise(cloth * 17.) * .4;
     diffuseColor.rgb *= .74 + patchy * .42 + thread * .05;
     // Two dark woven lines and, between them, a row of stitched triangles
-    float band = step(.095, vObj.y) * step(vObj.y, .21);
-    vec2 cell = vec2(fract(cloth.x * 15.) - .5, (vObj.y - .1) / .1);
+    float band = step(.128, vObj.y) * step(vObj.y, .272);
+    vec2 cell = vec2(fract(cloth.x * 12.) - .5, (vObj.y - .135) / .13);
     float tri = band * (1. - smoothstep(.0, .07, abs(cell.x) - (1. - cell.y) * .46)) * step(cell.y, 1.);
     float hollow = 1. - smoothstep(.0, .07, abs(cell.x) - (1. - cell.y) * .46 + .2);
     float stitched = .75 + .25 * step(.35, fract(vObj.y * 95.));
-    float lines = smoothstep(.006, .003, abs(vObj.y - .086)) + smoothstep(.006, .003, abs(vObj.y - .222));
-    vec3 maroon = vec3(.42, .03, .022);
+    float lines = smoothstep(.013, .009, abs(vObj.y - .108)) + smoothstep(.009, .006, abs(vObj.y - .288));
+    vec3 maroon = vec3(.5, .035, .024);
+    // A pale woven ground makes the pattern readable from far away
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .5, .34), band * .55);
     diffuseColor.rgb = mix(diffuseColor.rgb, maroon * stitched, clamp(tri * (1. - hollow * .8) + lines, 0., 1.) * .92);
     // Wet and dusty at the hem, dark in the folds
-    diffuseColor.rgb *= mix(.55, 1., smoothstep(.02, .3, vObj.y));
+    diffuseColor.rgb *= mix(.72, 1., smoothstep(.06, .3, vObj.y));
     if (!gl_FrontFacing) diffuseColor.rgb *= .1;`,
   normal: /* glsl */ `
     {
@@ -156,6 +166,7 @@ export class Visitor {
   /** Tip of the staff in the visitor's own space. The lantern hangs below it. */
   readonly tip = new Vector3();
   private readonly body = new Group();
+  private readonly feet: Mesh[] = [];
   private readonly staff: Mesh;
   private readonly sleeve: Mesh;
   private readonly hand: Mesh;
@@ -224,18 +235,26 @@ export class Visitor {
     const cuff = applyReveal(
       lit(new MeshStandardMaterial({ color: '#a08c74', roughness: 0.96, side: DoubleSide }), this.lamp, {
         head: NOISE,
-        color: 'diffuseColor.rgb *= (.7 + .45 * ltNoise(vec2(vSkin.x * 14., vSkin.y * 9.))) * (gl_FrontFacing ? 1. : .12);',
+        color:
+          'diffuseColor.rgb *= (.55 + .6 * ltNoise(vec2(vSkin.x * 16., vSkin.y * 3.))) * (gl_FrontFacing ? 1. : .12);\n          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .035, .024), smoothstep(.012, .008, abs(vObj.y - .93)) + smoothstep(.012, .008, abs(vObj.y - .87)));',
         wrap: 0.1,
       }),
       'neutral',
       0.1,
     );
     // From the shoulder (origin) along +Y, one metre long; stretched to the hand every frame.
-    this.sleeve = new Mesh(new CylinderGeometry(0.068, 0.1, 1, 16, 6, true).translate(0, 0.5, 0), cuff);
+    this.sleeve = new Mesh(new CylinderGeometry(0.062, 0.135, 1, 18, 8, true).translate(0, 0.5, 0), cuff);
     this.sleeve.castShadow = true;
     const skin = applyReveal(lit(new MeshStandardMaterial({ color: COLOR.skinB, roughness: 0.6 }), this.lamp), 'neutral', 0.1);
     this.hand = new Mesh(new SphereGeometry(0.041, 12, 10).scale(1, 1.3, 1), skin);
-    this.group.add(this.body, this.staff, this.sleeve, this.hand, blob(0.62, 0.6));
+    // Heels under the hem
+    for (const x of [-1, 1]) {
+      const foot = new Mesh(new SphereGeometry(1, 12, 8).scale(0.05, 0.036, 0.095), skin);
+      foot.position.set(x * 0.115, 0.036, 0.2 - x * 0.03);
+      foot.castShadow = true;
+      this.feet.push(foot);
+    }
+    this.group.add(...this.feet, this.body, this.staff, this.sleeve, this.hand, blob(0.62, 0.6));
   }
 
   /** @param flame where the lantern's flame hangs, in the visitor's own space */
@@ -265,6 +284,11 @@ export class Visitor {
     body.position.y = Math.abs(Math.sin(beat)) * 0.022 * amount;
     body.rotation.z = Math.sin(beat) * 0.028 * amount;
     body.rotation.x = -0.05 * amount;
+    this.feet.forEach((f, i) => {
+      const swing = Math.sin(beat + i * Math.PI) * amount;
+      f.position.z = 0.2 + swing * 0.13;
+      f.position.y = 0.036 + Math.max(0, Math.cos(beat + i * Math.PI)) * 0.05 * amount;
+    });
     move.uHood.value = this.hood + this.glance * 1.25;
     move.uBreath.value = Math.sin(t * 1.7) * 0.012;
 
@@ -285,7 +309,7 @@ export class Visitor {
     this.hand.quaternion.copy(this.staff.quaternion);
     // Shoulder to hand
     const s = this.sleeve;
-    s.position.set(0.2, 0.755 + body.position.y, 0);
+    s.position.set(0.185, 0.735 + body.position.y, 0);
     b3.copy(this.hand.position).sub(s.position);
     const long = b3.length();
     s.scale.set(1, Math.max(0.05, long - 0.02), 1);

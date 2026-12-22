@@ -192,7 +192,8 @@
   outline-color: #3f5a00;
 }
 .note h2 {
-  margin: 0 44px 14px 0;
+  padding-right: 34px;
+  margin: 0 0 14px;
   font: 400 27px / 1.12 var(--font-sign);
   text-wrap: balance;
 }
@@ -271,6 +272,16 @@
   stroke-width: 2;
   stroke-linecap: round;
 }
+/* Always in reach, however far the page is scrolled */
+.note .x {
+  position: sticky;
+  z-index: 1;
+  top: -12px;
+  float: right;
+  margin: -14px -16px 0 8px;
+  border-radius: 50%;
+  background: rgb(246 238 221 / 0.86);
+}
 .pages {
   list-style: none;
   margin: 0;
@@ -339,7 +350,7 @@
     bottom: 0;
     left: 0;
     width: auto;
-    max-height: 46%;
+    max-height: 50%;
     padding: 20px 20px calc(16px + env(safe-area-inset-bottom));
     transform: translateY(calc(100% + 40px));
   }
@@ -353,11 +364,19 @@
     font-size: 23px;
     margin-bottom: 8px;
   }
-  .note .links {
-    order: 2;
+  /* They have just seen it. The space belongs to the truth and the number. */
+  .note:not(.by-hand) .looked,
+  .note:not(.by-hand) .looked-label {
+    display: none;
+  }
+  .note dt {
+    margin-top: 0;
+  }
+  .note p {
+    margin-bottom: 10px;
   }
   .hud:has(.note.on) .caption {
-    bottom: calc(46% + 14px);
+    bottom: calc(50% + 10px);
   }
 }
 @media (max-height: 480px) and (min-width: 721px) {

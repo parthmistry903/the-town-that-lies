@@ -198,6 +198,11 @@ void townSurface(vec3 p, inout vec3 col) {
     float wetWall = (1. - smoothstep(-.12, .12, damp)) * (1. - vCare);
     col *= mix(vec3(1.), vec3(.56, .52, .5), wetWall);
     col += col * .55 * smoothstep(.13, .02, abs(damp - .05)) * d.r * (1. - vCare);
+    // Fine sand in the wash, rust and soot that ran down
+    float sand = texture2D(tDetail, q * 3.1).r;
+    col *= mix(.9, 1.08, sand);
+    float ran = texture2D(tDetail, vec2(q.x * 1.7 + .3, q.y * .06)).r;
+    col = mix(col, col * vec3(.66, .5, .38), smoothstep(.62, .86, ran) * smoothstep(.4, .7, coat) * .7 * (1. - vCare));
     // Hairline cracks, only here and there
     float hair = 1. - smoothstep(.0, .22, texture2D(tDetail, q * .19 + .41).b);
     col *= 1. - hair * .6 * smoothstep(.5, .75, coat) * (1. - vCare);
@@ -219,7 +224,7 @@ void townSurface(vec3 p, inout vec3 col) {
     // Trowel marks
     float trowel = texture2D(tDetail, q * vec2(.21, .33) + mid * .05).r;
     col *= mix(.88, 1.06, trowel);
-    tHeight = mid * mix(.03, .012, vCare) + trowel * mix(.045, .012, vCare) + d.r * .003 - bare * (.012 + joint * .008);
+    tHeight = mid * .011 + trowel * mix(.015, .009, vCare) + d.r * .0055 - bare * (.012 + joint * .008);
   } else if (m == 1 || m == 2) {
     vec2 g = townGrain(p);
     float grain = texture2D(tDetail, g * vec2(.9, 2.1)).g;

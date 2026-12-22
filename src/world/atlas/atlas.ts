@@ -348,65 +348,87 @@ const engraved =
   };
 /** A window that is only paint: flat colours, a wrong shadow, brush marks, and brick where the wall shows through. */
 const fakeWindow: Draw = (g, w, h, random) => {
-  const bricks = (alpha: number) => {
-    g.globalAlpha = alpha;
-    for (let row = 0; row < 19; row++)
-      for (let c = -1; c < 11; c++) {
-        g.fillStyle = ['#5c2c20', '#4c241b', '#68382a', '#552a22'][(row * 5 + c * 3 + 9) % 4] as string;
-        g.fillRect((c + (row % 2) * 0.5) * w * 0.1 + 1.5, (row * h) / 19 + 1.5, w * 0.1 - 3, h / 19 - 3);
-      }
-    g.globalAlpha = 1;
-  };
-  g.fillStyle = '#241612';
+  // The wall it is painted on, the same dark rose as around it
+  g.fillStyle = '#1f0e0b';
   g.fillRect(0, 0, w, h);
-  bricks(1);
-  // Straight onto the bricks, thin and dry: every joint shows through the paint
-  const flat = (color: string, x: number, y: number, a: number, b: number, alpha = 0.86) => {
+  for (let i = 0; i < 700; i++) {
+    g.globalAlpha = 0.05;
+    g.fillStyle = random() < 0.6 ? '#0f0605' : '#4a2620';
+    g.fillRect(random() * w, random() * h, 2 + random() * 22, 1 + random() * 4);
+  }
+  g.globalAlpha = 1;
+  /** One field of flat colour, pulled with a broad brush: solid inside, bristles at the ends. down = strokes run downwards. */
+  const field = (color: string, x: number, y: number, a: number, b: number, down = true) => {
     g.fillStyle = color;
-    g.globalAlpha = alpha;
-    g.beginPath();
-    for (const [u, v] of [
-      [x, y],
-      [x + a, y],
-      [x + a, y + b],
-      [x, y + b],
-    ] as const)
-      g.lineTo((u + (random() - 0.5) * 0.02) * w, (v + (random() - 0.5) * 0.02) * h);
-    g.fill();
+    const across = down ? a : b;
+    const along = down ? b : a;
+    const n = Math.max(3, Math.round((across * (down ? w : h)) / 2.4));
+    for (let i = 0; i < n; i++) {
+      const t = (i + random() * 0.4) / n;
+      const from = -random() * 0.012;
+      const to = along + random() ** 2 * 0.035;
+      g.globalAlpha = 0.84 + random() * 0.16;
+      if (down) g.fillRect((x + t * a) * w, (y + from) * h, (a / n) * w + 1.4, (to - from) * h);
+      else g.fillRect((x + from) * w, (y + t * b) * h, (to - from) * w, (b / n) * h + 1.4);
+    }
+    // Thin and thick, as the brush ran dry
+    for (let i = 0; i < n * 2; i++) {
+      g.globalAlpha = 0.07;
+      g.fillStyle = i % 2 ? '#000' : '#fff';
+      const t = random();
+      if (down) g.fillRect((x + t * a) * w, (y + random() * b * 0.6) * h, 1.5, b * h * (0.2 + random() * 0.4));
+      else g.fillRect((x + random() * a * 0.6) * w, (y + t * b) * h, a * w * (0.2 + random() * 0.4), 1.5);
+    }
     g.globalAlpha = 1;
   };
-  flat('#d8b04e', 0.28, 0.17, 0.47, 0.64);
-  flat('#3b2a1e', 0.5, 0.17, 0.03, 0.64);
-  for (const y of [0.37, 0.58]) flat('#3b2a1e', 0.28, y, 0.47, 0.028);
-  flat('#46568e', 0.07, 0.15, 0.2, 0.68);
-  flat('#46568e', 0.76, 0.16, 0.2, 0.68);
-  for (let i = 0; i < 8; i++) for (const x of [0.09, 0.78]) flat('#2c3768', x, 0.2 + i * 0.077, 0.16, 0.018);
-  flat('#3b2a1e', 0.24, 0.83, 0.55, 0.045);
-  // The joints again, on top of the paint
-  g.strokeStyle = '#1d100c';
-  g.globalAlpha = 0.5;
-  g.lineWidth = 2;
-  for (let row = 0; row <= 19; row++) {
-    g.beginPath();
-    g.moveTo(0, (row * h) / 19);
-    g.lineTo(w, (row * h) / 19 + (random() - 0.5) * 3);
-    g.stroke();
-    for (let c = 0; c < 11; c++) {
-      g.beginPath();
-      g.moveTo((c + (row % 2) * 0.5) * w * 0.1, (row * h) / 19);
-      g.lineTo((c + (row % 2) * 0.5) * w * 0.1, ((row + 1) * h) / 19);
-      g.stroke();
-    }
-  }
-  g.globalAlpha = 0.8;
+  field('#d8b04e', 0.28, 0.17, 0.47, 0.64);
+  field('#c89a3a', 0.28, 0.6, 0.47, 0.21);
+  field('#3b2a1e', 0.5, 0.17, 0.028, 0.64);
+  for (const y of [0.37, 0.58]) field('#3b2a1e', 0.28, y, 0.47, 0.026, false);
+  field('#46568e', 0.07, 0.15, 0.2, 0.68);
+  field('#46568e', 0.76, 0.16, 0.2, 0.68);
+  for (let i = 0; i < 7; i++) for (const x of [0.085, 0.775]) field('#2c3768', x, 0.21 + i * 0.086, 0.165, 0.016, false);
+  field('#3b2a1e', 0.23, 0.83, 0.57, 0.042, false);
   g.fillStyle = '#d8b04e';
   for (const [x, l] of [
-    [0.34, 0.12],
-    [0.45, 0.07],
-    [0.63, 0.15],
+    [0.36, 0.1],
+    [0.62, 0.14],
   ] as const)
-    g.fillRect(x * w, h * 0.8, 3, h * l);
-  g.globalAlpha = 1;
+    g.fillRect(x * w, h * 0.8, 2.5, h * l);
+  // Where plaster and paint fell off together: a pale broken edge, shade under it, brick at the bottom of the hole
+  const flake = (x: number, y: number, r: number) => {
+    const edge = Array.from({ length: 19 }, (_, k) => {
+      const a = (k / 19) * Math.PI * 2;
+      const q = r * (0.6 + random() * 0.6);
+      return [Math.cos(a) * q * w * 1.15, Math.sin(a) * q * h] as const;
+    });
+    const trace = (k: number, dx = 0, dy = 0) => {
+      g.beginPath();
+      for (const [a, b] of edge) g.lineTo(x * w + a * k + dx, y * h + b * k + dy);
+      g.closePath();
+    };
+    trace(1.1);
+    g.fillStyle = '#a58f7c';
+    g.fill();
+    g.save();
+    trace(1);
+    g.clip();
+    g.fillStyle = '#1c0f0b';
+    g.fillRect(0, 0, w, h);
+    trace(1, 3.5, 5);
+    g.clip();
+    g.fillStyle = '#2a1812';
+    g.fillRect(0, 0, w, h);
+    for (let row = 0; row < 30; row++)
+      for (let c = -1; c < 16; c++) {
+        g.fillStyle = ['#6e3626', '#5b2b1e', '#7a402d'][(row * 5 + c * 3 + 9) % 3] as string;
+        g.fillRect((c + (row % 2) * 0.5) * w * 0.072 + 1, (row * h) / 30 + 1, w * 0.072 - 2.4, h / 30 - 2.4);
+      }
+    g.restore();
+  };
+  flake(0.7, 0.27, 0.1);
+  flake(0.2, 0.74, 0.085);
+  flake(0.9, 0.9, 0.09);
 };
 
 /** What children once drew on the wall by the gate: a house, a kite on its string, a moon with a face, somebody with a lantern. */

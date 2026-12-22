@@ -478,6 +478,8 @@ export const lastLeaf = (b: MeshBuilder): void => {
   b.at(lw / 2, 0, -0.062, () => {
     for (const y of [0.2, 1.2, 2.2]) b.at(0, y, 0, () => b.box(lw - 0.05, 0.12, 0.03, { grain: 'x', bevel: 0.006 }));
   });
+  // A strip that covers the gap between the two leaves
+  b.at(lw - 0.012, 0, 0.004, () => b.box(0.05, DOOR.height - 0.01, 0.014, { bevel: 0.004 }));
   b.paint(MAT.brass, COLOR.brass, 0.05);
   b.at(
     lw - 0.09,

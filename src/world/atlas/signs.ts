@@ -2,7 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, Obj
 import type { V3 } from '../../shared/layout.ts';
 import { applyReveal, markMesh, type RevealMode } from '../../shared/reveal.ts';
 import { LAMP_REACH, LAMPS, lampFalloff } from '../lamps.ts';
-import { townUniforms } from '../materials/town.ts';
+import { PLAIN_LIGHT, townUniforms } from '../materials/town.ts';
 import type { Atlas, Word } from './atlas.ts';
 
 /** A flat piece of the canvas in the street. yaw as in BOARDS: PI looks south, +PI/2 looks west. */
@@ -57,11 +57,12 @@ export const signMaterial = (atlas: Atlas, mode: RevealMode, force?: { value: nu
       .replace('#include <common>', '#include <common>\nvarying vec3 vLamp; varying float vLag; uniform float uLampGain;')
       .replace(
         '#include <lights_fragment_end>',
-        '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += material.diffuseContribution * vLamp * uLampGain;',
+        `${PLAIN_LIGHT}\n#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += material.diffuseContribution * vLamp * uLampGain;`,
       );
   };
   m.customProgramCacheKey = () => `sign:${mode}`;
-  applyReveal(m, mode);
+  if (mode === 'neutral') applyReveal(m, mode, 0);
+  else applyReveal(m, mode);
   if (!force) return m;
   // This board can also change without the beam on it: it belongs to a lie somewhere else
   const before = m.onBeforeCompile;

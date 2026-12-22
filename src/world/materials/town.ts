@@ -255,6 +255,18 @@ void townSurface(vec3 p, inout vec3 col) {
 }
 `;
 
+/** At the last door the lantern shines like any other lamp. The same door, up or down: that is the point of it. */
+export const PLAIN_LIGHT = /* glsl */ `
+{
+  float plain = 1. - smoothstep(-91., -87.5, vRevealPos.z);
+  if (plain > 0.) {
+    const vec3 lum = vec3(.2126, .7152, .0722);
+    reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, dot(reflectedLight.directDiffuse, lum) * vec3(.34, .24, .13), plain);
+    reflectedLight.directSpecular = mix(reflectedLight.directSpecular, dot(reflectedLight.directSpecular, lum) * vec3(.34, .24, .13), plain);
+  }
+}
+`;
+
 /** Light from the bake, with relief and shine from the direction of the strongest lamp, and the moon as a cold edge. */
 export const TOWN_LIGHT = /* glsl */ `
 {
@@ -326,9 +338,9 @@ export const townMaterial = (mode: RevealMode, tier: Tier, rattle = false): Mesh
         '#include <emissivemap_fragment>',
         'totalEmissiveRadiance += vCol * tGlow * step(7.5, vMatId) * step(vMatId, 8.5) * 1.25;\n#include <emissivemap_fragment>',
       )
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${TOWN_LIGHT}`)
+      .replace('#include <lights_fragment_end>', `${PLAIN_LIGHT}\n#include <lights_fragment_end>\n${TOWN_LIGHT}`)
       .replace('#include <opaque_fragment>', SAFE_OUT);
   };
   m.customProgramCacheKey = () => 'town';
-  return quietDoor(applyReveal(m, mode, mode === 'neutral' ? 0.05 : 4.5));
+  return quietDoor(applyReveal(m, mode, mode === 'neutral' ? 0 : 4.5));
 };

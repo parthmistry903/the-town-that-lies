@@ -148,7 +148,7 @@ export const BOARDS = {
   gateSign: { pos: [0, 3.35, -4.8] as V3, yaw: Math.PI, w: 3.2, h: 1.1 },
   saleBoard: { pos: [4.1, 2.95, -22.6] as V3, yaw: Math.PI / 2, w: 1.9, h: 0.72 },
   bigSheet: { pos: [0.55, 2.25, -40.0] as V3, yaw: Math.PI, w: 0.9, h: 1.27 },
-  letter: { pos: [4.98, 1.12, -68.35] as V3, yaw: Math.PI, w: 0.34, h: 0.24 },
+  letter: { pos: [4.82, 1.12, -68.35] as V3, yaw: Math.PI, w: 0.56, h: 0.395 },
   nameplate: { pos: [1.25, 2.05, -95.86] as V3, yaw: Math.PI, w: 0.9, h: 0.3 },
 } as const;
 
@@ -162,11 +162,11 @@ export interface Shot {
 export const SHOTS: Readonly<Record<PlaceId, Shot>> = {
   gate: { pos: [0, 2.5, 5.4], target: [0, 2.1, -5], fov: 46 },
   house: { pos: [-1.9, 2.35, -19.4], target: [3.0, 1.75, -25.2], fov: 46 },
-  tea: { pos: [1.8, 2.1, -28.4], target: [-2.2, 1.2, -33.3], fov: 44 },
+  tea: { pos: [0.85, 2.25, -30.0], target: [-2.05, 1.02, -33.25], fov: 44 },
   office: { pos: [-0.9, 1.95, -31.8], target: [0.35, 1.95, -40], fov: 42 },
-  bench: { pos: [-1.7, 1.95, -39.2], target: [1.6, 0.95, -44.5], fov: 44 },
+  bench: { pos: [-1.45, 1.9, -40.4], target: [1.62, 0.9, -44.5], fov: 44 },
   chowk: { pos: [0.4, 3.6, -49.9], target: [0.9, 0.35, -60.5], fov: 48 },
-  post: { pos: [6.9, 1.95, -61.6], target: [4.9, 1.45, -68.8], fov: 44 },
+  post: { pos: [6.3, 1.9, -61.9], target: [4.95, 1.4, -68.8], fov: 36 },
   door: { pos: [0, 2.1, -86.8], target: [0, 1.65, -96], fov: 42 },
 };
 

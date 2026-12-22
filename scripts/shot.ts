@@ -38,6 +38,7 @@ const DIST = '.tmp/shots-dist';
 const OUT = arg.out;
 const SIZES = {
   laptop: { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 },
+  card: { viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
 } as const;
 const size = SIZES[arg.size as keyof typeof SIZES] ?? SIZES.laptop;

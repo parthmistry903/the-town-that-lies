@@ -12,7 +12,16 @@ import {
 import { mirrorUniforms } from '../../engine/mirror.ts';
 import type { Tier } from '../../shared/ids.ts';
 import { applyReveal } from '../../shared/reveal.ts';
-import { detailTexture, quietDoor, ROOM_LIGHT, SAFE_OUT, TOWN_VERTEX, TOWN_VERTEX_PARS, townUniforms } from '../materials/town.ts';
+import {
+  detailTexture,
+  PLAIN_LIGHT,
+  quietDoor,
+  ROOM_LIGHT,
+  SAFE_OUT,
+  TOWN_VERTEX,
+  TOWN_VERTEX_PARS,
+  townUniforms,
+} from '../materials/town.ts';
 import { WET_GLSL, WET_MAP, wetPixels } from './puddles.ts';
 
 export const RINGS = 16;
@@ -232,9 +241,9 @@ const GLASS = /* glsl */ `
     float side = smoothstep(.45, .55, open) * (1. - smoothstep(.45, .55, glassAt(inner)));
     float rim = smoothstep(.35, .5, open) * (1. - smoothstep(.5, .68, open));
     float fres = pow(1. - clamp(V.y, 0., 1.), 4.);
-    vec3 glass = gMirror * (.05 + fres * .5) + uLime * (gJoint * .055 + .0025 + fres * .012);
+    vec3 glass = gMirror * (.05 + fres * .5) + uLime * (gJoint * .02 + .0025 + fres * .012);
     glass = mix(glass, vec3(.05, .055, .045) + uLime * .05, side);
-    float a = mix(.1 + fres * .3 + gJoint * .1, 1., side);
+    float a = mix(.1 + fres * .3 + gJoint * .05, 1., side);
     float k = smoothstep(.48, .52, open);
     outgoingLight = mix(outgoingLight, glass, k) + uLime * rim * 1.1;
     diffuseColor.a = mix(1., a, k);
@@ -269,7 +278,7 @@ export const groundMaterial = (tier: Tier, square = false): MeshStandardMaterial
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNormal, 0.)).xyz);')
       .replace('#include <emissivemap_fragment>', `${GROUND_TRUTH}\n#include <emissivemap_fragment>`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${GROUND_LIGHT}`)
+      .replace('#include <lights_fragment_end>', `${PLAIN_LIGHT}\n#include <lights_fragment_end>\n${GROUND_LIGHT}`)
       .replace('#include <opaque_fragment>', `${GLASS}\n${SAFE_OUT}`);
   };
   m.customProgramCacheKey = () => 'ground';

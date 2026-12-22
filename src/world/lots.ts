@@ -64,11 +64,11 @@ const ROWS: readonly Row[] = [
   ['CN', 'end', -9, -N, -70, 2, 6.0, 'terracotta', 0, 5, ['otla', 'columns', 'balcony']],
   ['POST', 'end', 3, 9, -70, 2, 6.2, 'terracotta', 0, 5, ['arch', 'otla']],
   // The last lane, shut and dark
-  ['L1', 'left', -78, -70, -N, 2, 5.9, 'indigo', 0.05, 4, ['otla', 'shut']],
-  ['L2', 'right', -78, -70, N, 2, 5.5, 'rose', 0.04, 0.8, ['shut', 'otla']],
-  ['L3', 'left', -87, -78, -N, 2, 5.6, 'cream', 0.05, 4, ['otla', 'shut']],
+  ['L1', 'left', -78, -70, -N, 2, 5.9, 'rose', 0.05, 4, ['otla', 'shut']],
+  ['L2', 'right', -78, -70, N, 2, 5.5, 'turmeric', 0.04, 0.8, ['shut', 'otla']],
+  ['L3', 'left', -87, -78, -N, 2, 5.6, 'terracotta', 0.05, 4, ['otla', 'shut']],
   ['L4', 'right', -86, -78, N, 2, 5.3, 'indigo', 0.04, 4, ['otla', 'shut']],
-  ['L5', 'left', -95, -87, -N, 2, 5.4, 'terracotta', 0.03, 4, ['otla', 'shut']],
+  ['L5', 'left', -95, -87, -N, 2, 5.4, 'indigo', 0.03, 4, ['otla', 'shut', 'columns']],
   ['L6', 'right', -95, -86, N, 2, 5.1, 'cream', 0.03, 4, ['otla', 'shut']],
   ['DOOR', 'end', -3, 3, DOOR.z, 1, 4.9, 'lime', 0, 5, []],
 ];

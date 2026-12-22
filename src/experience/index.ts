@@ -5,6 +5,7 @@ import { DOOR_FOCUS, FOCUS, MOON_DIR, SHOTS, STAND } from '../shared/layout.ts';
 import { smoothstep } from '../shared/math.ts';
 import { revealAt } from '../shared/reveal.ts';
 import { Rig, type View } from './camera/rig.ts';
+import { Cast } from './characters/cast.ts';
 import { sampleLamps } from './characters/lit.ts';
 import { Visitor } from './characters/visitor.ts';
 import { Finder, type Sight } from './finding/finder.ts';
@@ -88,6 +89,10 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const visitor = new Visitor();
   const lantern = new Lantern(visitor.lamp);
   scene.add(visitor.group, lantern.swing, lantern.cone, beam.group);
+  const cast = new Cast(world, ctx.quality.get().tier === 'low');
+  if (progress.get().found.includes('heir')) cast.heirFound();
+  events.on('found', ({ id }) => id === 'heir' && cast.heirFound());
+  scene.add(cast.group);
   const flameHere = new Vector3();
   const hook = new Vector3();
   const sense: FlameSense = { x: 0, z: -1, pull: 0, still: 0 };
@@ -149,6 +154,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     flameHere.set(dx * c - dz * s, beam.flame.y, dx * s + dz * c);
     visitor.update(dt, t, pose, flameHere, HANG);
     hook.set(beam.flame.x, beam.flame.y + HANG, beam.flame.z);
+    cast.update(dt, t, pose.x, pose.z, camera.position.x, camera.position.z);
     lantern.update(dt, t, hook, beam.flame, beam.dir, pose.raise, sense, settings.get().calm);
   };
 

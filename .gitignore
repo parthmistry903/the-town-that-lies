@@ -1,0 +1,10 @@
+node_modules
+dist
+.shots
+.tmp
+.wrangler
+.DS_Store
+*.local
+text/index.html
+test-results
+playwright-report

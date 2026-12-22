@@ -1,0 +1,17 @@
+#!/bin/bash
+# Stops a chat from committing files the other chat owns.
+# On purpose, once, and written down in DECISIONS.md: OWNER_OK=1 git commit ...
+[ -n "$OWNER_OK" ] && exit 0
+A='^(src/(engine|world|dev|shared)/|src/main\.ts$|public/(town|icons)/|public/og\.png$|scripts/(shot|bake|perf|budget)\.ts$|scripts/[a-z]+\.sh$|scripts/hooks/|\.github/|tests/unit/(shared|engine|world)/|package(-lock)?\.json$|tsconfig\.json$|biome\.json$|vite\.config\.ts$|playwright\.config\.ts$|\.gitignore$|\.nvmrc$|LICENSE$)'
+B='^(index\.html$|text/|src/(experience|content|styles)/|worker/|wrangler\.jsonc$|public/_headers$|public/robots\.txt$|public/404\.html$|scripts/text\.ts$|tests/unit/(experience|content|worker)/|tests/e2e/|README\.md$)'
+case $(git branch --show-current) in
+  main) theirs=$B; owner="Chat B" ;;
+  chat-b) theirs=$A; owner="Chat A" ;;
+  *) exit 0 ;;
+esac
+bad=$(git diff --cached --name-only | grep -E "$theirs")
+[ -z "$bad" ] && exit 0
+echo "These files belong to $owner:"
+echo "$bad" | sed 's/^/  /'
+echo "Ask in the mailbox instead (PLAN/A_TO_B.md or PLAN/B_TO_A.md)."
+exit 1

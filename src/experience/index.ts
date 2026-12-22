@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { CreateExperience } from '../shared/api.ts';
 import { LIE_COUNT, LIE_IDS, LIE_PLACE, type LieId, type Phase, type PlaceId } from '../shared/ids.ts';
-import { DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, SHOTS, STAND } from '../shared/layout.ts';
+import { DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, STAND } from '../shared/layout.ts';
 import { smoothstep } from '../shared/math.ts';
 import { revealAt } from '../shared/reveal.ts';
 import { Sound } from './audio/sound.ts';
@@ -9,6 +9,7 @@ import { Rig, type View } from './camera/rig.ts';
 import { Cast } from './characters/cast.ts';
 import { sampleLamps } from './characters/lit.ts';
 import { Others } from './characters/others.ts';
+import { Pigeons } from './characters/pigeons.ts';
 import { Visitor } from './characters/visitor.ts';
 import { Ending } from './ending.ts';
 import { Finder, type Sight } from './finding/finder.ts';
@@ -113,9 +114,10 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const lantern = new Lantern(visitor.lamp);
   const cast = new Cast(world, ctx.quality.get().tier === 'low');
   const marks = new Marks();
+  const pigeons = new Pigeons(world);
   const others = new Others(world);
   const client = new Client();
-  scene.add(visitor.group, lantern.swing, lantern.cone, beam.group, cast.group, marks.group, others.group);
+  scene.add(visitor.group, lantern.swing, lantern.cone, beam.group, cast.group, marks.group, others.group, pigeons.mesh);
   if (progress.get().found.includes('heir')) cast.heirFound();
   if (!dev.shot) marks.set(progress.get().found);
 
@@ -210,6 +212,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     hook.set(beam.flame.x, beam.flame.y + HANG, beam.flame.z);
     cast.update(dt, t, pose.x, pose.z, camera.position.x, camera.position.z);
     marks.update(t);
+    pigeons.update(dt, t, pose.x, pose.z);
     lantern.update(dt, t, hook, beam.flame, beam.dir, pose.raise, sense, settings.get().calm);
   };
 
@@ -367,7 +370,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       view.lookUp = 1;
       rig.cut();
       rig.update(10, 0, view);
-    } else if (dev.shot) rig.still(SHOTS[dev.shot]);
+    } else if (dev.shot) rig.still(dev.shot);
     dress(0, t, 1);
   };
 

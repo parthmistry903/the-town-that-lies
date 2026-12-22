@@ -302,7 +302,7 @@ export class Lantern {
     const flicker = 1 + (Math.sin(t * 11.3) * 0.05 + Math.sin(t * 23.1) * 0.03) * loose;
     u.uHot.value = lerp(1.25, 2.4, raise) * flicker;
     u.uShape.value.set(lerp(0.034, 0.05, raise), lerp(0.1, 0.155, raise));
-    u.uSize.value = lerp(0.32, 0.55, raise);
+    u.uSize.value = lerp(0.3, 0.36, raise);
 
     const c = this.coneU;
     c.uRaise.value = smoothstep(0, 1, raise);

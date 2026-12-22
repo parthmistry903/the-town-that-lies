@@ -122,7 +122,7 @@ const WOOL = {
     float hollow = 1. - smoothstep(.0, .07, abs(cell.x) - (1. - cell.y) * .46 + .2);
     float stitched = .75 + .25 * step(.35, fract(vObj.y * 95.));
     float lines = smoothstep(.006, .003, abs(vObj.y - .086)) + smoothstep(.006, .003, abs(vObj.y - .222));
-    vec3 maroon = vec3(.27, .022, .02);
+    vec3 maroon = vec3(.42, .03, .022);
     diffuseColor.rgb = mix(diffuseColor.rgb, maroon * stitched, clamp(tri * (1. - hollow * .8) + lines, 0., 1.) * .92);
     // Wet and dusty at the hem, dark in the folds
     diffuseColor.rgb *= mix(.55, 1., smoothstep(.02, .3, vObj.y));
@@ -142,7 +142,7 @@ const WOOL = {
       float edge = pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.6);
       vec3 upV = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
       vec3 lampV = normalize((viewMatrix * vec4(uLampDir, 0.)).xyz);
-      totalEmissiveRadiance += edge * (vec3(.05, .075, .14) * (.45 + .55 * max(dot(normal, upV), 0.)) + uLampColor * .55 * max(dot(normal, lampV) + .35, 0.));
+      totalEmissiveRadiance += edge * (vec3(.08, .12, .21) * (.45 + .55 * max(dot(normal, upV), 0.)) + uLampColor * 1.7 * max(dot(normal, lampV) + .5, 0.));
     }`,
 } as const;
 

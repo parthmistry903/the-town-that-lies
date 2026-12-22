@@ -16,6 +16,7 @@ const showReady = (): void => {
   button.disabled = false;
   button.classList.add('ready');
   button.textContent = TITLE.start;
+  root?.classList.add('street');
 };
 
 export const title = {
@@ -88,6 +89,8 @@ export const mountTitle = (): void => {
   addEventListener('pointermove', follow, { signal: listening.signal, passive: true });
 
   let burning = -1;
+  let grown = 0;
+  let still = 0;
   let last = performance.now();
   // The one loop outside the engine: the engine does not exist yet. It ends with the title.
   const frame = (now: number) => {
@@ -105,6 +108,15 @@ export const mountTitle = (): void => {
         tx = box.left + box.width * (0.12 + 0.76 * a);
         ty = box.top + box.height * (0.5 + (calm ? 0 : 0.16 * Math.sin((now / 2600) * Math.PI)));
       }
+      // A light that rests grows, until the whole name is true. That is the one move of the town, already here.
+      const speed = Math.hypot(tx - x, ty - y);
+      still = speed < 40 ? still + dt : 0;
+      const over = Math.abs(ty - (box.top + box.height / 2)) < box.height;
+      const cycle = (now % 6000) / 6000;
+      const full = pointer ? still > 0.35 && over : calm || cycle < 0.16 || (cycle > 0.42 && cycle < 0.58);
+      grown += ((full ? 1 : 0) - grown) * (calm ? 1 : 1 - Math.exp(-(full ? 3.4 : 6) * dt));
+      const small = Math.min(200, Math.max(104, innerWidth * 0.13));
+      page.style.setProperty('--r', `${(small + grown * box.width * 1.15).toFixed(0)}px`);
       const k = calm && !pointer ? 1 : 1 - Math.exp(-(pointer ? 13 : 5) * dt);
       x += (tx - x) * k;
       y += (ty - y) * k;

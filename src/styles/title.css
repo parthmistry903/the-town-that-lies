@@ -14,6 +14,13 @@
   overflow: hidden auto;
   touch-action: pan-y;
 }
+/* Once the street is there, the light lets it glimmer through the dark. */
+#title.street:not(.burn) {
+  background: radial-gradient(circle at var(--x) var(--y), rgb(7 8 10 / 0.5), rgb(7 8 10 / 0.8) 320px, var(--night) 760px);
+}
+#title.burn {
+  background: none;
+}
 /* The words burn away from the pointer outwards. Under them the night stays, until the street is lit. */
 #title.burn .title-all {
   -webkit-mask: radial-gradient(circle at var(--x) var(--y), transparent calc(var(--burn) - 46px), #000 var(--burn));
@@ -61,7 +68,7 @@
   position: relative;
   display: grid;
   width: 100%;
-  font: 400 clamp(46px, 9vw, 150px) / 0.98 var(--font-sign);
+  font: 400 clamp(46px, 9.4vw, 164px) / 0.98 var(--font-sign);
   letter-spacing: -0.01em;
   user-select: none;
   -webkit-user-select: none;
@@ -91,7 +98,7 @@
   top: 0;
   width: 34px;
   height: 58px;
-  margin: -44px 0 0 -17px;
+  margin: -92px 0 0 -17px;
   pointer-events: none;
   transform: translate(var(--x), var(--y));
   filter: drop-shadow(0 0 14px rgb(200 255 77 / 0.75));
@@ -217,9 +224,6 @@
 }
 
 @media (max-width: 640px) {
-  #title {
-    --r: 104px;
-  }
   .title-words {
     font-size: clamp(44px, 16.6vw, 104px);
   }

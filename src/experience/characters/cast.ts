@@ -11,15 +11,15 @@ import {
 } from 'three';
 import type { World } from '../../shared/api.ts';
 import type { CastId } from '../../shared/ids.ts';
-import { CAST } from '../../shared/layout.ts';
+import { CAST, FOCUS } from '../../shared/layout.ts';
 import { damp, lerp, smoothstep } from '../../shared/math.ts';
-import { applyReveal, markMesh, REVEAL_GLSL, revealUniforms } from '../../shared/reveal.ts';
+import { applyReveal, markMesh, REVEAL_GLSL, revealAt, revealUniforms } from '../../shared/reveal.ts';
 import { COLOR } from '../../shared/tokens.ts';
 import { blob } from './blob.ts';
 import { ghostMesh } from './ghost.ts';
 import { lacquer, limb, Person } from './kit.ts';
 import { type LampUniforms, lampUniforms, lit, sampleLamps } from './lit.ts';
-import { heir, postman, seller, TEA_SHOULDER, teaSeller, twin } from './people.ts';
+import { heir, postman, SELLER_SHOULDER, seller, TEA_SHOULDER, teaSeller, twin } from './people.ts';
 
 interface Actor {
   id: CastId;
@@ -27,6 +27,8 @@ interface Actor {
   lamp: LampUniforms;
   update(dt: number, t: number, x: number, z: number): void;
 }
+
+const LOAN = new Vector3(...FOCUS.loan);
 
 /** Small turns of the body towards the composed picture. */
 const TURN: Partial<Record<CastId, number>> = { seller: 0.62, postman: -0.1 };
@@ -97,14 +99,31 @@ export class Cast {
 
   private addSeller(): void {
     const lamp = lampUniforms();
-    const lie = seller('lie', this.scale);
-    const truth = seller('truth', this.scale);
-    const he = new Person(lie.parts, lie.paint.texture(), lamp, 'neutral', 1.3, 'lie');
-    // The same head, but the smile is gone and the eyes look away.
-    he.addToHead(lie.parts.head, lacquer(truth.paint.texture(), lamp, 'truth', he.blinking), 'truth');
-    he.group.add(blob(0.44, 0.44));
+    const made = seller('lie', this.scale);
+    const smile = made.paint.texture();
+    const caught = seller('truth', this.scale).paint.texture();
+    const he = new Person(made.parts, smile, lamp, 'neutral', 1.3);
+    const arm = new Mesh(made.arm, lacquer(smile, lamp, 'neutral'));
+    arm.castShadow = arm.receiveShadow = true;
+    arm.position.set(...SELLER_SHOULDER);
+    he.group.add(arm, blob(0.44, 0.44));
     this.place(he.group, 'seller');
-    this.actors.push({ id: 'seller', root: he.group, lamp, update: (dt, t, x, z) => he.update(dt, t, x, z) });
+    const face = he.face.material as MeshStandardMaterial;
+    const door = new Vector3(...FOCUS.heir);
+    let drop = 0;
+    this.actors.push({
+      id: 'seller',
+      root: he.group,
+      lamp,
+      update: (dt, t, x, z) => {
+        // The light found what he did not mention: the hand sinks, the smile is gone, the eyes look away.
+        const seen = Math.max(revealAt(door), revealAt(LOAN)) > 0.5;
+        drop = dt > 0 ? damp(drop, seen ? 1 : 0, seen ? 5 : 1.6, dt) : seen ? 1 : 0;
+        face.map = drop > 0.35 ? caught : smile;
+        arm.rotation.set(-0.12 * drop, 0.25 * drop, -1.02 * drop + Math.sin(t * 1.5 + 1.3) * 0.02);
+        he.update(dt, t, x, z);
+      },
+    });
   }
 
   private addHeir(): void {
@@ -116,8 +135,11 @@ export class Cast {
     head.position.set(...made.parts.neck);
     root.add(ghostMesh(made.parts.body, map), head, arms);
     // A little larger than life: this is the person everybody left out.
-    root.scale.set(1.16, 1.02, 1.16);
+    root.scale.set(1.26, 1.06, 1.26);
+    head.scale.setScalar(1.14);
     this.place(root, 'heir');
+    // A step to the side, clear of the carved column.
+    root.position.z -= 0.13;
     this.actors.push({
       id: 'heir',
       root,

@@ -109,7 +109,7 @@ export class Beam {
     // A dark lamp still counts as a light, so the shaders never change. Only its shadow picture sleeps.
     this.spot.shadow.autoUpdate = pose.raise > 0.01;
     this.glow.position.copy(this.flame);
-    this.glow.intensity = lerp(3.6, 1.6, pose.raise);
+    this.glow.intensity = lerp(3.6, 7.5, pose.raise);
   }
 
   setRaise(raise: number): void {

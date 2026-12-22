@@ -1,6 +1,6 @@
 import { Euler, type PerspectiveCamera, Vector3 } from 'three';
 import type { PlayerPose } from '../../shared/api.ts';
-import { PLACE_IDS } from '../../shared/ids.ts';
+import { PLACE_IDS, type PlaceId } from '../../shared/ids.ts';
 import { FOLLOW, fovFor, LOOK_UP_MAX, PLACE_RADIUS, SHOTS, type Shot, SQUARE, STAND } from '../../shared/layout.ts';
 import { clamp, damp, lerp, smoothstep } from '../../shared/math.ts';
 
@@ -13,8 +13,12 @@ const sumPos = new Vector3();
 const sumTarget = new Vector3();
 const euler = new Euler(0, 0, 0, 'YXZ');
 
+/** On tall screens the board of the house would be cut off, so the picture turns towards it. */
+const TALL_HOUSE: Shot = { pos: [-2.0, 2.45, -18.6], target: [3.1, 2.05, -24.1], fov: 46 };
+export const shotFor = (id: PlaceId, aspect: number): Shot => (id === 'house' && aspect < 0.8 ? TALL_HOUSE : SHOTS[id]);
+
 /** Always looking north. Between places the camera follows, at a place it drifts into the composed picture. Returns the lens. */
-export const wantedView = (x: number, z: number, outPos: Vector3, outTarget: Vector3): number => {
+export const wantedView = (x: number, z: number, outPos: Vector3, outTarget: Vector3, aspect = 1.6): number => {
   outPos.set(x, FOLLOW.up, z + FOLLOW.back);
   outTarget.set(x * 0.7, FOLLOW.lookUp, z - FOLLOW.ahead);
   let fov: number = FOLLOW.fov;
@@ -27,7 +31,7 @@ export const wantedView = (x: number, z: number, outPos: Vector3, outTarget: Vec
     const d = Math.hypot(x - STAND[id][0], z - STAND[id][1]);
     const w = 1 - smoothstep(r * 0.35, r, d);
     if (w <= 0) continue;
-    const s = SHOTS[id];
+    const s = shotFor(id, aspect);
     sumPos.x += s.pos[0] * w;
     sumPos.y += s.pos[1] * w;
     sumPos.z += s.pos[2] * w;
@@ -105,7 +109,8 @@ export class Rig {
   }
 
   /** Exactly the composed picture, nothing added. */
-  still(shot: Shot): void {
+  still(id: PlaceId): void {
+    const shot = shotFor(id, this.camera.aspect);
     this.pos.set(...shot.pos);
     this.target.set(...shot.target);
     this.fov = shot.fov;
@@ -114,7 +119,7 @@ export class Rig {
 
   update(dt: number, t: number, view: Readonly<View>): void {
     const { pose, calm } = view;
-    const fov = wantedView(pose.x, pose.z, pos, target);
+    const fov = wantedView(pose.x, pose.z, pos, target, this.camera.aspect);
     keepInside(pos);
     const slow = calm ? 0.5 : 1;
     if (this.fresh) {

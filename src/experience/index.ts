@@ -287,6 +287,10 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   };
   addEventListener('keydown', skip);
   canvas.addEventListener('pointerdown', skip);
+  canvas.addEventListener('pointerdown', (e) => {
+    // On a phone the note covers half the street. Touching the street puts it away.
+    if (e.pointerType !== 'mouse' && innerWidth <= 720) ui.putAway();
+  });
   if (progress.get().doorOpened) world.setDoor(1);
   events.on('place', ({ id }) => {
     if (id !== 'door') finder.rearmDoor();
@@ -309,6 +313,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   };
 
   const stand = (id: PlaceId): void => {
+    ui.putAway();
     walker.put(...STAND[id]);
     rig.cut();
   };

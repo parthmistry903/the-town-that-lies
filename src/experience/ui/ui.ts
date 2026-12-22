@@ -204,6 +204,12 @@ export class TownUi {
     }
   }
 
+  /** The note that came by itself leaves. One that was opened by hand stays. */
+  putAway(): void {
+    this.coming = null;
+    if (!this.notebook.byHand) this.notebook.close();
+  }
+
   /** Nothing but the picture and one line: for the last door. */
   quiet(): void {
     this.root.classList.add('quiet');

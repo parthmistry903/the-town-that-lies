@@ -99,12 +99,16 @@ const browser = await chromium.launch({
 const take = async (ctx: BrowserContext, job: Job): Promise<void> => {
   const page = await ctx.newPage();
   page.on('console', (m) => {
-    if (m.type() === 'error') problems.push(`${job.name}: ${m.text().slice(0, 1500)}`);
+    if (m.type() === 'error' && problems.length < 6) problems.push(`${job.name}: ${m.text().slice(0, 1500)}`);
   });
-  page.on('pageerror', (e) => problems.push(`${job.name}: ${e.message}`));
+  // A broken page never gets ready, so its first error ends the wait.
+  const broken = new Promise<never>((_, reject) => {
+    page.on('pageerror', (e) => reject(new Error(`${e.message} ${(e.stack ?? '').split('\n')[1] ?? ''}`)));
+  });
+  broken.catch(() => {});
   try {
     await page.goto(`http://localhost:${port}/?${job.query}`);
-    await page.waitForFunction(() => window.__town?.ready === true, undefined, { timeout: 20_000 });
+    await Promise.race([page.waitForFunction(() => window.__town?.ready === true, undefined, { timeout: 20_000 }), broken]);
     await page.screenshot({ path: join(OUT, `${job.name}.png`) });
     const s = await page.evaluate(() => window.__town?.stats?.());
     if (s) console.log(`${job.name.padEnd(18)} ${String(s.calls).padStart(4)} calls ${String(s.triangles).padStart(8)} triangles`);

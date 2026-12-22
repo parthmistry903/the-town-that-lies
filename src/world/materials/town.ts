@@ -1,5 +1,6 @@
 import {
   DataTexture,
+  FrontSide,
   LinearFilter,
   LinearMipmapLinearFilter,
   MeshStandardMaterial,
@@ -33,8 +34,10 @@ export const townUniforms = {
   tDetail: { value: null as Texture | null },
   /** Lamps south of this z are on. */
   uLampFront: { value: -200 },
-  uLampGain: { value: 1.9 },
+  uLampGain: { value: 1.35 },
   uMoonDir: { value: new Vector3(...MOON_DIR) },
+  /** Seconds since the chain was found, below 0 = quiet. */
+  uRattle: { value: -1 },
   /** Extra warm light at the last house while its door opens. */
   uDoorLight: { value: 0 },
 };
@@ -47,6 +50,7 @@ attribute vec4 aColor;
 attribute vec4 aLight;
 uniform float uTime;
 uniform float uLampFront;
+uniform float uRattle;
 varying vec3 vCol;
 varying vec4 vLit;
 varying vec3 vLampDir;
@@ -68,11 +72,17 @@ export const TOWN_VERTEX = /* glsl */ `
   vAxis = mod(code, 3.);
   float sway = floor(code / 3.) / 41.;
   vec3 home = (modelMatrix * vec4(position, 1.)).xyz;
+#ifdef TOWN_RATTLE
+  // One short jolt that runs along the chain
+  float jolt = uRattle < 0. ? 0. : exp(-pow((uRattle - sway * .4) * 9., 2.));
+  transformed += vec3(sin(uRattle * 90.) * .4, sin(uRattle * 71. + sway * 40.), .2) * jolt * .05 / modelMatrix[0][0];
+#else
   if (sway > 0.) {
     float s = uTime * 1.1 + home.x * 1.7 + home.z * 2.3;
     vec3 push = vec3(sin(s) + .5 * sin(s * 2.3 + 1.), .15 * sin(s * 1.9), cos(s * .8 + home.y * 2.)) * sway * .07;
     transformed += push / modelMatrix[0][0];
   }
+#endif
   vCol = aColor.rgb * aColor.rgb;
   vMatId = floor(aColor.a * 255. / 20. + .5);
   float on = clamp((home.z - uLampFront) / 4., 0., 1.);
@@ -103,14 +113,17 @@ vec2 townGrain(vec3 p) {
   return vAxis < .5 ? vec2(p.x, p.y + p.z) : vAxis < 1.5 ? vec2(p.y, p.x + p.z) : vec2(p.z, p.x + p.y);
 }
 vec3 townBump(vec3 pos, vec3 n, float h, float amount) {
-  vec3 sx = normalize(dFdx(pos)), sy = normalize(dFdy(pos));
-  float px = max(length(dFdx(pos)), 1e-5), py = max(length(dFdy(pos)), 1e-5);
+  vec3 sx = dFdx(pos), sy = dFdy(pos);
+  float px = max(length(sx), 1e-5), py = max(length(sy), 1e-5);
+  sx /= px; sy /= py;
   vec3 r1 = cross(sy, n), r2 = cross(n, sx);
   float det = dot(sx, r1);
   // Relief finer than a pixel turns into glitter, so it fades out first.
   amount *= 1. - smoothstep(.006, .02, max(px, py));
   vec2 dh = clamp(vec2(dFdx(h) / px, dFdy(h) / py) * amount, -.9, .9);
-  return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2));
+  vec3 bent = abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2);
+  float l = length(bent);
+  return l > 1e-4 ? bent / l : n;
 }
 void townSurface(vec3 p, inout vec3 col) {
   int m = int(vMatId + .5);
@@ -197,31 +210,40 @@ void townSurface(vec3 p, inout vec3 col) {
 export const TOWN_LIGHT = /* glsl */ `
 {
   float shade = vLit.a;
-  vec3 lampV = normalize((viewMatrix * vec4(vLampDir, 0.)).xyz);
-  vec3 flatV = normalize((viewMatrix * vec4(vWN, 0.)).xyz);
+  // Between two corners lit from opposite sides the direction can shrink to nothing
+  vec3 lampV = normalize((viewMatrix * vec4(vLampDir + vWN * .001, 0.)).xyz + vec3(1e-5));
+  vec3 flatV = normalize((viewMatrix * vec4(vWN, 0.)).xyz + vec3(1e-5));
   float flatNL = max(dot(flatV, lampV), .12);
   float relief = clamp(dot(normal, lampV) / flatNL, 0., 1.8);
   vec3 lamp = vLit.rgb * uLampGain;
+  // Soft limit: a wall next to a bulb gets bright, not white
+  lamp /= 1. + max(lamp.r, max(lamp.g, lamp.b)) * .16;
   reflectedLight.indirectDiffuse *= shade * shade;
   reflectedLight.indirectDiffuse += material.diffuseContribution * lamp * mix(1., relief, .75);
   reflectedLight.indirectSpecular += lamp / flatNL * saturate(dot(normal, lampV)) * BRDF_GGX(lampV, geometryViewDir, normal, material) * 2.2;
   // Metal has nothing around it to mirror here, so it gets a soft share of the light instead of black.
   reflectedLight.indirectSpecular += diffuseColor.rgb * tMetal * (lamp * .45 + vec3(.012, .017, .03)) * shade;
   vec3 moonV = normalize((viewMatrix * vec4(uMoonDir, 0.)).xyz);
-  float moonNL = saturate(dot(normal, moonV)) * shade * shade;
+  float moonNL = saturate(dot(flatV, moonV)) * shade * shade;
   vec3 moon = vec3(.13, .2, .42) * moonNL;
   reflectedLight.indirectDiffuse += material.diffuseContribution * moon * .35;
-  reflectedLight.indirectSpecular += moon * min(BRDF_GGX(moonV, geometryViewDir, normal, material), vec3(1.2));
+  reflectedLight.indirectSpecular += moon * min(BRDF_GGX(moonV, geometryViewDir, flatV, material), vec3(1.2));
 }
 `;
+
+/** One broken pixel would spread over the whole picture through the bloom. */
+export const SAFE_OUT = `if (!(dot(outgoingLight, vec3(1.)) < 1e4)) outgoingLight = vec3(0.);
+#include <opaque_fragment>`;
 
 const DETAIL: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3 };
 
 /** The one material of the street. One draw call per piece of street and mode. */
-export const townMaterial = (mode: RevealMode, tier: Tier): MeshStandardMaterial => {
+export const townMaterial = (mode: RevealMode, tier: Tier, rattle = false): MeshStandardMaterial => {
   townUniforms.tDetail.value = detailTexture();
   const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 });
-  m.defines = { ...m.defines, TOWN_DETAIL: DETAIL[tier] };
+  // Faces that nobody can see are not in the files, so the faces towards the lantern must cast the shadow.
+  m.shadowSide = FrontSide;
+  m.defines = { ...m.defines, TOWN_DETAIL: DETAIL[tier], ...(rattle ? { TOWN_RATTLE: 1 } : {}) };
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, townUniforms);
     shader.vertexShader = shader.vertexShader
@@ -242,7 +264,8 @@ export const townMaterial = (mode: RevealMode, tier: Tier): MeshStandardMaterial
         '#include <emissivemap_fragment>',
         'totalEmissiveRadiance += vCol * tGlow * step(7.5, vMatId) * step(vMatId, 8.5) * 1.5;\n#include <emissivemap_fragment>',
       )
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${TOWN_LIGHT}`);
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${TOWN_LIGHT}`)
+      .replace('#include <opaque_fragment>', SAFE_OUT);
   };
   m.customProgramCacheKey = () => 'town';
   return applyReveal(m, mode, mode === 'neutral' ? 0.25 : 4.5);

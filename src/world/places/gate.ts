@@ -67,7 +67,7 @@ export const gate = (b: MeshBuilder): void => {
             }
           });
         }
-        b.at(-s * 0.2, 3.1, 0, () => F.bracket(b, { out: 0.78, h: 1.02, t: 0.13, color: wood }), { y: (-s * Math.PI) / 2 });
+        b.at(-s * 0.2, 3.1, 0, () => F.bracket(b, { out: 0.78, h: 1.02, t: 0.13, color: wood, fine: true }), { y: (-s * Math.PI) / 2 });
       });
     }
     b.at(0, 4.2, 0, () => F.beam(b, { w: 5.5, h: 0.42, d: 0.56, color: wood }));
@@ -82,29 +82,38 @@ export const gate = (b: MeshBuilder): void => {
       b.at(0, 0.62, 0.0, () => F.lattice(b, { w: 0.8, h: 0.8, pattern: 1, color: wood }));
       roof(b, 5.3, 1.85, 0, 1.6);
     });
-    // The two chains that hold the sign
-    b.paint(MAT.iron, COLOR.iron, 0.1);
-    const top = 4.2;
-    const board = BOARDS.gateSign;
-    const from = board.pos[1] + board.h / 2 - 0.02;
-    for (const s of [-1, 1])
-      for (let i = 0; i < 5; i++) {
-        const y = from + ((i + 0.5) / 5) * (top - from);
-        b.at(
-          s * (board.w / 2 - 0.22),
-          y,
-          board.pos[2] - GATE_Z,
-          () => {
-            const ring = Array.from({ length: 10 }, (_, k): [number, number, number] => {
-              const a = (k / 10) * Math.PI * 2;
-              return [Math.cos(a) * 0.026, Math.sin(a) * 0.042, 0];
-            });
-            b.tube(ring, 0.008, 4, { closed: true });
-          },
-          { y: i % 2 ? Math.PI / 2 : 0 },
-        );
-      }
   });
+};
+
+/** Wooden frame and two chains. It hangs from the lintel and swings, so it is built on its own. */
+export const SIGN_HINGE = 4.2;
+export const gateSignFrame = (b: MeshBuilder): void => {
+  const { pos, w, h } = BOARDS.gateSign;
+  b.at(pos[0], pos[1] - h / 2, pos[2] - 0.035, () => {
+    b.paint(MAT.wood, '#3f2718', 0.06);
+    b.box(w - 0.04, h, 0.05, { bevel: 0.006, grain: 'x' });
+    for (const y of [-0.035, h - 0.035]) b.at(0, y, 0.012, () => b.box(w + 0.1, 0.07, 0.09, { bevel: 0.014 }));
+    for (const s of [-1, 1]) b.at((s * w) / 2, 0, 0.012, () => b.box(0.07, h, 0.085, { bevel: 0.014 }));
+  });
+  b.paint(MAT.iron, COLOR.iron, 0.1);
+  const from = pos[1] + h / 2 + 0.02;
+  for (const s of [-1, 1])
+    for (let i = 0; i < 5; i++) {
+      const y = from + ((i + 0.5) / 5) * (SIGN_HINGE - from);
+      b.at(
+        s * (w / 2 - 0.22),
+        y,
+        pos[2] - 0.03,
+        () => {
+          const ring = Array.from({ length: 10 }, (_, k): [number, number, number] => {
+            const a = (k / 10) * Math.PI * 2;
+            return [Math.cos(a) * 0.026, Math.sin(a) * 0.042, 0];
+          });
+          b.tube(ring, 0.008, 4, { closed: true });
+        },
+        { y: i % 2 ? Math.PI / 2 : 0 },
+      );
+    }
 };
 
 /** Outside the gate: two quiet walls, dark and close, that frame the first picture. */

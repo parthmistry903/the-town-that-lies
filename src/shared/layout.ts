@@ -166,7 +166,7 @@ export const SHOTS: Readonly<Record<PlaceId, Shot>> = {
   office: { pos: [-0.9, 1.95, -31.8], target: [0.35, 1.95, -40], fov: 42 },
   bench: { pos: [-1.7, 1.95, -39.2], target: [1.6, 0.95, -44.5], fov: 44 },
   chowk: { pos: [0.4, 3.6, -49.9], target: [0.9, 0.35, -60.5], fov: 48 },
-  post: { pos: [3.4, 2.05, -60.6], target: [5.1, 1.5, -68.8], fov: 44 },
+  post: { pos: [6.9, 1.95, -61.6], target: [4.9, 1.45, -68.8], fov: 44 },
   door: { pos: [0, 2.1, -86.8], target: [0, 1.65, -96], fov: 42 },
 };
 

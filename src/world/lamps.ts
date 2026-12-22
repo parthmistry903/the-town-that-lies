@@ -27,25 +27,25 @@ const S = [0, 1] as const;
 
 /** Every light source of the street, once. The bake, the glow and lightAt() all read this list. */
 export const LAMPS: readonly Lamp[] = [
-  { id: 'gateL', pos: [-2.0, 3.3, -4.2], kind: 'arm', color: WARM, power: 7, out: S, reach: 0.5 },
-  { id: 'gateR', pos: [2.0, 3.3, -4.2], kind: 'arm', color: WARM, power: 7, out: S, reach: 0.5 },
-  { id: 'w1', pos: [-1.85, 3.3, -9.2], kind: 'arm', color: WARM, power: 7, out: E },
-  { id: 'e2', pos: [1.85, 3.3, -15.8], kind: 'arm', color: WARM, power: 7, out: W },
+  { id: 'gateL', pos: [-1.95, 3.3, -4.2], kind: 'arm', color: WARM, power: 4.5, out: S, reach: 0.5 },
+  { id: 'gateR', pos: [1.95, 3.3, -4.2], kind: 'arm', color: WARM, power: 4.5, out: S, reach: 0.5 },
+  { id: 'w1', pos: [-1.85, 3.3, -12.1], kind: 'arm', color: WARM, power: 7, out: E },
+  { id: 'e2', pos: [1.85, 3.3, -14.2], kind: 'arm', color: WARM, power: 7, out: W },
   { id: 'house', pos: [3.35, 3.05, -24.5], kind: 'bulb', color: WARM, power: 9 },
   { id: 'houseBalconyA', pos: [3.1, 4.75, -22.7], kind: 'glow', color: PANE, power: 3.5 },
   { id: 'houseBalconyB', pos: [3.1, 4.75, -26.3], kind: 'glow', color: PANE, power: 3.5 },
   { id: 'teaCorner', pos: [-1.85, 3.4, -29.7], kind: 'arm', color: WARM, power: 5, out: E },
   { id: 'tea', pos: [-2.35, 2.2, -33.1], kind: 'bulb', color: WARM, power: 5 },
   { id: 'stove', pos: [-2.9, 0.9, -34.6], kind: 'glow', color: DEEP, power: 2 },
-  { id: 'e5', pos: [1.85, 3.4, -38.2], kind: 'arm', color: WARM, power: 6, out: W },
+  { id: 'e5', pos: [1.85, 3.4, -37.1], kind: 'arm', color: WARM, power: 6, out: W },
   { id: 'officeRoom', pos: [-4.6, 2.3, -41.0], kind: 'glow', color: PANE, power: 8 },
   { id: 'bench', pos: [1.85, 3.2, -44.5], kind: 'arm', color: WARM, power: 7, out: W },
   { id: 'w6', pos: [-1.85, 4.65, -49.6], kind: 'arm', color: WARM, power: 5, out: E },
-  { id: 'c1', pos: [-8.0, 3.5, -58.0], kind: 'arm', color: WARM, power: 9, out: E },
+  { id: 'c1', pos: [-8.0, 3.5, -59.0], kind: 'arm', color: WARM, power: 9, out: E },
   { id: 'c3', pos: [8.0, 3.5, -57.6], kind: 'arm', color: WARM, power: 9, out: W },
   { id: 'c2', pos: [-8.0, 3.5, -65.6], kind: 'arm', color: WARM, power: 9, out: E },
-  { id: 'c4', pos: [8.0, 3.5, -64.2], kind: 'arm', color: WARM, power: 8, out: W },
-  { id: 'cn', pos: [-5.4, 3.4, -69.1], kind: 'arm', color: WARM, power: 7, out: S },
+  { id: 'c4', pos: [8.0, 3.5, -62.8], kind: 'arm', color: WARM, power: 8, out: W },
+  { id: 'cn', pos: [-3.3, 3.4, -69.1], kind: 'arm', color: WARM, power: 7, out: S },
   { id: 'post', pos: [6.0, 3.3, -69.1], kind: 'arm', color: WARM, power: 9, out: S },
   { id: 'last', pos: [-1.5, 3.1, -76.5], kind: 'arm', color: DEEP, power: 2, out: E },
   { id: 'door', pos: [0, 3.35, -95.35], kind: 'arm', color: WARM, power: 9, out: S, reach: 0.62 },
@@ -53,10 +53,10 @@ export const LAMPS: readonly Lamp[] = [
 
 export const LAMP_REACH = 10;
 
-/** Smooth light left over at a distance: 1 at one metre, 0 at LAMP_REACH. */
+/** Light left over at a distance: 1 at one metre, 0 at LAMP_REACH. The 0.5 stops a wall right behind a lamp from turning white. */
 export const lampFalloff = (d2: number): number => {
   const window = Math.max(0, 1 - (d2 / (LAMP_REACH * LAMP_REACH)) ** 2);
-  return (window * window) / (d2 + 0.15);
+  return (window * window * 1.5) / (d2 + 0.5);
 };
 
 /** Scratch objects, so that asking for light every frame leaves no garbage. Copy what you want to keep. */

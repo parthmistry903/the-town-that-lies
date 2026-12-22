@@ -39,9 +39,9 @@ describe('the lamps', () => {
     for (let i = 1; i < zs.length; i++) if ((zs[i] as number) > -70) expect((zs[i - 1] as number) - (zs[i] as number)).toBeLessThan(9);
   });
   it('light a point close to a lamp more than one far away, and nothing while they are off', () => {
-    const near = lampLightAt(1.8, 2.5, -15.8, () => 1).color[0];
+    const near = lampLightAt(1.8, 2.5, -14.2, () => 1).color[0];
     const far = lampLightAt(0, 0, -19.8, () => 1).color[0];
     expect(near).toBeGreaterThan(far * 3);
-    expect(lampLightAt(1.8, 2.5, -15.8, () => 0).color[0]).toBe(0);
+    expect(lampLightAt(1.8, 2.5, -14.2, () => 0).color[0]).toBe(0);
   });
 });

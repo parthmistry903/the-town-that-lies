@@ -1,3 +1,4 @@
+import { BOARDS } from '../../shared/layout.ts';
 import { COLOR } from '../../shared/tokens.ts';
 import type { MeshBuilder } from '../kit/builder.ts';
 import * as F from '../kit/facade.ts';
@@ -41,7 +42,7 @@ export const houseForSale = (b: MeshBuilder): void => {
       b.at(x(z), 0.45, 0.6, () => F.column(b, { h: g - 0.45, r: 0.1, color: wood }));
       for (const s of [-1, 1]) {
         if ((z === -20.95 && s > 0) || (z === -28.05 && s < 0) || Math.abs(z + 24.5) < 0.8) continue;
-        b.at(x(z), g - 0.62, 0.6, () => F.bracket(b, { out: 0.42, h: 0.58, color: wood }), { y: (s * Math.PI) / 2 });
+        b.at(x(z), g - 0.62, 0.6, () => F.bracket(b, { out: 0.42, h: 0.58, color: wood, fine: true }), { y: (s * Math.PI) / 2 });
       }
     }
     b.at(0, g - 0.02, 0.6, () => F.beam(b, { w: w - 0.1, h: 0.26, d: 0.22, color: wood }));
@@ -81,6 +82,19 @@ export const houseForSale = (b: MeshBuilder): void => {
     ] as const)
       b.at(x(z), 0.45, 0.3, () => pot(b, r));
   });
+  const { pos, w: bw, h: bh, yaw } = BOARDS.saleBoard;
+  b.at(
+    pos[0] + 0.045,
+    pos[1] - bh / 2,
+    pos[2],
+    () => {
+      b.paint(MAT.wood, '#3f2718', 0.06);
+      b.box(bw - 0.02, bh, 0.05, { bevel: 0.006, grain: 'x' });
+      for (const y of [-0.03, bh - 0.025]) b.at(0, y, 0.012, () => b.box(bw + 0.07, 0.055, 0.08, { bevel: 0.012 }));
+      for (const s of [-1, 1]) b.at((s * bw) / 2, 0, 0.012, () => b.box(0.055, bh, 0.075, { bevel: 0.012 }));
+    },
+    { y: yaw + Math.PI },
+  );
   for (const line of BALCONY_STRING) {
     wire(b, line[0] as [number, number, number], line[line.length - 1] as [number, number, number], 0.17, 0.006, 6);
     for (const p of line.slice(1, -1)) b.at(p[0], p[1] - 0.05, p[2], () => bulbWire(b, 0.05));

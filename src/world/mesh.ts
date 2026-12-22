@@ -36,9 +36,19 @@ export const chunkMesh = (c: Chunk, material: Material): Mesh => {
   mesh.scale.setScalar(c.scale);
   mesh.position.set(...c.offset);
   mesh.receiveShadow = true;
-  mesh.castShadow = c.surface === 'town';
+  mesh.castShadow = c.surface === 'town' || c.surface === 'chain';
   if (c.mode !== 'neutral') markMesh(mesh, c.mode);
   mesh.name = `${c.slot}|${c.mode}|${c.surface}`;
+  if (c.far.length < c.index.length) {
+    // Same corners, fewer triangles. The world swaps them by distance.
+    const near = mesh.geometry;
+    const far = new BufferGeometry();
+    for (const [name, a] of Object.entries(near.attributes)) far.setAttribute(name, a);
+    far.setIndex(new BufferAttribute(near.index?.array instanceof Uint16Array ? new Uint16Array(c.far) : c.far, 1));
+    far.boundingSphere = near.boundingSphere;
+    mesh.userData['near'] = near;
+    mesh.userData['far'] = far;
+  }
   mesh.updateMatrixWorld();
   mesh.matrixAutoUpdate = false;
   return mesh;

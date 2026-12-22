@@ -4,6 +4,7 @@ import { LIE_COUNT, LIE_IDS, LIE_PLACE, type LieId, type Phase, type PlaceId } f
 import { DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, SHOTS, STAND } from '../shared/layout.ts';
 import { smoothstep } from '../shared/math.ts';
 import { revealAt } from '../shared/reveal.ts';
+import { Sound } from './audio/sound.ts';
 import { Rig, type View } from './camera/rig.ts';
 import { Cast } from './characters/cast.ts';
 import { sampleLamps } from './characters/lit.ts';
@@ -108,6 +109,11 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   if (progress.get().found.includes('heir')) cast.heirFound();
   if (!dev.shot) marks.set(progress.get().found);
 
+  const sound = new Sound(events, prefs.get().sound, progress.get().found);
+  prefs.subscribe((now, before) => {
+    if (now.sound !== before.sound) sound.setOn(now.sound);
+  });
+
   // ------------------------------------------------------------ words on top
 
   const intro = new Intro();
@@ -124,6 +130,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       marks.set([]);
       world.setDoor(0);
       ui.reset();
+      sound.startAgain();
       hop = { to: 'gate', time: 0 };
     },
     street: (on) => core.setActive(on && progress.get().phase === 'play'),
@@ -213,12 +220,15 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   };
 
   let startedByKey = true;
+  let wasUp = false;
   const session = safeBox('sessionStorage');
   const begin = (): void => {
     if (progress.get().phase === 'intro' || progress.get().phase === 'play') return;
     setPhase('intro');
     rig.cut();
-    intro.start(world, settings.get().calm || session?.getItem('town.seen') === '1', () => {});
+    intro.start(world, settings.get().calm || session?.getItem('town.seen') === '1', (z) => sound.lampFront(z));
+    sound.start();
+    sound.beginDrone();
     try {
       session?.setItem('town.seen', '1');
     } catch {
@@ -318,6 +328,10 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       wish.cameraYaw = rig.yaw;
       wish.forced = hold?.aim ?? null;
       beam.update(f.dt, pose, wish);
+      if (wish.raise !== wasUp) {
+        wasUp = wish.raise;
+        if (playing) events.emit('raise', { on: wasUp });
+      }
 
       view.aimX = intent.aim.x;
       view.aimY = intent.aim.y;
@@ -327,6 +341,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       view.aside = ui.notebook.isOpen;
       rig.update(f.dt, f.t, view);
       dress(f.dt, f.t, 1 - Math.exp(-6 * f.dt));
+      sound.update(f.dt, pose, camera.position.x);
       if (!playing) return;
 
       sight.place = walker.place;

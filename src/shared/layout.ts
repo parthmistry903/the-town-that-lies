@@ -160,7 +160,7 @@ export interface Shot {
 }
 /** The composed picture at each place. The camera blends towards it as the visitor gets near. */
 export const SHOTS: Readonly<Record<PlaceId, Shot>> = {
-  gate: { pos: [0, 2.5, 5.4], target: [0, 2.35, -5], fov: 46 },
+  gate: { pos: [0, 2.5, 5.4], target: [0, 2.1, -5], fov: 46 },
   house: { pos: [-1.9, 2.35, -19.4], target: [3.0, 1.75, -25.2], fov: 46 },
   tea: { pos: [1.8, 2.1, -28.4], target: [-2.2, 1.2, -33.3], fov: 44 },
   office: { pos: [-0.9, 1.95, -31.8], target: [0.35, 1.95, -40], fov: 42 },

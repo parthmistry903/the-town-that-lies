@@ -6,8 +6,8 @@ export type Random = () => number;
 export type P2 = readonly [number, number];
 export type P3 = readonly [number, number, number];
 export type Axis = 'x' | 'y' | 'z';
-/** town = the shared material, ground = the wet street, square = the ground that turns to glass, chain = rattles when found. */
-export type Surface = 'town' | 'ground' | 'square' | 'chain';
+/** town = the shared material, ground = the wet street, square = the ground that turns to glass, chain = rattles when found, blocker = never drawn, only throws shade. */
+export type Surface = 'town' | 'ground' | 'square' | 'chain' | 'blocker';
 
 /** Numbers per vertex: x y z, nx ny nz, r g b (linear), material, grain axis (0 1 2), sway (0..1). */
 export const STRIDE = 12;

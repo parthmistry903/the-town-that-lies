@@ -1,0 +1,53 @@
+import { BOARDS, FOCUS } from '../../shared/layout.ts';
+import { LOCK } from '../places/chain.ts';
+import { SKETCHES } from '../places/door.ts';
+import { SHEETS } from '../places/office.ts';
+import type { Word } from './atlas.ts';
+import type { Board } from './signs.ts';
+
+const EAST = -Math.PI / 2;
+const WEST = Math.PI / 2;
+const SOUTH = Math.PI;
+
+/** Everything flat that carries words, except the sign at the gate and the sale board, which move or change by themselves. */
+export const townBoards = (): Board[] => [
+  { word: 'loanTag', mode: 'truth', pos: [LOCK[0] - 0.1, LOCK[1] - 0.5, LOCK[2] + 0.02], yaw: WEST + 0.25, w: 0.44, h: 0.275, tilt: 0.06 },
+  { word: 'bigLie', mode: 'lie', ...BOARDS.bigSheet, sway: 0.35 },
+  { word: 'bigTruth', mode: 'truth', ...BOARDS.bigSheet, sway: 0.35 },
+  { word: 'letterLie', mode: 'lie', ...BOARDS.letter },
+  { word: 'letterTruth', mode: 'truth', ...BOARDS.letter },
+  { word: 'nameplate', mode: 'neutral', ...BOARDS.nameplate },
+  { word: 'tea', mode: 'neutral', pos: [-2.6 + 0.1, 2.58, -30.1], yaw: EAST, w: 1.56, h: 0.47 },
+  { word: 'office', mode: 'neutral', pos: [-3.8 + 0.535, 3.18, -41.4], yaw: EAST, w: 2.46, h: 0.75 },
+  { word: 'post', mode: 'neutral', pos: [6.15, 3.1, -70 + 0.535], yaw: SOUTH, w: 2.46, h: 0.75 },
+  ...SKETCHES.map(
+    (s, i): Board => ({
+      word: `sketch${i}` as Word,
+      mode: 'neutral',
+      pos: s.pos,
+      yaw: SOUTH,
+      w: 0.32,
+      h: 0.405,
+      tilt: s.tilt,
+      inside: true,
+    }),
+  ),
+];
+
+/** The small resumes. Once the beam rests on the big one, they light up one after another, 40 ms apart, from the middle outwards. */
+export const smallSheets = (mode: 'lie' | 'truth'): Board[] => {
+  const [fx, , fz] = FOCUS.ink;
+  const order = SHEETS.map((s, i) => ({ i, d: Math.hypot(s.pos[0] - fx, s.pos[2] - fz) })).sort((a, b) => a.d - b.d);
+  const lag = new Map(order.map((o, n) => [o.i, 0.05 + n * 0.04]));
+  return SHEETS.map((s, i) => ({
+    word: `${mode === 'lie' ? 'sheet' : 'sheetT'}${s.kind}` as Word,
+    mode,
+    pos: s.pos,
+    yaw: SOUTH,
+    w: 0.42,
+    h: 0.6,
+    sway: 1,
+    tilt: s.tilt,
+    lag: lag.get(i) as number,
+  }));
+};

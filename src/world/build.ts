@@ -5,11 +5,15 @@ import { LAMPS } from './lamps.ts';
 import { LOTS } from './lots.ts';
 import { MAT } from './materials/ids.ts';
 import { loanChain } from './places/chain.ts';
+import { lastHouse } from './places/door.ts';
 import { flanks, gate } from './places/gate.ts';
 import { house } from './places/house.ts';
+import { benchHouse, office } from './places/office.ts';
 import { houseForSale, lowWall } from './places/sale.ts';
+import { birdTower, clutter, postOffice, squareAwning } from './places/square.ts';
+import { teaStall } from './places/tea.ts';
 
-const SPECIAL = new Set(['W0', 'E0', 'W3', 'HOUSE']);
+const SPECIAL = new Set(['W0', 'E0', 'W3', 'HOUSE', 'TEA', 'OFFICE', 'E6', 'POST', 'DOOR']);
 
 /** The whole street as plain numbers. The same in Node (light baking) and in the browser. */
 export const buildTown = (): MeshBuilder[] => {
@@ -24,6 +28,14 @@ export const buildTown = (): MeshBuilder[] => {
   add(3, houseForSale);
   add(4, lowWall);
   for (const l of LOTS) if (!SPECIAL.has(l.id)) add(l.seed, (b) => house(b, l));
+  add(11, teaStall);
+  add(12, office);
+  add(13, benchHouse);
+  add(14, birdTower);
+  add(15, clutter);
+  add(16, squareAwning);
+  add(17, postOffice);
+  add(18, lastHouse);
   add(5, (b) => {
     for (const lamp of LAMPS)
       if (lamp.kind === 'arm' && lamp.out)

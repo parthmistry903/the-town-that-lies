@@ -1,15 +1,17 @@
-import { type BufferGeometry, Group, HemisphereLight, type Mesh, type Sphere, Vector3 } from 'three';
+import { type BufferGeometry, Group, HemisphereLight, InstancedMesh, Matrix4, type Mesh, RingGeometry, type Sphere, Vector3 } from 'three';
 import { NO_MIRROR_LAYER } from '../engine/mirror.ts';
 import type { CreateWorld, World } from '../shared/api.ts';
-import { BOARDS, FOCUS, type V3 } from '../shared/layout.ts';
-import { damp, mulberry32 } from '../shared/math.ts';
+import { BOARDS, DOOR, FOCUS, type V3 } from '../shared/layout.ts';
+import { damp, mulberry32, smoothstep } from '../shared/math.ts';
 import { revealAt, revealUniforms } from '../shared/reveal.ts';
 import { COLOR } from '../shared/tokens.ts';
 import { createDust } from './air/dust.ts';
 import { allBulbs, createGlow } from './air/glow.ts';
 import { createDrips } from './air/rain.ts';
+import { createSteam } from './air/steam.ts';
 import { createAtlas } from './atlas/atlas.ts';
-import { type Board, signMaterial, signMesh } from './atlas/signs.ts';
+import { smallSheets, townBoards } from './atlas/boards.ts';
+import { signMaterial, signMesh } from './atlas/signs.ts';
 import { groundMaterial, groundUniforms, STREAKS } from './ground/material.ts';
 import { wetness } from './ground/puddles.ts';
 import { MeshBuilder } from './kit/builder.ts';
@@ -18,32 +20,18 @@ import { LAMPS, lampGain, lampLightAt } from './lamps.ts';
 import { liveLight } from './live.ts';
 import { loadSection } from './load.ts';
 import { LAMP_GAIN, townMaterial, townUniforms } from './materials/town.ts';
+import { truthLine } from './materials/truth.ts';
 import { chunkMesh } from './mesh.ts';
-import { LOCK } from './places/chain.ts';
+import { lastLeaf } from './places/door.ts';
 import { gateSignFrame, SIGN_HINGE } from './places/gate.ts';
 import { BALCONY_STRING } from './places/sale.ts';
+import { STRINGS } from './places/square.ts';
+import { COIN, COINS, KETTLE } from './places/tea.ts';
 import { createSky } from './sky/sky.ts';
+import { createUnderground } from './underground/scene.ts';
 
 /** Size of the four files together, for the loading text. */
 const TOWN_BYTES = 2_450_000;
-
-/** Everything flat that carries words, except the sign at the gate. */
-const townBoards = (): Board[] => [
-  {
-    word: 'loanTag',
-    mode: 'truth',
-    pos: [LOCK[0] - 0.1, LOCK[1] - 0.5, LOCK[2] + 0.02],
-    yaw: Math.PI / 2 + 0.25,
-    w: 0.44,
-    h: 0.275,
-    tilt: 0.06,
-  },
-  { word: 'bigLie', mode: 'lie', ...BOARDS.bigSheet },
-  { word: 'bigTruth', mode: 'truth', ...BOARDS.bigSheet },
-  { word: 'letterLie', mode: 'lie', ...BOARDS.letter },
-  { word: 'letterTruth', mode: 'truth', ...BOARDS.letter },
-  { word: 'nameplate', mode: 'neutral', ...BOARDS.nameplate },
-];
 
 /** The real street. */
 export const createWorld: CreateWorld = async (ctx): Promise<World> => {
@@ -59,14 +47,26 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
       lie: townMaterial('lie', tier),
       truth: townMaterial('truth', tier),
       chain: townMaterial('truth', tier, true),
+      coins: townMaterial('lie', tier, true),
       ground: groundMaterial(tier),
+      square: groundMaterial(tier, true),
     };
   };
   let paint = materials();
   const chunks: Mesh[] = [];
   const dress = (mesh: Mesh) => {
     const [, mode, surface] = mesh.name.split('|') as [string, 'neutral' | 'lie' | 'truth', string];
-    mesh.material = surface === 'chain' ? paint.chain : surface === 'town' ? paint[mode] : paint.ground;
+    mesh.material =
+      surface === 'chain'
+        ? mode === 'lie'
+          ? paint.coins
+          : paint.chain
+        : surface === 'town'
+          ? paint[mode]
+          : surface === 'square'
+            ? paint.square
+            : paint.ground;
+    if (surface === 'square') mesh.renderOrder = -10;
   };
 
   const show = (list: readonly Chunk[]) => {
@@ -83,7 +83,11 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   const live = ctx.dev.enabled && new URLSearchParams(location.search).get('bake') === '0';
   let whole: Promise<Chunk[]> | null = null;
   const build = async (section: number): Promise<Chunk[]> => {
-    whole ??= import('./build.ts').then(({ buildTown }) => cut(buildTown()).map((raw) => packLive(raw, liveLight())));
+    whole ??= import('./build.ts').then(({ buildTown }) =>
+      cut(buildTown())
+        .filter((raw) => raw.surface !== 'blocker')
+        .map((raw) => packLive(raw, liveLight())),
+    );
     return (await whole).filter((c) => sectionOf(c.slot) === section);
   };
   const section = (i: number): Promise<void> =>
@@ -108,6 +112,67 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     const list = boards.filter((b) => b.mode === mode);
     if (list.length > 0) town.add(signMesh(atlas, list, mode));
   }
+  // The small resumes light up in a wave once the big one is read
+  const ink = { value: 0 };
+  for (const mode of ['lie', 'truth'] as const) town.add(signMesh(atlas, smallSheets(mode), mode, signMaterial(atlas, mode, ink, true)));
+  const page = new Vector3(...FOCUS.ink);
+  // Forty-nine coins that were never there: thin rings of light
+  const ring = new RingGeometry(0.0265, 0.0305, 22).rotateX(-Math.PI / 2);
+  const rings = new InstancedMesh(ring, truthLine(1.9), COINS.length - 1);
+  COINS.filter((_, i) => i !== COIN.real).forEach(([x, y, z], i) => {
+    rings.setMatrixAt(i, new Matrix4().makeTranslation(x, y + 0.006, z));
+  });
+  town.add(rings, createSteam(KETTLE), createSteam([-2.33, 1.12, -32.3], 3, 0.07, 0.3));
+
+  // The machine under the square. Only there when somebody looks through the stone.
+  let below = createUnderground(atlas, quality.get().tier);
+  below.group.visible = false;
+  town.add(below.group);
+  const middle = new Vector3(...FOCUS.street);
+
+  // The two leaves of the last door
+  const leaves = [-1, 1].map((side) => {
+    const hinge = new Group();
+    hinge.position.set((side * DOOR.width) / 2, DOOR.sill, DOOR.z - 0.1);
+    const b = new MeshBuilder(mulberry32(21));
+    // Built where it stands, so that the lamp above it lights it
+    b.at(...(hinge.position.toArray() as [number, number, number]), () => lastLeaf(b), { mirrorX: side > 0 });
+    const back = new Group();
+    back.position.copy(hinge.position).negate();
+    for (const raw of cut([b])) {
+      const mesh = chunkMesh(packLive(raw, liveLight()), paint.neutral);
+      chunks.push(mesh);
+      back.add(mesh);
+    }
+    hinge.add(back);
+    town.add(hinge);
+    return { hinge, side };
+  });
+  let doorOpen = 0;
+
+  // The wave of lines that runs down the street from the moon
+  let pulseFrom = -1;
+  events.on('pulse', ({ x, y, z }) => {
+    pulseFrom = time;
+    revealUniforms.uPulse.value.set(x, y, z, 0);
+  });
+  const wave = (t: number) => {
+    const pulse = revealUniforms.uPulse.value;
+    const age = t - pulseFrom;
+    if (pulseFrom < 0 || age > 2.6) {
+      if (pulseFrom >= 0) pulse.w = pulseFrom = -1;
+      return;
+    }
+    if (ctx.settings.get().calm) {
+      // Less motion: the lines appear around you and fade, nothing moves
+      pulse.set(eye.x, eye.y, eye.z, 14);
+      townUniforms.uPulsePower.value = Math.sin((age / 2.6) * Math.PI) * 0.6;
+    } else {
+      pulse.w = age * 45;
+      townUniforms.uPulsePower.value = 1;
+    }
+  };
+
   // The sale board tells the truth as soon as the heir does.
   const board = { value: 0 };
   town.add(
@@ -133,13 +198,14 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
 
   let rattled = -1;
   events.on('found', ({ id }) => {
-    if (id === 'loan') rattled = time;
+    if (id === 'loan' || id === 'coins') rattled = time;
   });
 
   let dust = createDust(quality.get().tier);
   const drips = createDrips();
   const strings: V3[] = BALCONY_STRING.flatMap((line) => line.slice(1, -1).map((p) => [p[0], p[1] - 0.05, p[2]] as const));
-  strings.push([-2.55, 1.46, -2.35], [2.55, 1.46, -2.5]);
+  for (const line of STRINGS) for (const p of line.slice(1, -1)) strings.push([p[0], p[1] - 0.05, p[2]]);
+  strings.push([-2.55, 1.46, -2.35]);
   scene.add(...createGlow(allBulbs(strings)), dust, drips.mesh, new HemisphereLight(COLOR.moonlight, '#1a120d', 0.5));
   events.on('step', ({ x, z, wet }) => {
     if (wet > 0.15) drips.ring(x, z, time, 1);
@@ -153,6 +219,9 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     for (const m of Object.values(old)) m.dispose();
     scene.remove(dust);
     dust.geometry.dispose();
+    town.remove(below.group);
+    below = createUnderground(atlas, now.tier);
+    town.add(below.group);
     dust = createDust(now.tier);
     scene.add(dust);
   });
@@ -160,7 +229,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   let front = -200;
   let time = 0;
   const eye = new Vector3();
-  const near = LAMPS.map((lamp) => ({ lamp, d: 0 }));
+  const near = LAMPS.filter((l) => !l.inside).map((lamp) => ({ lamp, d: 0 }));
   /** The street holds its breath while the lantern is up: its lamps go down to a little more than half. */
   let hush = 1;
   const gain = (lampZ: number) => lampGain(lampZ, front) * hush;
@@ -195,11 +264,25 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
         if (away > (now ? 26 : 29)) mesh.geometry = far;
         else mesh.geometry = mesh.userData['near'] as BufferGeometry;
       }
-      hush = 1 - 0.42 * revealUniforms.uBeam.value.w;
+      // Not at the last door: nothing changes there
+      hush = 1 - 0.42 * revealUniforms.uBeam.value.w * smoothstep(-88, -80, eye.z);
       townUniforms.uLampGain.value = LAMP_GAIN * hush;
       const told = ctx.progress.get().found.includes('heir') ? 1 : revealAt(heir);
       board.value = f.dt === 0 ? told : damp(board.value, told, 5, f.dt);
       if (told === 1 && board.value > 0.985) board.value = 1;
+      // Seconds of ink, running back faster than it came
+      ink.value = revealAt(page) > 0.6 ? Math.min(1.4, ink.value + (f.dt || 9)) : Math.max(0, ink.value - f.dt * 3);
+      // The light rests on the stone, and the stone gives way, further and further
+      const raised = revealUniforms.uBeam.value.w;
+      const glass = groundUniforms.uGlass;
+      const inSquare = eye.z < -46 && eye.z > -68;
+      const known = ctx.progress.get().found.includes('street');
+      const opens = inSquare && raised > 0.3 && (revealAt(middle) > 0.5 || (known && glass.value > 0.4));
+      const wide = opens ? 5.7 : 0;
+      glass.value = f.dt === 0 ? wide : damp(glass.value, wide, opens ? 1.5 : 4, f.dt);
+      below.group.visible = inSquare && (raised > 0.02 || glass.value > 0.05);
+      if (below.group.visible) below.update(f);
+      wave(f.t);
       const calm = ctx.settings.get().calm ? 0.25 : 1;
       gateSign.rotation.x = Math.sin(f.t * 0.9) * 0.014 * calm;
       gateSign.rotation.z = Math.sin(f.t * 0.63 + 1) * 0.004 * calm;
@@ -211,8 +294,24 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
       front = z;
       townUniforms.uLampFront.value = z;
     },
-    setDoor() {},
+    setDoor(open) {
+      doorOpen = Math.min(1, Math.max(0, open));
+      for (const { hinge, side } of leaves) hinge.rotation.y = -side * doorOpen * 1.83;
+      townUniforms.uDoorLight.value = doorOpen;
+    },
     wetness,
-    lightAt: (x, y, z) => lampLightAt(x, y, z, gain),
+    lightAt(x, y, z) {
+      const light = lampLightAt(x, y, z, gain);
+      if (doorOpen > 0 && z > DOOR.z - 4) {
+        // People in front of the open door stand in the light of the room
+        const d = z - (DOOR.z - 2.4);
+        const k = (doorOpen * 16 * smoothstep(1.6, 0.5, Math.abs(x) / (1 + Math.max(0, z - DOOR.z) * 0.12))) / (d * d + 1);
+        const c = light.color as [number, number, number];
+        c[0] += k;
+        c[1] += k * 0.66;
+        c[2] += k * 0.34;
+      }
+      return light;
+    },
   };
 };

@@ -13,6 +13,8 @@ export interface Lamp {
   power: number;
   /** For arms: the direction from the wall to the lamp, on the ground plane. */
   out?: readonly [x: number, z: number];
+  /** Behind a closed door: only the bake sees it. */
+  inside?: boolean;
   /** Length of the arm. */
   reach?: number;
 }
@@ -30,7 +32,6 @@ export const LAMPS: readonly Lamp[] = [
   { id: 'gateL', pos: [-1.95, 3.3, -4.2], kind: 'arm', color: WARM, power: 4.5, out: S, reach: 0.5 },
   { id: 'gateR', pos: [1.95, 3.3, -4.2], kind: 'arm', color: WARM, power: 4.5, out: S, reach: 0.5 },
   { id: 'diyaW', pos: [-2.6, 1.5, -2.35], kind: 'glow', color: DEEP, power: 0.55 },
-  { id: 'diyaE', pos: [2.6, 1.5, -2.5], kind: 'glow', color: DEEP, power: 0.55 },
   { id: 'w1', pos: [-1.85, 3.3, -12.1], kind: 'arm', color: WARM, power: 7, out: E },
   { id: 'e2', pos: [1.85, 3.3, -14.2], kind: 'arm', color: WARM, power: 7, out: W },
   { id: 'house', pos: [3.35, 3.05, -24.5], kind: 'bulb', color: WARM, power: 9 },
@@ -43,14 +44,20 @@ export const LAMPS: readonly Lamp[] = [
   { id: 'officeRoom', pos: [-4.6, 2.3, -41.0], kind: 'glow', color: PANE, power: 8 },
   { id: 'bench', pos: [1.85, 3.2, -44.5], kind: 'arm', color: WARM, power: 7, out: W },
   { id: 'w6', pos: [-1.85, 4.65, -49.6], kind: 'arm', color: WARM, power: 5, out: E },
+  { id: 'stringA', pos: [-6.2, 4.3, -58.0], kind: 'glow', color: PANE, power: 3 },
+  { id: 'stringB', pos: [2.6, 4.35, -59.8], kind: 'glow', color: PANE, power: 3.4 },
+  { id: 'stringC', pos: [-0.3, 4.4, -65.8], kind: 'glow', color: PANE, power: 3 },
+  { id: 'stringD', pos: [2.6, 4.35, -64.0], kind: 'glow', color: PANE, power: 2.6 },
   { id: 'c1', pos: [-8.0, 3.5, -59.0], kind: 'arm', color: WARM, power: 9, out: E },
   { id: 'c3', pos: [8.0, 3.5, -57.6], kind: 'arm', color: WARM, power: 9, out: W },
   { id: 'c2', pos: [-8.0, 3.5, -65.6], kind: 'arm', color: WARM, power: 9, out: E },
   { id: 'c4', pos: [8.0, 3.5, -62.8], kind: 'arm', color: WARM, power: 8, out: W },
   { id: 'cn', pos: [-3.3, 3.4, -69.1], kind: 'arm', color: WARM, power: 7, out: S },
-  { id: 'post', pos: [6.0, 3.3, -69.1], kind: 'arm', color: WARM, power: 9, out: S },
+  { id: 'post', pos: [6.15, 3.85, -69.05], kind: 'arm', color: WARM, power: 9.5, out: S, reach: 0.62 },
   { id: 'last', pos: [-1.5, 3.1, -76.5], kind: 'arm', color: DEEP, power: 2, out: E },
-  { id: 'door', pos: [0, 3.35, -95.35], kind: 'arm', color: WARM, power: 9, out: S, reach: 0.62 },
+  { id: 'door', pos: [0, 3.35, -95.35], kind: 'arm', color: WARM, power: 7, out: S, reach: 0.62 },
+  { id: 'desk', pos: [1.15, 1.72, -99.75], kind: 'glow', color: WARM, power: 5, inside: true },
+  { id: 'room', pos: [-0.4, 2.75, -98.2], kind: 'glow', color: PANE, power: 4, inside: true },
 ];
 
 export const LAMP_REACH = 10;
@@ -73,6 +80,7 @@ export const lampLightAt = (x: number, y: number, z: number, gain: (lampZ: numbe
   dir[1] = 1;
   let best = 0;
   for (const lamp of LAMPS) {
+    if (lamp.inside) continue;
     const dx = lamp.pos[0] - x;
     const dy = lamp.pos[1] - y;
     const dz = lamp.pos[2] - z;

@@ -18,6 +18,8 @@ export interface Board {
   /** Seconds that this one waits after the beam found it. */
   lag?: number;
   tilt?: number;
+  /** In the room behind the last door. */
+  inside?: boolean;
 }
 
 const p = new Vector3();
@@ -25,25 +27,26 @@ const n = new Vector3();
 const holder = new Object3D();
 
 /** Paint under the street lamps. The truth glows by itself, because lime light on dark letters is hard to read. */
-export const signMaterial = (atlas: Atlas, mode: RevealMode, force?: { value: number }): MeshStandardMaterial => {
+export const signMaterial = (atlas: Atlas, mode: RevealMode, force?: { value: number }, wave = false): MeshStandardMaterial => {
   const m = new MeshStandardMaterial({ map: atlas.texture, roughness: mode === 'truth' ? 0.5 : 0.72 });
   if (mode === 'truth') {
     m.color.set('#555555');
     m.emissive.set('#ffffff');
     m.emissiveMap = atlas.texture;
-    m.emissiveIntensity = 0.78;
+    m.emissiveIntensity = 0.62;
   }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uLampFront: townUniforms.uLampFront, uLampGain: townUniforms.uLampGain });
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec4 aLamp; attribute float aSway; uniform float uTime; uniform float uLampFront; varying vec3 vLamp;',
+        '#include <common>\nattribute vec4 aLamp; attribute float aSway; attribute float aLag; varying float vLag; uniform float uTime; uniform float uLampFront; varying vec3 vLamp;',
       )
       .replace(
         '#include <project_vertex>',
         `vec3 home = (modelMatrix * vec4(position, 1.)).xyz;
         vLamp = aLamp.rgb * clamp((aLamp.a - uLampFront) / 4., 0., 1.);
+        vLag = aLag;
         if (aSway > 0.) {
           float s = uTime * 1.25 + home.x * 1.9 + home.z * 2.7;
           transformed += vec3(sin(s * .7) * .25, 0., 1.) * (sin(s) + .4 * sin(s * 2.7)) * aSway * .055;
@@ -51,7 +54,7 @@ export const signMaterial = (atlas: Atlas, mode: RevealMode, force?: { value: nu
         #include <project_vertex>`,
       );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLamp; uniform float uLampGain;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLamp; varying float vLag; uniform float uLampGain;')
       .replace(
         '#include <lights_fragment_end>',
         '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += material.diffuseContribution * vLamp * uLampGain;',
@@ -65,14 +68,15 @@ export const signMaterial = (atlas: Atlas, mode: RevealMode, force?: { value: nu
   m.onBeforeCompile = (s, renderer) => {
     before.call(m, s, renderer);
     s.uniforms['uForce'] = force;
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uForce;')
-      .replace(
-        'float rvMask = revealMask(vRevealPos);',
-        'float rvMask = max(revealMask(vRevealPos), clamp(uForce * 1.6 - .3 + (rvNoise(vRevealPos * 5.) - .5) * .5 * step(uForce, .99), 0., 1.) * step(.01, uForce));',
-      );
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uForce;').replace(
+      'float rvMask = revealMask(vRevealPos);',
+      wave
+        ? // uForce counts seconds, every sheet has its own moment
+          'float rvMask = max(revealMask(vRevealPos), smoothstep(vLag, vLag + .16, uForce) * step(.001, uForce));'
+        : 'float rvMask = max(revealMask(vRevealPos), clamp(uForce * 1.6 - .3 + (rvNoise(vRevealPos * 5.) - .5) * .5 * step(uForce, .99), 0., 1.) * step(.01, uForce));',
+    );
   };
-  m.customProgramCacheKey = () => `sign:${mode}:force`;
+  m.customProgramCacheKey = () => `sign:${mode}:force:${wave}`;
   return m;
 };
 
@@ -83,6 +87,7 @@ export const signMesh = (atlas: Atlas, boards: readonly Board[], mode: RevealMod
   const uv: number[] = [];
   const lamp: number[] = [];
   const sway: number[] = [];
+  const lag: number[] = [];
   const index: number[] = [];
   for (const b of boards) {
     const [u0, v0, u1, v1] = atlas.spot(b.word);
@@ -103,12 +108,14 @@ export const signMesh = (atlas: Atlas, boards: readonly Board[], mode: RevealMod
         normal.push(n.x, n.y, n.z);
         uv.push(u0 + (u1 - u0) * u, v0 + (v1 - v0) * v);
         sway.push((b.sway ?? 0) * (1 - v));
+        lag.push(b.lag ?? 0);
         let r = 0;
         let g = 0;
         let c = 0;
         let zed = b.pos[2];
         let best = 0;
         for (const l of LAMPS) {
+          if (!!l.inside !== !!b.inside) continue;
           const dx = l.pos[0] - p.x;
           const dy = l.pos[1] - p.y;
           const dz = l.pos[2] - p.z;
@@ -142,6 +149,7 @@ export const signMesh = (atlas: Atlas, boards: readonly Board[], mode: RevealMod
   g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
   g.setAttribute('aLamp', new Float32BufferAttribute(lamp, 4));
   g.setAttribute('aSway', new Float32BufferAttribute(sway, 1));
+  g.setAttribute('aLag', new Float32BufferAttribute(lag, 1));
   g.setIndex(index);
   const mesh = new Mesh(g, material);
   mesh.receiveShadow = true;

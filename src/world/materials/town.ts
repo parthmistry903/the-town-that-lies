@@ -29,7 +29,7 @@ export const detailTexture = (): Texture => {
   return t;
 };
 
-export const LAMP_GAIN = 1.35;
+export const LAMP_GAIN = 1.65;
 /** Shared by every town material. */
 export const townUniforms = {
   tDetail: { value: null as Texture | null },
@@ -41,7 +41,27 @@ export const townUniforms = {
   uRattle: { value: -1 },
   /** Extra warm light at the last house while its door opens. */
   uDoorLight: { value: 0 },
+  /** Strength of the wave of lines. */
+  uPulsePower: { value: 1 },
 };
+
+export const ROOM_LIGHT = /* glsl */ `
+// Light that falls out of the last room once its door opens. One point behind the door, cut by the shape of the opening.
+uniform float uDoorLight;
+uniform float uPulsePower;
+vec3 roomLight(vec3 p, vec3 n) {
+  if (uDoorLight <= 0. || p.z < -96. || p.z > -80.) return vec3(0.);
+  vec3 L = vec3(0., 1.85, -98.4) - p;
+  float d = length(L);
+  vec3 q = p + L * ((-96. - p.z) / L.z);
+  float soft = .04 + (p.z + 96.) * .035;
+  float wide = .75 * uDoorLight;
+  float in1 = smoothstep(wide + soft, wide - soft, abs(q.x)) * smoothstep(.45 - soft, .45 + soft, q.y) * smoothstep(2.95 + soft, 2.95 - soft, q.y);
+  return vec3(1., .66, .34) * in1 * max(dot(n, L / d), 0.) * 22. / (d * d + 1.);
+}
+// Nothing burns and nothing shows through near the last door.
+float honest(float z) { return smoothstep(-90., -87., z); }
+`;
 
 /** Reads the packed vertex data. Everything arrives in the fragment shader under names that start with v. */
 export const TOWN_VERTEX_PARS = /* glsl */ `
@@ -109,6 +129,7 @@ flat varying float vMatId;
 flat varying float vAxis;
 flat varying float vCare;
 float tRough, tMetal, tHeight, tGlow, tBump;
+${ROOM_LIGHT}
 
 vec2 townPlane(vec3 p, vec3 n) {
   vec3 a = abs(n);
@@ -189,7 +210,7 @@ void townSurface(vec3 p, inout vec3 col) {
     tRough = mix(.75, .33, up);
     tHeight = d.r * .004;
   } else if (m == 5) {
-    float dirt = smoothstep(.35, .75, mid) * .5 + (1. - d.b) * .3;
+    float dirt = smoothstep(.35, .75, mid) * .5 + (1. - d.b) * .5;
     col *= mix(1.1, .35, dirt);
     tRough = mix(.24, .6, dirt); tMetal = 1.; tHeight = d.r * .001;
   } else if (m == 6) {
@@ -228,8 +249,9 @@ export const TOWN_LIGHT = /* glsl */ `
   float relief = clamp(dot(normal, lampV) / flatNL, 0., 1.8);
   vec3 lamp = vLit.rgb * uLampGain;
   // Soft limit: a wall next to a bulb gets bright, not white
-  lamp /= 1. + max(lamp.r, max(lamp.g, lamp.b)) * .16;
+  lamp /= 1. + max(lamp.r, max(lamp.g, lamp.b)) * .3;
   reflectedLight.indirectDiffuse *= shade * shade;
+  reflectedLight.indirectDiffuse += material.diffuseContribution * roomLight(vRevealPos, vWN);
   reflectedLight.indirectDiffuse += material.diffuseContribution * lamp * mix(1., relief, .75);
   reflectedLight.indirectSpecular += lamp / flatNL * saturate(dot(normal, lampV)) * BRDF_GGX(lampV, geometryViewDir, normal, material) * 2.2;
   // Metal has nothing around it to mirror here, so it gets a soft share of the light instead of black.
@@ -247,6 +269,18 @@ export const SAFE_OUT = `if (!(dot(outgoingLight, vec3(1.)) < 1e4)) outgoingLigh
 #include <opaque_fragment>`;
 
 const DETAIL: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3 };
+
+/** Takes the burning edge away around the last door, where the light changes nothing. */
+export const quietDoor = <T extends MeshStandardMaterial>(m: T): T => {
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (s, renderer) => {
+    before.call(m, s, renderer);
+    s.fragmentShader = s.fragmentShader
+      .replace('uLime * (revealEdge(rvMask)', 'uLime * (honest(vRevealPos.z) * revealEdge(rvMask)')
+      .replace('revealPulse(vRevealPos) *', 'uPulsePower * revealPulse(vRevealPos) *');
+  };
+  return m;
+};
 
 /** The one material of the street. One draw call per piece of street and mode. */
 export const townMaterial = (mode: RevealMode, tier: Tier, rattle = false): MeshStandardMaterial => {
@@ -279,5 +313,5 @@ export const townMaterial = (mode: RevealMode, tier: Tier, rattle = false): Mesh
       .replace('#include <opaque_fragment>', SAFE_OUT);
   };
   m.customProgramCacheKey = () => 'town';
-  return applyReveal(m, mode, mode === 'neutral' ? 0.13 : 4.5);
+  return quietDoor(applyReveal(m, mode, mode === 'neutral' ? 0.05 : 4.5));
 };

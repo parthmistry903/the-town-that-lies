@@ -116,7 +116,7 @@ export class Machine {
         job.poison = this.random() < 1 / 70;
         this.push(slot, false);
       }
-      this.nextJob = now + 0.45 + this.random() * 0.35;
+      this.nextJob = now + 0.34 + this.random() * 0.3;
     }
     // Leases that ran out: the job is visible again, whoever had it
     for (let i = 0; i < this.jobs.length; i++) {
@@ -167,7 +167,8 @@ export class Machine {
       worker.job = slot;
       worker.ready = now + 1.6 + this.random() * 1.0;
     }
-    if (now >= this.nextCrash) {
+    // One at a time, or the street would worry
+    if (now >= this.nextCrash && !this.anyDown()) {
       const from = Math.floor(this.random() * WORKERS);
       for (let k = 0; k < WORKERS; k++) {
         const w = (from + k) % WORKERS;
@@ -178,6 +179,11 @@ export class Machine {
         break;
       }
     }
+  }
+
+  private anyDown(): boolean {
+    for (const w of this.workers) if (this.time < w.downUntil) return true;
+    return false;
   }
 
   /** The worker goes dark. It tells nobody. Only the lease knows. */

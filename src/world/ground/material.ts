@@ -1,8 +1,8 @@
-import { MeshStandardMaterial, Vector3, Vector4 } from 'three';
+import { CustomBlending, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor, Vector3, Vector4 } from 'three';
 import { mirrorUniforms } from '../../engine/mirror.ts';
 import type { Tier } from '../../shared/ids.ts';
 import { applyReveal } from '../../shared/reveal.ts';
-import { detailTexture, SAFE_OUT, TOWN_VERTEX, TOWN_VERTEX_PARS, townUniforms } from '../materials/town.ts';
+import { detailTexture, quietDoor, ROOM_LIGHT, SAFE_OUT, TOWN_VERTEX, TOWN_VERTEX_PARS, townUniforms } from '../materials/town.ts';
 import { WET_GLSL } from './puddles.ts';
 
 export const RINGS = 16;
@@ -12,6 +12,8 @@ export const groundUniforms = {
   uRings: { value: Array.from({ length: RINGS }, () => new Vector4(0, 0, -100, 0)) },
   /** The nearest lamps, for the painted streaks of the low level: position, and colour times strength. */
   uStreakPos: { value: Array.from({ length: STREAKS }, () => new Vector3(0, -50, 0)) },
+  /** How far the glass has opened, in metres from the middle of the square. */
+  uGlass: { value: 0 },
   uStreakColor: { value: Array.from({ length: STREAKS }, () => new Vector3()) },
 };
 
@@ -55,6 +57,19 @@ vec4 pave(vec2 p) {
   return vec4(gHash(vec2(cell, row) + 21.) - .5, gHash(vec2(cell, row) + 31.) - .5, edge, id);
 }
 float gRough, gWet, gJoint;
+vec3 gMirror;
+#ifdef SQUARE
+uniform float uGlass;
+float glassAt(vec3 p) {
+  float m = revealMask(p);
+  if (uGlass > .05) {
+    float d = length(p.xz - vec2(1.4, -59.2)) + (rvNoise(p * 1.4 + uTime * .1) - .5) * .9;
+    m = max(m, 1. - smoothstep(uGlass - .55, uGlass, d));
+  }
+  return m;
+}
+#endif
+${ROOM_LIGHT}
 vec3 gNormal;
 vec2 gRipple;
 
@@ -87,7 +102,13 @@ void groundSurface(vec3 p, inout vec3 col) {
   col *= mix(vec3(1.), vec3(1.07, 1., .9), gHash(vec2(stone.w * 91., 1.)));
   col = mix(col, col * .5, gJoint);
   // Water makes stone darker
+#if TOWN_DETAIL > 1
   col *= mix(.62, .2, gWet);
+#else
+  // Without a mirror the stones stay visible through the water, and the edge is sharper
+  gWet = smoothstep(.2, .85, gWet) * .72;
+  col *= mix(.62, .42, gWet);
+#endif
   gRough = mix(mix(.42, .26, stain) + stone.w * .1, .02, gWet) + gJoint * .25 * (1. - gWet);
   float calm = 1. - smoothstep(.01, .05, px);
   vec2 slope = stone.xy * .11 * (1. - gWet);
@@ -106,7 +127,7 @@ export const GROUND_LIGHT = /* glsl */ `
   vec3 V = normalize(cameraPosition - vRevealPos);
   float relief = clamp(dot(gNormal, vLampDir) / max(vLampDir.y, .15), 0., 1.6);
   reflectedLight.indirectDiffuse *= shade * shade;
-  reflectedLight.indirectDiffuse += material.diffuseContribution * lamp * relief;
+  reflectedLight.indirectDiffuse += material.diffuseContribution * (lamp * relief + roomLight(vRevealPos, vec3(0., 1., 0.)));
   float ndv = clamp(dot(gNormal, V), 0., 1.);
   float fresnel = mix(.045, 1., pow(1. - ndv, 5.));
   // Wet stone mirrors more than dry stone, and everything mirrors more at a flat angle
@@ -139,21 +160,25 @@ export const GROUND_LIGHT = /* glsl */ `
     float tight = mix(260., 1500., gWet);
     refl += uStreakColor[i] * exp(-side * tight) * exp(-rise * rise * mix(9., 120., gWet)) / (1. + dist * .12);
   }
-  refl += mix(vec3(.004, .007, .016), vec3(.012, .02, .045), clamp(R.y, 0., 1.)) + lamp * .05;
+  // The street around it, roughly: warm walls low, night sky above
+  float roofs = smoothstep(.34, .46, R.y + (rvNoise(vec3(vRevealPos.xz * .5 + R.xz * 3., 4.)) - .5) * .2);
+  refl += mix(vec3(.05, .026, .012) + lamp * .12, vec3(.022, .034, .07), roofs);
 #endif
   // Every stone is tilted a little differently and catches the lamp on its own
   vec3 lampV = normalize((viewMatrix * vec4(vLampDir + vec3(0., .001, 0.), 0.)).xyz);
   float nl = saturate(dot(normal, lampV));
   reflectedLight.indirectSpecular += lamp / max(vLampDir.y, .2) * nl * min(BRDF_GGX(lampV, geometryViewDir, normal, material), vec3(3.)) * 1.7;
   reflectedLight.indirectDiffuse *= 1. - strength * .8;
+  gMirror = refl;
   reflectedLight.indirectSpecular += refl * strength * 2.2;
 }
 `;
 
 /** Thin cables under the stone, as if the paving were ice. Only inside the beam. */
 export const GROUND_TRUTH = /* glsl */ `
+#ifndef SQUARE
 {
-  if (rvMask > .4) {
+  if (rvMask > .4 && vRevealPos.z > -88.) {
     vec3 V = normalize(vRevealPos - cameraPosition);
     vec3 under = vRevealPos + V * (.5 / max(-V.y, .18));
     float glow = 0.;
@@ -168,14 +193,45 @@ export const GROUND_TRUTH = /* glsl */ `
     totalEmissiveRadiance += uLime * glow * .55 * smoothstep(.45, .8, rvMask) * (1. - gJoint * .5);
   }
 }
+#endif
+`;
+
+/** The square turns to glass: clear, thick, with the old joints as thin lines of light. */
+const GLASS = /* glsl */ `
+#ifdef SQUARE
+{
+  float open = glassAt(vRevealPos);
+  if (open > .01) {
+    vec3 V = normalize(cameraPosition - vRevealPos);
+    // Look 8 cm deeper along the ray: where that point is still stone, you see the cut side of the slab
+    vec3 inner = vRevealPos - V * (.09 / max(V.y, .15));
+    float side = smoothstep(.45, .55, open) * (1. - smoothstep(.45, .55, glassAt(inner)));
+    float rim = smoothstep(.35, .5, open) * (1. - smoothstep(.5, .68, open));
+    float fres = pow(1. - clamp(V.y, 0., 1.), 4.);
+    vec3 glass = gMirror * (.05 + fres * .5) + uLime * (gJoint * .055 + .0025 + fres * .012);
+    glass = mix(glass, vec3(.05, .055, .045) + uLime * .05, side);
+    float a = mix(.1 + fres * .3 + gJoint * .1, 1., side);
+    float k = smoothstep(.48, .52, open);
+    outgoingLight = mix(outgoingLight, glass, k) + uLime * rim * 1.1;
+    diffuseColor.a = mix(1., a, k);
+  }
+}
+#endif
 `;
 
 const DETAIL: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3 };
 
-export const groundMaterial = (tier: Tier): MeshStandardMaterial => {
+export const groundMaterial = (tier: Tier, square = false): MeshStandardMaterial => {
   townUniforms.tDetail.value = detailTexture();
   const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 });
-  m.defines = { ...m.defines, TOWN_DETAIL: DETAIL[tier] };
+  m.defines = { ...m.defines, TOWN_DETAIL: DETAIL[tier], ...(square ? { SQUARE: 1 } : {}) };
+  if (square) {
+    // Drawn after the machine below it. Reflections add up, the stone covers.
+    m.transparent = true;
+    m.blending = CustomBlending;
+    m.blendSrc = OneFactor;
+    m.blendDst = OneMinusSrcAlphaFactor;
+  }
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, townUniforms, groundUniforms, mirrorUniforms);
     shader.vertexShader = shader.vertexShader
@@ -189,8 +245,8 @@ export const groundMaterial = (tier: Tier): MeshStandardMaterial => {
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNormal, 0.)).xyz);')
       .replace('#include <emissivemap_fragment>', `${GROUND_TRUTH}\n#include <emissivemap_fragment>`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${GROUND_LIGHT}`)
-      .replace('#include <opaque_fragment>', SAFE_OUT);
+      .replace('#include <opaque_fragment>', `${GLASS}\n${SAFE_OUT}`);
   };
   m.customProgramCacheKey = () => 'ground';
-  return applyReveal(m, 'neutral');
+  return quietDoor(applyReveal(m, 'neutral'));
 };

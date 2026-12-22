@@ -34,8 +34,20 @@ export const roof = (b: MeshBuilder, w: number, y: number, z: number, depth: num
   }
 };
 
-/** A complete ordinary front from the numbers of its lot. The seed decides everything the lot does not say. */
-export const house = (b: MeshBuilder, l: Lot): void => {
+export interface Ground {
+  w: number;
+  /** Height of the ground floor. */
+  h: number;
+  color: string;
+  wood: string;
+  trim: string;
+}
+
+/**
+ * A complete ordinary front from the numbers of its lot. The seed decides everything the lot does not say.
+ * Shops give their own ground floor and get the ordinary rooms above it.
+ */
+export const house = (b: MeshBuilder, l: Lot, shop?: (g: Ground) => void): void => {
   const w = l.to - l.from;
   const has = (f: Lot['features'][number]) => l.features.includes(f);
   const shut = has('shut');
@@ -47,8 +59,8 @@ export const house = (b: MeshBuilder, l: Lot): void => {
   const trim = pick(b, SHUTTER);
   const wood = pick(b, WOOD);
 
-  onFront(b, l, () => {
-    // Ground floor: a door on one side, windows on the other
+  /** A door on one side, windows on the other. */
+  const groundFloor = () => {
     const flip = b.random() < 0.5 ? -1 : 1;
     const doorW = 1.05 + b.random() * 0.25;
     const doorX = flip * w * (0.17 + b.random() * 0.08);
@@ -86,8 +98,23 @@ export const house = (b: MeshBuilder, l: Lot): void => {
           F.bracket(b, { out: over + 0.12, h: 0.54, color: wood }),
         );
     }
-    if (has('columns') || over > 0) b.at(0, ground - 0.02, has('columns') ? 0.5 : over + 0.02, () => F.beam(b, { w, color: wood }));
 
+    // Something that belongs to somebody
+    if (has('otla') && !shut) {
+      const x = -flip * w * (0.38 + b.random() * 0.06);
+      b.at(x, 0.45, 0.33, () => {
+        if (b.random() < 0.55) {
+          pot(b, 0.15 + b.random() * 0.05);
+          b.at(0.34 * flip, 0, 0.05, () => pot(b, 0.1 + b.random() * 0.03, '#7d4a35'));
+        } else sack(b, 0.5, 0.2);
+      });
+    }
+  };
+
+  onFront(b, l, () => {
+    if (shop) shop({ w, h: ground, color, wood, trim });
+    else groundFloor();
+    if (has('columns') || over > 0) b.at(0, ground - 0.02, has('columns') ? 0.5 : over + 0.02, () => F.beam(b, { w, color: wood }));
     // Upper floors, leaning a little into the lane
     b.at(
       0,
@@ -141,20 +168,13 @@ export const house = (b: MeshBuilder, l: Lot): void => {
             );
           b.at(0, y + upper - 0.2, 0, () => F.cornice(b, { w, color: wood, size: 0.8, fringe: f === l.floors - 1 }));
         }
+        // A board covers the joint between the floors on the open sides
+        b.paint(MAT.wood, wood, 0.08);
+        for (const s of [-1, 1])
+          b.at((s * w) / 2, -0.09, -l.depth / 2 - over / 2, () => b.box(0.07, 0.17, l.depth + over, { skip: ['bottom'], maxEdge: 1.2 }));
         roof(b, w, l.height - ground, 0, l.depth);
       },
       { x: l.lean / Math.max(3, l.height - ground) },
     );
-
-    // Something that belongs to somebody
-    if (has('otla') && !shut) {
-      const x = -flip * w * (0.38 + b.random() * 0.06);
-      b.at(x, 0.45, 0.33, () => {
-        if (b.random() < 0.55) {
-          pot(b, 0.15 + b.random() * 0.05);
-          b.at(0.34 * flip, 0, 0.05, () => pot(b, 0.1 + b.random() * 0.03, '#7d4a35'));
-        } else sack(b, 0.5, 0.2);
-      });
-    }
   });
 };

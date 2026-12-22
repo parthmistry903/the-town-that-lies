@@ -85,7 +85,7 @@ const light = (g: G, text: string, x: number, y: number, size: number, max: numb
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
   g.shadowColor = COLOR.lime;
-  g.shadowBlur = s * 0.22;
+  g.shadowBlur = s * 0.1;
   g.fillStyle = COLOR.lime;
   g.fillText(text, x, y);
   g.shadowBlur = 0;

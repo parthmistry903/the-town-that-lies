@@ -341,15 +341,15 @@ export const teaSeller = (
     limb(
       [
         [0, 0, 0],
-        [0.13, 0.08, -0.08],
-        [0.14, 0.2, -0.2],
-        [0.06, 0.33, -0.27],
+        [0.17, 0.0, -0.05],
+        [0.27, 0.09, -0.16],
+        [0.215, 0.215, -0.26],
       ],
       [0.056, 0.048, 0.042, 0.032],
       1,
     ),
-    ...hand([0.045, 0.36, -0.28], 0, 0.95),
-    kettle.clone().rotateZ(0.7).translate(-0.045, 0.36, -0.28),
+    ...hand([0.2, 0.25, -0.28], 0, 0.95),
+    kettle.clone().rotateZ(0.7).translate(0.11, 0.255, -0.28),
   ]);
   const one = merge([
     limb(
@@ -558,21 +558,32 @@ export const twin = (who: Twin, scale: number): Made => {
       head.push(ball([s * 1.04 * SEATED_R, -0.32 * SEATED_R, 0], [0.09 * SEATED_R, 0.13 * SEATED_R, 0.09 * SEATED_R], 4, 1, 8));
     paintCard(p, TWINS.b, '#c67a22');
   } else {
-    // The same person twice. Plain, pale, nobody in particular.
-    swatches(p, '#b9a88a', '#a59a83', '#8d8470', '#3a352e', '#cfc6ae', '#3a352e', '#8d8470', '#6f695c');
-    p.band(-1, 2, '#a59a83');
+    // The same person twice, dressed: same shirt, same scarf, same face. Dark enough to keep its colours in the light.
+    swatches(p, COLOR.skinB, '#2c4a78', '#8a2a1c', '#1d1512', '#c9a04a', '#1d1512', '#8a2a1c', '#4a2d1d');
+    p.band(-1, 2, '#2c4a78');
+    for (let i = 0; i < 6; i++) p.band(0.06 + i * 0.085, 0.072 + i * 0.085, '#1d3357');
+    p.shape(
+      [
+        [-0.5, 0.64],
+        [0, 0.4],
+        [0.5, 0.64],
+      ],
+      '#8a2a1c',
+      '#c9a04a',
+      8,
+    );
     p.shape(
       [
         [0, 0],
-        [0, 0.62],
+        [0, 0.42],
       ],
       null,
-      '#6f695c',
-      6,
+      '#16294a',
+      7,
     );
-    for (let i = 0; i < 5; i++) p.dot(0.05, 0.1 + i * 0.1, 6, '#5b554a');
-    p.head({ skin: '#b9a88a', hair: '#3a352e', mouth: 'calm', hairline: 0.66, eyes: 0.9, brow: 0 });
-    paintCard(p, TWINS.truth, '#8d8470');
+    for (let i = 0; i < 4; i++) p.dot(0.05, 0.08 + i * 0.1, 7, '#c9a04a');
+    p.head({ skin: COLOR.skinB, hair: '#1d1512', mouth: 'calm', hairline: 0.64, parting: true, eyes: 1, brow: 0.06 });
+    paintCard(p, TWINS.truth, '#2c4a78');
   }
   const lap =
     who === 'b'

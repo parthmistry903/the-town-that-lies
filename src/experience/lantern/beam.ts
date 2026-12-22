@@ -116,7 +116,7 @@ export class Beam {
     this.glow.color.lerpColors(GLOW, WARM, this.plain);
     this.spot.position.copy(this.flame);
     this.spot.target.position.copy(this.flame).addScaledVector(this.dir, 5);
-    const soft = clamp((this.far / 5.2) ** 1.5, 0.22, 1);
+    const soft = clamp((this.far / 5.2) ** 1.7, 0.13, 1);
     this.soft = snap ? soft : damp(this.soft, soft, 6, dt);
     this.spot.intensity = 66 * pose.raise * this.soft;
     // A dark lamp still counts as a light, so the shaders never change. Only its shadow picture sleeps.

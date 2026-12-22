@@ -189,7 +189,7 @@ export class Cast {
         arm.rotation.set(-0.35 + up * 0.35, 0, 0);
         arm.position.y = TEA_SHOULDER[1] - 0.12 + up * 0.12;
         const flow = smoothstep(1.2, 1.5, c) * (1 - smoothstep(3.9, 4.2, c));
-        spout.set(-0.18, 0.375, -0.28).applyEuler(arm.rotation).add(arm.position);
+        spout.set(-0.025, 0.27, -0.28).applyEuler(arm.rotation).add(arm.position);
         tea.visible = flow > 0.02;
         tea.position.copy(spout);
         const fall = spout.y - 1.02;

@@ -624,7 +624,7 @@ const POST: Profile = [
 ];
 export const POST_R = 0.15;
 /** His right hand, under the letter Chat A hangs in the air. */
-export const POST_HAND: P3 = [0.35, 1.0, -0.27];
+export const POST_HAND: P3 = [0.29, 0.97, -0.27];
 export const postman = (scale: number): Made & { cap: BufferGeometry; empty: BufferGeometry } => {
   const p = new Painter(low(POST), top(POST), scale);
   const khaki = '#a27a45';

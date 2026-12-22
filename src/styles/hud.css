@@ -319,6 +319,16 @@
   text-underline-offset: 4px;
 }
 
+/* The words move over when the note comes. */
+@media (min-width: 721px) {
+  .caption {
+    transition: left 0.6s var(--ease-out);
+  }
+  .hud:has(.note.on) .caption {
+    left: calc(50% - 205px);
+    width: min(calc(100vw - 440px), 640px);
+  }
+}
 @media (max-width: 720px) {
   .note {
     top: auto;

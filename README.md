@@ -98,6 +98,6 @@ tests/            unit and browser tests
 
 Written by [Parth Mistry](https://code.parthmistry.me) with the help of Claude. The idea of a portfolio you can walk through was sparked by [samsy.ninja](https://samsy.ninja). Nothing from it is used here.
 
-Thank you: [three.js](https://threejs.org), [postprocessing](https://github.com/pmndrs/postprocessing), [meshoptimizer](https://github.com/zeux/meshoptimizer), [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh), and the fonts Atkinson Hyperlegible and Shrikhand by Jonny Pinhorn, both under the Open Font License.
+Thank you: [three.js](https://threejs.org), [meshoptimizer](https://github.com/zeux/meshoptimizer), [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh), and the fonts Atkinson Hyperlegible and Shrikhand by Jonny Pinhorn, both under the Open Font License.
 
 Code: [AGPL-3.0](LICENSE).

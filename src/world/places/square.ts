@@ -341,6 +341,13 @@ export const postOffice = (b: MeshBuilder): void => {
         });
     });
     signBack(b, 0.15, 3.1, 2.5, 0.78, 0.5);
+    // Parcels that arrived too late for today
+    b.at(8.5 - mid, 0.45, 0.36, () => {
+      b.at(0, 0, 0, () => parcel(b, 0.52, 0.36, 0.4), { y: 0.12 });
+      b.at(0.03, 0.365, 0.01, () => parcel(b, 0.4, 0.26, 0.32), { y: -0.2 });
+      b.at(-0.02, 0.63, 0, () => parcel(b, 0.26, 0.16, 0.22), { y: 0.35 });
+      b.at(-0.46, 0, 0.06, () => parcel(b, 0.3, 0.24, 0.3), { y: -0.3 });
+    });
   });
   // The round red letter box
   b.at(3.5, 0, -68.8, () => {

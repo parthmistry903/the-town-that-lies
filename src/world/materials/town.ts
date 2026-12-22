@@ -261,8 +261,8 @@ export const PLAIN_LIGHT = /* glsl */ `
   float plain = 1. - smoothstep(-91., -87.5, vRevealPos.z);
   if (plain > 0.) {
     const vec3 lum = vec3(.2126, .7152, .0722);
-    reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, dot(reflectedLight.directDiffuse, lum) * vec3(.34, .24, .13), plain);
-    reflectedLight.directSpecular = mix(reflectedLight.directSpecular, dot(reflectedLight.directSpecular, lum) * vec3(.34, .24, .13), plain);
+    reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, dot(reflectedLight.directDiffuse, lum) * vec3(.8, .57, .32), plain);
+    reflectedLight.directSpecular = mix(reflectedLight.directSpecular, dot(reflectedLight.directSpecular, lum) * vec3(.8, .57, .32), plain);
   }
 }
 `;

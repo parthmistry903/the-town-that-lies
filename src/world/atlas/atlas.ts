@@ -203,10 +203,10 @@ const smallSheet =
   (kind: number, truth: boolean): Draw =>
   (g, w, h, random) => {
     if (truth) {
-      g.fillStyle = '#11160b';
+      g.fillStyle = '#34331f';
       g.fillRect(0, 0, w, h);
     } else paper(g, w, h, random, ['#EFE6D2', '#E9DFC8', '#F1EADB'][kind % 3]);
-    const ink = truth ? '#46532f' : '#4a3d30';
+    const ink = truth ? '#565638' : '#4a3d30';
     const x = kind % 2 ? w * 0.1 : w * 0.36;
     g.fillStyle = ink;
     if (!(kind % 2)) g.fillRect(w * 0.08, h * 0.08, w * 0.2, w * 0.24);
@@ -227,13 +227,14 @@ const smallSheet =
     g.globalAlpha = 1;
     if (!truth) return;
     g.textAlign = 'left';
-    for (let i = 0; i < 8; i++) {
-      const s = fit(g, SHEET.hidden, SMALL, h * 0.07, w * (0.7 + ((i * 7 + kind * 3) % 5) * 0.06));
-      g.font = `700 ${s * 1.0}px ${SMALL}`;
+    const words = SHEET.hidden.split(' ');
+    const pair = [words.slice(0, 3).join(' '), words.slice(3).join(' ')] as const;
+    const times = 2 + (kind % 2);
+    for (let i = 0; i < times * 2; i++) {
+      const s = fit(g, pair[i % 2] as string, SMALL, h * (times > 2 ? 0.115 : 0.15), w * 0.88);
+      g.font = `800 ${s}px ${SMALL}`;
       g.fillStyle = COLOR.lime;
-      g.globalAlpha = 0.55 + ((i * 5 + kind * 2) % 4) * 0.15;
-      g.fillText(SHEET.hidden, w * 0.04, h * (0.12 + i * 0.112));
-      g.globalAlpha = 1;
+      g.fillText(pair[i % 2] as string, w * 0.06, h * (0.17 + (i + Math.floor(i / 2) * 0.55) * (times > 2 ? 0.128 : 0.17)));
     }
   };
 
@@ -255,7 +256,8 @@ const letter =
     const [first, second] = text.split(': ') as [string, string];
     g.textAlign = 'left';
     const put = (t: string, y: number, size: number, weight: string) => {
-      const s = fit(g, t, SMALL, size, w * 0.86);
+      // The right edge stays free for the hand that holds it
+      const s = fit(g, t, SMALL, size, w * 0.73);
       g.font = `${weight} ${s}px ${SMALL}`;
       g.fillStyle = truth ? COLOR.limePale : '#231A12';
       if (truth) {
@@ -265,8 +267,11 @@ const letter =
       g.fillText(t, w * 0.08, y);
       g.shadowBlur = 0;
     };
-    put(`${first}:`, h * 0.4, h * 0.2, '400');
-    put(second, h * 0.76, h * 0.34, '800');
+    put(`${first}:`, h * 0.33, h * 0.19, '400');
+    // Long names get two lines, so both senders are equally loud
+    const parts = second.length > 11 ? second.split(' ') : [second];
+    if (parts.length === 1) put(second, h * 0.76, h * 0.34, '800');
+    else for (const [i, part] of parts.entries()) put(part, h * (0.63 + i * 0.26), h * 0.27, '800');
   };
 
 const nameplate: Draw = (g, w, h, random) => {

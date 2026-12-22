@@ -530,7 +530,7 @@ export const archPanel = (b: MeshBuilder, o: { w: number; h: number; t?: number;
   const inner = w / 2 - leg;
   const rise = h - spring - 0.07;
   const arch: P2[] = [];
-  const per = 4;
+  const per = foils === 1 ? 16 : 4;
   for (let f = 0; f < foils; f++)
     for (let i = 0; i <= per; i++) {
       if (f > 0 && i === 0) continue;

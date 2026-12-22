@@ -122,11 +122,11 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   const page = new Vector3(...FOCUS.ink);
   // Forty-nine coins that were never there: thin rings of light
   const ring = new RingGeometry(0.0385, 0.0415, 26).rotateX(-Math.PI / 2);
-  const rings = new InstancedMesh(ring, truthLine(1), COINS.length - 1);
+  const rings = new InstancedMesh(ring, truthLine(0.45), COINS.length - 1);
   COINS.filter((_, i) => i !== COIN.real).forEach(([x, y, z], i) => {
     rings.setMatrixAt(i, new Matrix4().makeTranslation(x, y + 0.006, z));
   });
-  town.add(createGlint(COINS[COIN.real] as V3));
+  town.add(createGlint([COINS[COIN.real]?.[0] ?? 0, 1.1, COINS[COIN.real]?.[2] ?? 0]));
   town.add(rings, createSteam(KETTLE), createSteam([-2.33, 1.12, -32.3], 3, 0.07, 0.3));
 
   // The machine under the square. Only there when somebody looks through the stone.

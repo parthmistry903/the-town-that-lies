@@ -66,6 +66,8 @@ export interface View {
   /** 0..1 from the lantern: look at the sky. */
   lookUp: number;
   calm: boolean;
+  /** The notebook covers a part of the picture: slide the subject out from under it. */
+  aside: boolean;
 }
 
 /** The only thing that moves the camera. */
@@ -82,6 +84,7 @@ export class Rig {
   private py = 0;
   private up = 0;
   private near = 0;
+  private aside = 0;
   private fresh = true;
 
   constructor(camera: PerspectiveCamera) {
@@ -124,6 +127,7 @@ export class Rig {
     this.py = damp(this.py, live ? view.aimY : 0, 4, dt);
     this.up = damp(this.up, Math.max(view.lookUp, live ? smoothstep(0.62, 0.97, view.aimY) : 0), 2.6 * slow, dt);
     this.near = calm ? 0 : damp(this.near, pose.raise, 1.5, dt);
+    this.aside = damp(this.aside, view.aside ? 1 : 0, 3.2, dt);
     this.write(calm ? 0 : 1, this.up, calm ? 0 : Math.sin(t * 0.55) * 0.016);
   }
 
@@ -149,9 +153,23 @@ export class Rig {
     cam.position.copy(pos);
     cam.quaternion.setFromEuler(euler.set(pitch, yaw, 0));
     const fov = fovFor(lerp(this.fov, script.fov, script.k), cam.aspect);
-    if (Math.abs(cam.fov - fov) > 0.001) {
+    const slide = this.aside > 0.002;
+    if (Math.abs(cam.fov - fov) > 0.001 || slide || cam.view?.enabled) {
       cam.fov = fov;
-      cam.updateProjectionMatrix();
+      // Tall screens have the note at the bottom, wide ones at the right.
+      if (slide)
+        cam.setViewOffset(
+          cam.aspect,
+          1,
+          cam.aspect > 1 ? this.aside * 0.13 * cam.aspect : 0,
+          cam.aspect > 1 ? 0 : this.aside * 0.2,
+          cam.aspect,
+          1,
+        );
+      else {
+        cam.clearViewOffset();
+        cam.updateProjectionMatrix();
+      }
     }
     cam.updateMatrixWorld();
   }

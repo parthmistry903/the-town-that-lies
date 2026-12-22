@@ -71,6 +71,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const aim = createAim();
   const { core } = bindInput(canvas);
   core.setActive(false);
+  if (matchMedia('(pointer: coarse)').matches) core.expectTouch();
 
   let tested = 0;
   let focused: LieId | null = null;
@@ -141,7 +142,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
 
   const open: Target[] = [];
   const wish: BeamWish = { raise: false, byKey: false, touch: false, aimMoved: 0, aim, open, cameraYaw: 0, forced: null };
-  const view: View = { pose, aimX: 0, aimY: 0, touch: false, lookUp: 0, calm: false };
+  const view: View = { pose, aimX: 0, aimY: 0, touch: false, lookUp: 0, calm: false, aside: false };
   const sight: Sight = { place: null, reveal: (id) => revealAt(p.set(...FOCUS[id])), moonAngle: Number.POSITIVE_INFINITY, door: 0 };
   const sense: FlameSense = { x: 0, z: -1, pull: 0, still: 0 };
   const uiSense: UiSense = { time: 0, raised: 0, walked: 0, found: 0, pull: 0, atDoor: false, touch: false, keys: true };
@@ -292,7 +293,6 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     if (hop.time > HOP * 2.6) hop = null;
   };
 
-  const coarse = matchMedia('(pointer: coarse)').matches;
   let saveIn = 5;
   return {
     pose,
@@ -324,6 +324,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       view.touch = intent.touch;
       view.lookUp = Math.max(beam.lookUp, hold?.aim === 'moon' ? 1 : 0);
       view.calm = calm;
+      view.aside = ui.notebook.isOpen;
       rig.update(f.dt, f.t, view);
       dress(f.dt, f.t, 1 - Math.exp(-6 * f.dt));
       if (!playing) return;
@@ -342,7 +343,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       uiSense.found = progress.get().found.length;
       uiSense.pull = sense.pull;
       uiSense.atDoor = walker.place === 'door';
-      uiSense.touch = intent.touch || (uiSense.time < 3 && coarse);
+      uiSense.touch = intent.touch;
       uiSense.keys = startedByKey && intent.aimMoved > 60;
       ui.update(f.dt, uiSense);
 

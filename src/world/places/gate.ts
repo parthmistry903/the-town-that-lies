@@ -47,8 +47,9 @@ export const gate = (b: MeshBuilder): void => {
                 ),
               { x: Math.PI / 2 },
             );
-            for (let i = 0; i < 8; i++) {
-              const a = (i / 8) * Math.PI * 2;
+            const petals = 6 + Math.round(y + s);
+            for (let i = 0; i < petals; i++) {
+              const a = (i / petals) * Math.PI * 2;
               b.at(
                 Math.cos(a) * 0.077,
                 Math.sin(a) * 0.077,
@@ -117,6 +118,105 @@ export const gateSignFrame = (b: MeshBuilder): void => {
     }
 };
 
+/** A niche with a small oil lamp. */
+const oilNiche = (b: MeshBuilder, niche: F.Opening) => {
+  b.paint(MAT.plaster, '#3a2a20', 0.05);
+  b.plane([niche.x - niche.w / 2, niche.y, -0.235], [niche.w, 0, 0], [0, niche.h, 0]);
+  b.at(niche.x, niche.y, -0.08, () => {
+    b.paint(MAT.tile, COLOR.terracotta, 0.1);
+    b.lathe(
+      [
+        [0, 0],
+        [0.05, 0],
+        [0.085, 0.035],
+        [0.075, 0.04],
+        [0, 0.028],
+      ],
+      12,
+      50,
+    );
+    b.paint(MAT.glow, '#FFC070', 0);
+    b.at(0, 0.035, 0.05, () =>
+      b.lathe(
+        [
+          [0, 0],
+          [0.012, 0.018],
+          [0.008, 0.045],
+          [0, 0.075],
+        ],
+        6,
+        90,
+      ),
+    );
+  });
+  b.paint(MAT.wood, COLOR.woodDark, 0.1);
+  b.at(niche.x, niche.y - 0.06, 0.02, () => b.box(niche.w + 0.16, 0.06, 0.14, { bevel: 0.01, skip: ['back'] }));
+};
+
+/** A patchwork quilt that did not get dry: triangles and squares, sewn by hand, hanging from a pole. */
+const quilt = (b: MeshBuilder, x: number) => {
+  const colors = ['#7A1D1A', '#C98A2E', '#CFC3AE', '#2F4B6E', '#8E4A32', '#3B2A3A'];
+  const cols = 7;
+  const rows = 6;
+  const cell = 0.27;
+  const at = (u: number, v: number): [number, number, number] => [
+    (u - cols / 2) * cell,
+    2.52 - v * cell - 0.035 * Math.sin((u / cols) * Math.PI) - 0.012 * Math.sin(u * 2.1),
+    0.1 + 0.03 * Math.sin(u * 1.7 + v * 0.35) * (0.3 + v / rows),
+  ];
+  b.sway((p) => Math.min(0.8, Math.max(0, 2.4 - p.y) * 0.35));
+  b.at(x, 0, 0, () => {
+    const patch = (points: [number, number][], color: string) => {
+      b.paint(MAT.cloth, color, 0.18);
+      const ids = points.map(([u, v]) => b.vertex(...at(u, v), 0.2 * Math.cos(u * 1.7), 0, 1));
+      for (let i = 1; i < ids.length - 1; i++) b.tri(ids[0] as number, ids[i + 1] as number, ids[i] as number);
+    };
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        const k = (r * 3 + c * 5 + ((r * c) % 3)) % colors.length;
+        if ((r + c) % 2)
+          patch(
+            [
+              [c, r],
+              [c + 1, r],
+              [c + 1, r + 1],
+              [c, r + 1],
+            ],
+            colors[k] as string,
+          );
+        else {
+          patch(
+            [
+              [c, r],
+              [c + 1, r],
+              [c, r + 1],
+            ],
+            colors[k] as string,
+          );
+          patch(
+            [
+              [c + 1, r],
+              [c + 1, r + 1],
+              [c, r + 1],
+            ],
+            colors[(k + 2) % colors.length] as string,
+          );
+        }
+      }
+    b.sway(null);
+    b.paint(MAT.wood, '#6f5233', 0.1);
+    b.tube(
+      [
+        [-1.15, 2.53, 0.075],
+        [0, 2.5, 0.075],
+        [1.15, 2.54, 0.075],
+      ],
+      0.022,
+      7,
+    );
+  });
+};
+
 /** Outside the gate: two old walls, dark and close, that frame the first picture. People have used them for a hundred years. */
 export const flanks = (b: MeshBuilder): void => {
   for (const id of ['W0', 'E0'] as const) {
@@ -125,14 +225,14 @@ export const flanks = (b: MeshBuilder): void => {
     const left = id === 'W0';
     onFront(b, l, () => {
       const x = (z: number) => alongFront(l, z);
-      const windows = [0.6, 5.2].map((z) => ({ x: x(z), y: 3.25 + b.random() * 0.3, w: 0.8, h: 1.05 }));
-      const niche = { x: x(left ? -2.35 : -2.5), y: 1.35, w: 0.42, h: 0.6 };
+      const windows = (left ? [0.6, 5.2] : [4.4]).map((z) => ({ x: x(z), y: left ? 3.3 : 3.6, w: left ? 0.8 : 1.0, h: left ? 1.05 : 0.8 }));
+      const niche = { x: x(-2.35), y: 1.35, w: 0.42, h: 0.6 };
       const door = { x: x(left ? 3.4 : 0.9), y: 0.18, w: 1.0, h: 1.95 };
       F.wall(b, {
         w,
         h: l.height,
         color: PLASTER[l.palette],
-        openings: [...windows, niche, door],
+        openings: left ? [...windows, niche, door] : [...windows, door],
         foot: 0.72,
         sides: l.depth,
         bulge: 0.06,
@@ -145,38 +245,8 @@ export const flanks = (b: MeshBuilder): void => {
       b.at(door.x, door.y, 0, () => F.door(b, { w: door.w, h: door.h, color: left ? '#2F4B6E' : '#5B2A3C', plain: true }));
       b.paint(MAT.stone, COLOR.stone, 0.1);
       b.at(door.x, 0, 0.1, () => b.box(1.4, 0.18, 0.42, { bevel: 0.02, skip: ['bottom', 'back'] }));
-      // A niche with a small oil lamp, and soot above it
-      b.paint(MAT.plaster, '#3a2a20', 0.05);
-      b.plane([niche.x - niche.w / 2, niche.y, -0.235], [niche.w, 0, 0], [0, niche.h, 0]);
-      b.at(niche.x, niche.y, -0.08, () => {
-        b.paint(MAT.tile, COLOR.terracotta, 0.1);
-        b.lathe(
-          [
-            [0, 0],
-            [0.05, 0],
-            [0.085, 0.035],
-            [0.075, 0.04],
-            [0, 0.028],
-          ],
-          12,
-          50,
-        );
-        b.paint(MAT.glow, '#FFC070', 0);
-        b.at(0, 0.035, 0.05, () =>
-          b.lathe(
-            [
-              [0, 0],
-              [0.012, 0.018],
-              [0.008, 0.045],
-              [0, 0.075],
-            ],
-            6,
-            90,
-          ),
-        );
-      });
-      b.paint(MAT.wood, COLOR.woodDark, 0.1);
-      b.at(niche.x, niche.y - 0.06, 0.02, () => b.box(niche.w + 0.16, 0.06, 0.14, { bevel: 0.01, skip: ['back'] }));
+      if (left) oilNiche(b, niche);
+      else quilt(b, x(-2.0));
       // Band between the floors, a rain pipe, and the electricity that came later
       b.at(0, 2.78, 0, () => F.cornice(b, { w, size: 0.62, color: COLOR.woodDark, fringe: false }));
       b.paint(MAT.iron, '#4b4f57', 0.12);
@@ -192,11 +262,13 @@ export const flanks = (b: MeshBuilder): void => {
         8,
       );
       for (const y of [0.9, 2.3, 4.0]) b.at(px, y, 0.05, () => b.box(0.13, 0.035, 0.13));
-      const mx = x(left ? -1.25 : -0.6);
-      b.paint(MAT.paint, '#6d7078', 0.08);
-      b.at(mx, 1.5, 0.05, () => b.box(0.3, 0.4, 0.12, { bevel: 0.012 }));
-      wire(b, [mx - 0.08, 1.9, 0.06], [mx - 0.1, 2.72, 0.13], 0.0, 0.008, 4);
-      wire(b, [mx + 0.06, 1.9, 0.06], [x(-4.2), 3.0, 0.16], 0.12, 0.007, 8);
+      if (left) {
+        const mx = x(-1.25);
+        b.paint(MAT.paint, '#6d7078', 0.08);
+        b.at(mx, 1.5, 0.05, () => b.box(0.3, 0.4, 0.12, { bevel: 0.012 }));
+        wire(b, [mx - 0.08, 1.9, 0.06], [mx - 0.1, 2.72, 0.13], 0.0, 0.008, 4);
+        wire(b, [mx + 0.06, 1.9, 0.06], [x(-4.2), 3.0, 0.16], 0.12, 0.007, 8);
+      }
       wire(b, [x(7), 3.02, 0.17], [x(-4.2), 3.06, 0.17], 0.09, 0.011, 14);
       if (left) {
         b.at(x(-0.4), 0, 0.3, () => bicycle(b), { x: -0.16 });

@@ -365,7 +365,7 @@ const main = async () => {
 
   mkdirSync('public/town', { recursive: true });
   for (const section of only === null ? [0, 1, 2, 3] : [only]) {
-    const list = chunks.filter((c) => sectionOf(c.slot) === section);
+    const list = chunks.filter((c) => c.surface !== 'blocker' && c.index.length > 0 && sectionOf(c.slot) === section);
     const file = gzipSync(encodeSection(list, print, MeshoptEncoder), { level: 9 });
     writeFileSync(`public/town/s${section}.bin`, file);
     const tris = (k: 'index' | 'far') => list.reduce((n, c) => n + c[k].length / 3, 0);

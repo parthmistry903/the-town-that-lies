@@ -6,8 +6,9 @@ import { revealUniforms } from '../shared/reveal.ts';
 import { createStore } from '../shared/store.ts';
 import { COLOR } from '../shared/tokens.ts';
 import { startLoop } from './loop.ts';
+import { createMirror, NO_MIRROR_LAYER } from './mirror.ts';
 import { createPost } from './post.ts';
-import { startQuality, startTier } from './quality.ts';
+import { Governor, type Machine, startQuality, startTier } from './quality.ts';
 import { createRenderer, watchSize } from './renderer.ts';
 
 const labs = import.meta.glob<{ createLab: CreateLab }>(['../dev/labs/*.ts', '../experience/labs/*.ts']);
@@ -24,12 +25,22 @@ const loadLab = (name: string): Promise<{ createLab: CreateLab }> => {
   return load();
 };
 
+const readMachine = (stage: HTMLElement): Machine => ({
+  touch: matchMedia('(pointer: coarse)').matches,
+  cores: navigator.hardwareConcurrency || 4,
+  memory: (navigator as { deviceMemory?: number }).deviceMemory ?? 8,
+  devicePixelRatio,
+  area: stage.clientWidth * stage.clientHeight,
+});
+
 export const startApp = async (stage: HTMLElement, dev: DevFlags): Promise<void> => {
+  const machine = readMachine(stage);
   const renderer = createRenderer(stage);
   const scene = new Scene();
   scene.background = new Color(COLOR.skyTop);
   scene.fog = new FogExp2(COLOR.fog, 0.018);
   const camera = new PerspectiveCamera(46, 1, 0.1, 200);
+  camera.layers.enable(NO_MIRROR_LAYER);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const ctx: AppContext = {
     renderer,
@@ -37,17 +48,19 @@ export const startApp = async (stage: HTMLElement, dev: DevFlags): Promise<void>
     camera,
     events: new Emitter(),
     settings: createStore({ sound: true, calm, tier: dev.tier ?? 'auto' }),
-    quality: createStore(startQuality(dev.tier ?? startTier())),
+    quality: createStore(startQuality(dev.tier ?? startTier(machine), machine)),
     progress: createStore({ phase: 'boot', found: dev.found === 'all' ? LIE_IDS : [], doorOpened: false }),
     dev,
   };
 
   let composer = createPost(renderer, scene, camera, ctx.quality.get().tier);
+  let mirror = createMirror(renderer, scene, camera, ctx.quality.get().tier);
   let width = 1;
   let height = 1;
   const resize = () => {
     renderer.setPixelRatio(ctx.quality.get().pixelRatio);
     composer.setSize(width, height, false);
+    mirror.resize(width, height, ctx.quality.get().pixelRatio);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
   };
@@ -60,9 +73,24 @@ export const startApp = async (stage: HTMLElement, dev: DevFlags): Promise<void>
     if (now.tier !== before.tier) {
       composer.dispose();
       composer = createPost(renderer, scene, camera, now.tier);
+      mirror.dispose();
+      mirror = createMirror(renderer, scene, camera, now.tier);
     }
     resize();
   });
+
+  let governor = new Governor(ctx.quality.get(), machine);
+  ctx.settings.subscribe((now, before) => {
+    if (now.tier === before.tier) return;
+    const next = startQuality(now.tier === 'auto' ? startTier(machine) : now.tier, machine);
+    governor = new Governor(next, machine);
+    ctx.quality.set(next);
+  });
+  let holding = false;
+  ctx.events.on('focus', ({ id }) => {
+    holding = id !== null;
+  });
+  const governs = () => ctx.settings.get().tier === 'auto' && dev.time === null && !dev.shot && ctx.progress.get().phase === 'play';
 
   let drawn = 0;
   let ms = 0;
@@ -79,34 +107,64 @@ export const startApp = async (stage: HTMLElement, dev: DevFlags): Promise<void>
     };
   }
 
+  /** Compile everything for the composer's buffer, then draw one frame nobody sees with the lantern up. */
+  const warmUp = async (): Promise<void> => {
+    renderer.setRenderTarget(composer.inputBuffer);
+    const compiled = renderer.compileAsync(scene, camera);
+    renderer.setRenderTarget(null);
+    await compiled;
+    const beam = revealUniforms.uBeam.value;
+    const { x, y, z, w } = beam;
+    beam.set(-1.1, -1, 1e4, 1);
+    composer.render(0);
+    beam.set(x, y, z, w);
+  };
+
   const parts: Lab[] = [];
   let needed: readonly Promise<void>[] = [];
+  let warm: Promise<void>;
   if (dev.lab) {
     parts.push(await (await loadLab(dev.lab)).createLab(ctx));
+    warm = warmUp();
   } else {
     const [createWorld, createExperience] = await Promise.all([loadWorld(dev), loadExperience(dev)]);
     const world: World = await createWorld(ctx);
+    // The experience gets a first section that also waits for the shaders, so the first raise never stutters.
+    let ready: () => void = () => {};
+    const gate = new Promise<void>((done) => {
+      ready = done;
+    });
+    const [first = Promise.resolve(), ...rest] = world.sections;
+    const guarded: World = Object.create(world, { sections: { value: [gate, ...rest] } });
+    const experience = await createExperience(ctx, guarded);
+    parts.push(experience, world);
     needed = world.sections;
-    parts.push(await createExperience(ctx, world), world);
+    warm = first.then(warmUp).then(ready);
   }
 
   startLoop({
     frozen: dev.time,
-    idle: () => ctx.progress.get().phase === 'room',
+    idle: () => {
+      const { phase } = ctx.progress.get();
+      return phase === 'room' || (phase === 'title' && !dev.enabled);
+    },
     frame(f, gap) {
       const t0 = performance.now();
       renderer.info.reset();
       revealUniforms.uTime.value = f.t;
       for (const part of parts) part.update(f);
+      mirror.render();
       composer.render(f.dt);
       ms = performance.now() - t0;
       drawn++;
-      void gap;
+      if (governs()) {
+        const next = governor.feed(gap, holding);
+        if (next) ctx.quality.set(next);
+      }
     },
   });
 
-  await Promise.all(needed);
-  await renderer.compileAsync(scene, camera);
+  await Promise.all([warm, ...needed]);
   const from = drawn;
   const settle = () => {
     if (drawn < from + 3) requestAnimationFrame(settle);

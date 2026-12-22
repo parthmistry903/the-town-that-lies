@@ -46,7 +46,7 @@ export const office = (b: MeshBuilder): void => {
     const door = { x: x(-45.2), y: 0.45, w: 1.1, h: 2.1 };
     F.wall(b, { w, h, color, openings: [hatch, door], sides: l.depth, foot: 0.75 });
     F.otla(b, { w, door: door.x });
-    b.at(door.x, door.y, 0, () => F.door(b, { w: door.w, h: door.h, color: '#2F4B6E', plain: true }));
+    b.at(door.x, door.y, 0, () => F.door(b, { w: door.w, h: door.h, color: '#35437A', plain: true }));
     const deep = 1.9;
     const x0 = hatch.x - hatch.w / 2;
     // A lit room, shelves up to the ceiling, more files than anyone will ever read
@@ -184,7 +184,7 @@ export const benchHouse = (b: MeshBuilder): void => {
     b.at((x(-52) + x(n)) / 2, 0, 0, () => F.otla(b, { w: Math.abs(x(-52) - x(n)), door: door.x - (x(-52) + x(n)) / 2 }));
     b.at(x(-44.5), 0, 0, () => {
       const len = 2.3;
-      b.paint(MAT.paint, '#3B5570', 0.1);
+      b.paint(MAT.paint, '#3C4678', 0.1);
       for (let i = 0; i < 4; i++)
         b.crooked(0, 0.405, 0.2 + i * 0.145, () => b.box(len, 0.042, 0.13, { bevel: 0.008, grain: 'x', maxEdge: 0.4 }), 0.004, 0.3);
       for (let i = 0; i < 3; i++)

@@ -79,7 +79,7 @@ export const gate = (b: MeshBuilder): void => {
       const windows = [-1.15, 1.15].map((x) => ({ x, y: 0.55, w: 0.8, h: 0.95 }));
       F.wall(b, { w: 5.3, h: 1.85, color: PLASTER.rose, openings: windows, foot: 0, sides: 1.5, bulge: 0.02 });
       windows.forEach((o, i) => {
-        b.at(o.x, o.y, 0, () => F.shutters(b, { w: o.w, h: o.h, color: '#2F4B6E', open: i ? 0.35 : 0.8, lit: i === 0, slats: 7 }));
+        b.at(o.x, o.y, 0, () => F.shutters(b, { w: o.w, h: o.h, color: '#35437A', open: i ? 0.35 : 0.8, lit: i === 0, slats: 7 }));
       });
       b.at(0, 0.62, 0.0, () => F.lattice(b, { w: 0.8, h: 0.8, pattern: 1, color: wood }));
       roof(b, 5.3, 1.85, 0, 1.6);
@@ -155,7 +155,7 @@ const oilNiche = (b: MeshBuilder, niche: F.Opening) => {
 
 /** A patchwork quilt that did not get dry: triangles and squares, sewn by hand, hanging from a pole. */
 const quilt = (b: MeshBuilder, x: number) => {
-  const colors = ['#7A1D1A', '#C98A2E', '#CFC3AE', '#2F4B6E', '#8E4A32', '#3B2A3A'];
+  const colors = ['#7A1D1A', '#C98A2E', '#CFC3AE', '#35437A', '#8E4A32', '#3B2A3A'];
   const cols = 7;
   const rows = 6;
   const cell = 0.27;
@@ -242,7 +242,7 @@ export const flanks = (b: MeshBuilder): void => {
         b.paint(MAT.tile, COLOR.terracotta, 0.1);
         b.at(o.x, o.y + o.h + 0.2, 0, () => F.tileRoof(b, { w: 1.3, d: 0.42, rise: 0.2, sag: 0.01 }));
       });
-      b.at(door.x, door.y, 0, () => F.door(b, { w: door.w, h: door.h, color: left ? '#2F4B6E' : '#5B2A3C', plain: true }));
+      b.at(door.x, door.y, 0, () => F.door(b, { w: door.w, h: door.h, color: left ? '#35437A' : '#5B2A3C', plain: true }));
       b.paint(MAT.stone, COLOR.stone, 0.1);
       b.at(door.x, 0, 0.1, () => b.box(1.4, 0.18, 0.42, { bevel: 0.02, skip: ['bottom', 'back'] }));
       if (left) oilNiche(b, niche);

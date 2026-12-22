@@ -331,7 +331,7 @@ const room = (b: MeshBuilder) => {
       });
       b.paint(MAT.paper, '#E9DFC8', 0.05);
       for (let i = 0; i < 4; i++) b.crooked(-0.62, 0.762 + i * 0.003, 0.1, () => b.box(0.21, 0.002, 0.29, { maxEdge: 9 }), 0.03, 9);
-      b.paint(MAT.paint, '#2F4B6E', 0.05);
+      b.paint(MAT.paint, '#35437A', 0.05);
       b.at(0.52, 0.76, 0.08, () =>
         b.lathe(
           [
@@ -371,7 +371,7 @@ const room = (b: MeshBuilder) => {
       () => {
         b.paint(MAT.wood, '#5a3620', 0.05);
         for (const x of [-0.85, 0.85]) b.at(x, 0, 0, () => b.box(0.04, 2.1, 0.3, { bevel: 0.006 }));
-        const colors = ['#7A1D1A', '#2F4B6E', '#B9812F', '#CFC3AE', '#4a3a5a', '#8E4A32', '#22262e'];
+        const colors = ['#7A1D1A', '#35437A', '#B9812F', '#CFC3AE', '#4a3a5a', '#8E4A32', '#22262e'];
         for (let r = 0; r < 6; r++) {
           b.paint(MAT.wood, '#5a3620', 0.05);
           b.at(0, 0.06 + r * 0.4, 0, () => b.box(1.7, 0.03, 0.3, { skip: ['left', 'right'] }));

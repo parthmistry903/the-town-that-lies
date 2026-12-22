@@ -20,6 +20,7 @@
     "sync": "bash scripts/sync.sh",
     "e2e": "bash scripts/heavy.sh playwright test",
     "sheet": "bash scripts/heavy.sh node scripts/shot.ts --sheet",
+    "colour": "bash scripts/heavy.sh node scripts/shot.ts --colour",
     "bake": "bash scripts/heavy.sh node scripts/bake.ts",
     "perf": "bash scripts/heavy.sh node scripts/perf.ts",
     "budget": "node scripts/budget.ts",

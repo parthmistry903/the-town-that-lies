@@ -76,6 +76,9 @@ export const createExperience: CreateExperience = async (ctx: AppContext) => {
   group.add(body, flame, glow, spot, spot.target);
   scene.add(group);
 
+  // For the colour check: the street alone, without a lantern
+  if (new URLSearchParams(location.search).has('nolantern')) group.visible = false;
+
   const pose: PlayerPose = { x, z, yaw, speed: 0, raise };
   ctx.progress.set({ phase: 'play' });
   return {

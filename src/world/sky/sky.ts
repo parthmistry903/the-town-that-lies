@@ -11,7 +11,6 @@ export const createSky = (): Mesh => {
   const material = new ShaderMaterial({
     side: BackSide,
     depthWrite: false,
-    depthTest: false,
     uniforms: {
       ...revealUniforms,
       uTop: { value: new Color(COLOR.skyTop) },
@@ -98,7 +97,8 @@ export const createSky = (): Mesh => {
   });
   const dome = new Mesh(new SphereGeometry(1, 32, 16), material);
   dome.frustumCulled = false;
-  dome.renderOrder = -100;
+  // After all solid things: only the pixels that really show sky are worth the clouds
+  dome.renderOrder = 5;
   dome.name = 'sky';
   return dome;
 };

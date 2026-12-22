@@ -187,6 +187,13 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     signMesh(atlas, [{ word: 'saleLie', mode: 'lie', ...BOARDS.saleBoard }], 'lie', signMaterial(atlas, 'lie', board)),
     signMesh(atlas, [{ word: 'saleTruth', mode: 'truth', ...BOARDS.saleBoard }], 'truth', signMaterial(atlas, 'truth', board)),
   );
+  // The letter turns together with the face of the man who holds it
+  const forged = { value: 0 };
+  town.add(
+    signMesh(atlas, [{ word: 'letterLie', mode: 'lie', ...BOARDS.letter }], 'lie', signMaterial(atlas, 'lie', forged)),
+    signMesh(atlas, [{ word: 'letterTruth', mode: 'truth', ...BOARDS.letter }], 'truth', signMaterial(atlas, 'truth', forged)),
+  );
+  const face = new Vector3(...FOCUS.face);
   const heir = new Vector3(...FOCUS.heir);
   // The sign at the gate is wider than the beam. It turns as a whole while the light is on it
   const welcome = { value: 0 };
@@ -264,6 +271,12 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     }
   };
 
+  /** Burns a whole board over, and back. */
+  const turn = (u: { value: number }, to: number, dt: number) => {
+    u.value = dt === 0 ? to : damp(u.value, to, to ? 5 : 8, dt);
+    if (Math.abs(u.value - to) < 0.012) u.value = to;
+  };
+
   return {
     sections,
     get loaded() {
@@ -272,7 +285,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     update(f) {
       time = f.t;
       eye.setFromMatrixPosition(camera.matrixWorld);
-      const reach = quality.get().tier === 'low' ? 13 : 29;
+      const reach = quality.get().tier === 'low' ? 5 : 26;
       for (const mesh of chunks) {
         const far = mesh.userData['far'] as BufferGeometry | undefined;
         if (!far) continue;
@@ -288,9 +301,8 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
       townUniforms.uLampGain.value = LAMP_GAIN * hush;
       const told = ctx.progress.get().found.includes('heir') ? 1 : revealAt(heir);
       board.value = f.dt === 0 ? told : damp(board.value, told, 5, f.dt);
-      const greet = revealAt(sign) > 0.9 ? 1 : 0;
-      welcome.value = f.dt === 0 ? greet : damp(welcome.value, greet, greet ? 5 : 8, f.dt);
-      if (Math.abs(welcome.value - greet) < 0.012) welcome.value = greet;
+      turn(welcome, revealAt(sign) > 0.9 ? 1 : 0, f.dt);
+      turn(forged, revealAt(face) > 0.8 ? 1 : 0, f.dt);
       if (told === 1 && board.value > 0.985) board.value = 1;
       // Seconds of ink, running back faster than it came
       ink.value = revealAt(page) > 0.6 ? Math.min(1.4, ink.value + (f.dt || 9)) : Math.max(0, ink.value - f.dt * 3);

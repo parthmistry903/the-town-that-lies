@@ -27,7 +27,8 @@ export interface Lot {
 
 export const PLASTER: Readonly<Record<Plaster, string>> = {
   turmeric: COLOR.plasterTurmeric,
-  indigo: COLOR.plasterIndigo,
+  // A little more violet than the token: warm light on it must not turn green
+  indigo: '#38467A',
   rose: COLOR.plasterRose,
   cream: COLOR.plasterCream,
   terracotta: COLOR.terracotta,

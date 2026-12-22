@@ -59,6 +59,9 @@ export class Beam {
   helped: Target | null = null;
   private linear = 0;
   private alone = 0;
+  /** How far away the lit thing is. Close to a face the light is softer. */
+  private far = 5;
+  private soft = 1;
   private readonly wish = new Vector3(0, 0, -1);
   private readonly spot = new SpotLight(COLOR.lime, 0, BEAM.range * 1.3, BEAM.outer * 1.02, 0.55, 1.6);
   private readonly glow = new PointLight(new Color(COLOR.lime).lerp(new Color(COLOR.lamp), 0.35), 1.2, 6.5, 1.7);
@@ -106,12 +109,14 @@ export class Beam {
     setBeam(this.flame, this.dir, pose.raise);
     this.spot.position.copy(this.flame);
     this.spot.target.position.copy(this.flame).addScaledVector(this.dir, 5);
-    this.spot.intensity = 66 * pose.raise;
+    const soft = clamp((this.far / 5.2) ** 1.5, 0.22, 1);
+    this.soft = snap ? soft : damp(this.soft, soft, 6, dt);
+    this.spot.intensity = 66 * pose.raise * this.soft;
     // A dark lamp still counts as a light, so the shaders never change. Only its shadow picture sleeps.
     this.spot.shadow.autoUpdate = pose.raise > 0.01;
     this.glow.position.copy(this.flame);
     // Inside the last house the room has its own warm light. The lantern is not needed any more.
-    this.glow.intensity = lerp(3.8, 12, pose.raise) * (1 - 0.85 * smoothstep(0.05, 0.45, this.lift));
+    this.glow.intensity = lerp(3.8, 9, pose.raise) * (1 - 0.85 * smoothstep(0.05, 0.45, this.lift));
   }
 
   setRaise(raise: number): void {
@@ -134,10 +139,13 @@ export class Beam {
       } else this.wish.set(-Math.sin(pose.yaw), -0.06, -Math.cos(pose.yaw)).normalize();
     } else {
       this.alone = 0;
-      if (w.aim.sky) this.wish.copy(w.aim.ray);
-      else {
+      if (w.aim.sky) {
+        this.wish.copy(w.aim.ray);
+        this.far = 9;
+      } else {
         this.wish.copy(this.reachFor(w)).sub(this.flame);
         const d = this.wish.length();
+        this.far = d;
         // Something right in front of the flame would make the light spin. Look a bit further along the view.
         if (d < 1.5) this.wish.addScaledVector(w.aim.ray, 1.5 - d);
         this.wish.normalize();
@@ -171,12 +179,14 @@ export class Beam {
   }
 
   private toward(id: Target): void {
-    if (id === 'moon') this.wish.copy(MOON);
-    else
-      this.wish
-        .set(...pointOf(id))
-        .sub(this.flame)
-        .normalize();
+    if (id === 'moon') {
+      this.wish.copy(MOON);
+      this.far = 9;
+      return;
+    }
+    this.wish.set(...pointOf(id)).sub(this.flame);
+    this.far = this.wish.length();
+    this.wish.normalize();
   }
 
   /** The nearest hidden thing in front of the camera. */

@@ -82,7 +82,8 @@ const server = createServer(async (req, res) => {
   const path = normalize(new URL(req.url ?? '/', 'http://x').pathname);
   try {
     const file = join(DIST, path.endsWith('/') ? `${path}index.html` : path);
-    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(await readFile(file));
+    const body = await readFile(file);
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body);
   } catch {
     res.writeHead(path.startsWith('/api') ? 503 : 404).end();
   }

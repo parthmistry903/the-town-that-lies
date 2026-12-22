@@ -18,7 +18,7 @@ try {
   // The cut between the two worlds, with the same burning edge as in the town
   const cut = Array.from({ length: 41 }, (_, i) => {
     const t = i / 40;
-    return [520 + 60 * t + Math.sin(t * 23) * 9 + Math.sin(t * 51 + 1) * 5, 630 * t] as const;
+    return [468 + 62 * t + Math.sin(t * 23) * 9 + Math.sin(t * 51 + 1) * 5, 630 * t] as const;
   });
   const line = cut.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   await page.setContent(`<!doctype html><style>

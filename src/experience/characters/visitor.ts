@@ -15,7 +15,7 @@ import {
 import type { PlayerPose } from '../../shared/api.ts';
 import { angleDelta, clamp, damp, lerp, smoothstep } from '../../shared/math.ts';
 import { applyReveal } from '../../shared/reveal.ts';
-import { blob } from './blob.ts';
+import { blob, glassRings } from './blob.ts';
 import { type LampUniforms, lampUniforms, lit, NOISE } from './lit.ts';
 
 /**
@@ -222,6 +222,7 @@ const stretch = (piece: Mesh, from: Vector3, to: Vector3, more: number): void =>
 };
 
 export class Visitor {
+  private readonly glass = glassRings();
   readonly group = new Group();
   readonly lamp: LampUniforms = lampUniforms();
   /** Tip of the staff in the visitor's own space. The lantern hangs below it. */
@@ -331,7 +332,12 @@ export class Visitor {
       foot.castShadow = true;
       this.feet.push(foot);
     }
-    this.group.add(...this.feet, this.body, this.staff, this.sleeve, this.forearm, this.joint, this.hand, blob(0.62, 0.6));
+    this.group.add(...this.feet, this.body, this.staff, this.sleeve, this.forearm, this.joint, this.hand, blob(0.62, 0.6), this.glass.mesh);
+  }
+
+  /** 1 while the ground under the feet is open. */
+  onGlass(on: number): void {
+    this.glass.set(on);
   }
 
   /** @param flame where the lantern's flame hangs, in the visitor's own space */

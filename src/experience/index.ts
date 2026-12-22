@@ -3,7 +3,7 @@ import { MORE } from '../content/copy.ts';
 import type { CreateExperience } from '../shared/api.ts';
 import { LIE_COUNT, LIE_IDS, LIE_PLACE, type LieId, type Phase, type PlaceId } from '../shared/ids.ts';
 import { BOARDS, DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, SQUARE, STAND, type V3 } from '../shared/layout.ts';
-import { smoothstep } from '../shared/math.ts';
+import { damp, smoothstep } from '../shared/math.ts';
 import { revealAt } from '../shared/reveal.ts';
 import { Sound } from './audio/sound.ts';
 import { Rig, TITLE_SHOT, type View } from './camera/rig.ts';
@@ -117,6 +117,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   );
 
   const visitor = new Visitor();
+  const here = new Vector3();
+  let glass = 0;
   const lantern = new Lantern(visitor.lamp);
   const cast = new Cast(world, ctx.quality.get().tier === 'low');
   const marks = new Marks();
@@ -232,6 +234,12 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     const dz = beam.flame.z - pose.z;
     flameHere.set(dx * c - dz * s, beam.flame.y - beam.lift, dx * s + dz * c);
     visitor.update(dt, t, pose, flameHere, HANG, beam.lift);
+    here.set(pose.x, 0, pose.z);
+    const down = hold?.aim ? hold.aim === 'street' : !aim.sky && aim.point.y < 0.05 && inSquare(aim.point);
+    const over = down && inSquare(here);
+    const wet = over ? smoothstep(0.5, 1, pose.raise) : 0;
+    glass = dt > 0 ? damp(glass, wet, 6, dt) : wet;
+    visitor.onGlass(glass);
     // The lantern hangs from the end of the staff, wherever the arm holds it.
     hook.copy(visitor.tip);
     hook.set(pose.x + hook.x * c + hook.z * s, hook.y + beam.lift, pose.z - hook.x * s + hook.z * c);

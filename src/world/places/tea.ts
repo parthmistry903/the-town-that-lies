@@ -238,7 +238,7 @@ const coins = (b: MeshBuilder) => {
     b.crooked(cx, cy, cz, () => coin(b), 0.003, 1.5);
     if (i === COIN.real) return;
     b.sway(null);
-    b.paint(MAT.stone, '#4a4844', 0.12);
+    b.paint(MAT.stone, '#8d8a83', 0.14);
     b.mode('truth').surface('town');
     b.crooked(cx, cy, cz, () => coin(b), 0.003, 1.5);
   });

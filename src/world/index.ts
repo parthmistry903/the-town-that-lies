@@ -73,11 +73,17 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     if (surface === 'square') mesh.renderOrder = -10;
   };
 
+  const fresh: Mesh[] = [];
+  let turned = false;
+  let drawnOnce: Mesh[] = [];
   const show = (list: readonly Chunk[]) => {
     for (const c of list) {
       const mesh = chunkMesh(c, paint.neutral);
       dress(mesh);
       if (c.surface === 'ground' || c.surface === 'square') mesh.layers.set(NO_MIRROR_LAYER);
+      // Drawn once near and once far, wherever the camera looks, so that no later frame has to wait for the upload
+      mesh.frustumCulled = false;
+      fresh.push(mesh);
       chunks.push(mesh);
       town.add(mesh);
     }
@@ -304,6 +310,20 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
         const now = mesh.geometry === far;
         if (away > (now ? reach - 3 : reach)) mesh.geometry = far;
         else mesh.geometry = mesh.userData['near'] as BufferGeometry;
+      }
+      // Behind the title everything new at once, later one piece at a time: first its far version, then its near one
+      if (fresh.length > 0 || drawnOnce.length > 0) {
+        const { phase } = ctx.progress.get();
+        const count = phase === 'boot' || phase === 'title' ? fresh.length : Math.min(1, fresh.length);
+        for (let i = 0; i < count; i++) {
+          const mesh = fresh[i] as Mesh;
+          const far = mesh.userData['far'] as BufferGeometry | undefined;
+          mesh.geometry = (turned ? undefined : far) ?? (mesh.userData['near'] as BufferGeometry | undefined) ?? mesh.geometry;
+        }
+        // Free to be culled again from the next frame on, after this one has drawn the near version
+        for (const mesh of drawnOnce) mesh.frustumCulled = true;
+        drawnOnce = turned ? fresh.splice(0, count) : [];
+        turned = !turned;
       }
       // Not at the last door: nothing changes there
       hush = 1 - 0.42 * revealUniforms.uBeam.value.w * smoothstep(-88, -80, eye.z);

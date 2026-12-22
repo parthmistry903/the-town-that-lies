@@ -18,6 +18,14 @@ export const LINES: readonly { a: V3; c: V3; sag: number }[] = [
 const BIG = BOARDS.bigSheet;
 const BIG_LINE = { a: [-3.8, 3.35, -40.0] as V3, c: [2.62, 3.4, -40.0] as V3, sag: 0.42 };
 
+/** Old notices above the bench. The words canvas prints them. */
+export const NOTICES: readonly { pos: V3; tilt: number; kind: number; big: boolean }[] = Array.from({ length: 6 }, (_, i) => ({
+  pos: [2.545, 1.5 + (i % 3) * 0.17 + Math.sin(i * 5) * 0.02, -43.6 - i * 0.38] as V3,
+  tilt: Math.sin(i * 7.3) * 0.055,
+  kind: (i * 3 + 1) % 8,
+  big: i % 2 === 1,
+}));
+
 /** Where each small sheet hangs: middle of the paper, and a small tilt. */
 export const SHEETS: readonly { pos: V3; kind: number; tilt: number }[] = LINES.flatMap((line, n) => {
   const points = hang(line.a, line.c, line.sag, 100);
@@ -214,18 +222,5 @@ export const benchHouse = (b: MeshBuilder): void => {
           6,
         );
     });
-    // Old notices above the bench
-    const notes = ['#D9C9A2', '#C9B488', '#E2D6B8', '#BFA878'];
-    for (let i = 0; i < 6; i++) {
-      b.paint(MAT.paper, notes[i % 4] as string, 0.08);
-      b.crooked(
-        x(-43.55) + i * 0.38 * Math.sign(x(-45) - x(-44)),
-        1.32 + (i % 3) * 0.17,
-        0.05,
-        () => b.box(0.24 + (i % 2) * 0.07, 0.34, 0.006, { skip: ['back'], maxEdge: 9 }),
-        0.03,
-        3,
-      );
-    }
   });
 };

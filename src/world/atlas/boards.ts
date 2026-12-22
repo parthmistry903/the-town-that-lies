@@ -1,7 +1,7 @@
 import { BOARDS, FOCUS } from '../../shared/layout.ts';
 import { LOCK } from '../places/chain.ts';
 import { SKETCHES } from '../places/door.ts';
-import { SHEETS } from '../places/office.ts';
+import { NOTICES, SHEETS } from '../places/office.ts';
 import type { Word } from './atlas.ts';
 import type { Board } from './signs.ts';
 
@@ -18,6 +18,17 @@ export const townBoards = (): Board[] => [
   { word: 'tea', mode: 'neutral', pos: [-2.6 + 0.1, 2.58, -30.1], yaw: EAST, w: 1.56, h: 0.47 },
   { word: 'office', mode: 'neutral', pos: [-3.8 + 0.535, 3.18, -41.4], yaw: EAST, w: 2.46, h: 0.75 },
   { word: 'post', mode: 'neutral', pos: [6.15, 3.1, -70 + 0.535], yaw: SOUTH, w: 2.46, h: 0.75 },
+  ...NOTICES.map(
+    (n): Board => ({
+      word: `notice${n.kind % 4}` as Word,
+      mode: 'neutral',
+      pos: n.pos,
+      yaw: WEST,
+      w: n.big ? 0.31 : 0.25,
+      h: 0.36,
+      tilt: n.tilt,
+    }),
+  ),
   ...SKETCHES.map(
     (s, i): Board => ({
       word: `sketch${i}` as Word,

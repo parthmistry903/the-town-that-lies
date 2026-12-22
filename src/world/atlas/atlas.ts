@@ -238,6 +238,44 @@ const smallSheet =
     }
   };
 
+/** Faded notices on a wall: a heading, a stamp, lines nobody reads any more, a corner that is gone. */
+const notice =
+  (kind: number): Draw =>
+  (g, w, h, random) => {
+    paper(g, w, h, random, ['#CDBb93', '#D8C9A4', '#C3AE82', '#D2C2A0'][kind]);
+    g.fillStyle = kind % 2 ? '#7A3A2A' : '#4a3d30';
+    g.globalAlpha = 0.75;
+    g.fillRect(w * 0.12, h * 0.09, w * 0.76, h * (kind === 1 ? 0.13 : 0.075));
+    if (kind === 2) g.fillRect(w * 0.3, h * 0.22, w * 0.4, h * 0.26);
+    g.globalAlpha = 0.45;
+    g.fillStyle = '#4a3d30';
+    for (let i = 0; i < 9; i++) {
+      const y = h * (0.28 + i * 0.062);
+      if (kind === 2 && y < h * 0.54) continue;
+      g.fillRect(w * 0.12, y, w * (0.42 + random() * 0.34), h * 0.018);
+    }
+    g.strokeStyle = '#7A1D1A';
+    g.globalAlpha = 0.5;
+    g.lineWidth = w * 0.022;
+    g.beginPath();
+    g.arc(w * 0.72, h * 0.82, w * 0.11, 0, 7);
+    g.stroke();
+    // Damp from above, and the missing corner shows the wall
+    const wet = g.createLinearGradient(0, 0, 0, h * 0.5);
+    wet.addColorStop(0, 'rgba(70,40,15,.5)');
+    wet.addColorStop(1, 'rgba(70,40,15,0)');
+    g.globalAlpha = 1;
+    g.fillStyle = wet;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#5a2a20';
+    g.beginPath();
+    g.moveTo(kind % 2 ? 0 : w, h);
+    g.lineTo(kind % 2 ? 0 : w, h * 0.86);
+    g.lineTo(kind % 2 ? w * 0.09 : w * 0.92, h * 0.91);
+    g.lineTo(kind % 2 ? w * 0.2 : w * 0.82, h);
+    g.fill();
+  };
+
 const letter =
   (text: string, truth: boolean): Draw =>
   (g, w, h, random) => {
@@ -388,6 +426,10 @@ const ITEMS = {
       [`sheetT${i}`, { w: 126, h: 180, draw: smallSheet(i, true) }],
     ]).flat(),
   ) as Record<`sheet${number}` | `sheetT${number}`, Item>),
+  ...(Object.fromEntries(Array.from({ length: 4 }, (_, i) => [`notice${i}`, { w: 126, h: 170, draw: notice(i) }])) as Record<
+    `notice${number}`,
+    Item
+  >),
   ...(Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`sketch${i}`, { w: 150, h: 190, draw: sketch(i) }])) as Record<
     `sketch${number}`,
     Item

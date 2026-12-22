@@ -162,7 +162,7 @@ export interface Shot {
 export const SHOTS: Readonly<Record<PlaceId, Shot>> = {
   gate: { pos: [0, 2.5, 5.4], target: [0, 2.1, -5], fov: 46 },
   house: { pos: [-1.9, 2.35, -19.4], target: [3.0, 1.75, -25.2], fov: 46 },
-  tea: { pos: [0.8, 2.3, -30.1], target: [-2.2, 0.98, -33.05], fov: 35 },
+  tea: { pos: [1.0, 2.85, -30.0], target: [-2.1, 0.98, -33.2], fov: 37 },
   office: { pos: [-0.9, 1.95, -31.8], target: [0.35, 1.95, -40], fov: 42 },
   bench: { pos: [-1.45, 1.9, -40.4], target: [1.62, 0.9, -44.5], fov: 44 },
   chowk: { pos: [0.4, 3.6, -49.9], target: [0.9, 0.35, -60.5], fov: 48 },

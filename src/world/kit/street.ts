@@ -192,7 +192,7 @@ export const sack = (b: MeshBuilder, h = 0.62, r = 0.25, color = '#8A744E'): voi
   b.paint(MAT.cloth, color, 0.12);
   const lean = (b.random() - 0.5) * 0.12;
   const phase = b.random() * 6;
-  b.grid(14, 9, (u, v) => {
+  b.grid(17, 10, (u, v) => {
     const a = u * Math.PI * 2;
     const belly = v < 0.08 ? 0.75 + v * 3 : v < 0.75 ? 1 + 0.1 * Math.sin(v * 4) : Math.max(0.16, 1 - ((v - 0.75) / 0.17) ** 1.5 * 0.84);
     const open = v > 0.93 ? (v - 0.93) * 2.2 : 0;

@@ -19,6 +19,18 @@
   display: flex;
   gap: 6px;
 }
+/* The last door: nothing at the edges, only the picture and one line. */
+.hud-name,
+.hud-buttons {
+  transition:
+    opacity 0.6s,
+    visibility 0.6s;
+}
+.quiet .hud-name,
+.quiet .hud-buttons {
+  opacity: 0;
+  visibility: hidden;
+}
 .hud-name {
   left: var(--edge);
 }

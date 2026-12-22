@@ -52,6 +52,8 @@ export class Beam {
   face: number | null = null;
   /** 0..1, the lantern asks the camera to look up at the sky. */
   lookUp = 0;
+  /** Height of the floor under the visitor. */
+  lift = 0;
   /** What the keyboard help is turning to. */
   helped: Target | null = null;
   private linear = 0;
@@ -83,6 +85,7 @@ export class Beam {
     this.linear = snap ? this.linear : clamp(this.linear + (w.raise ? dt / TIME.raiseUp : -dt / TIME.raiseDown), 0, 1);
     pose.raise = smoothstep(0, 1, this.linear);
     flameAt(pose, this.flame);
+    this.flame.y += this.lift;
 
     this.aimAt(dt, pose, w);
     if (snap) this.dir.copy(this.wish);

@@ -37,10 +37,15 @@ const ROWS: readonly (readonly [y: number, w: number, d: number, back: number])[
   [0.96, 0.194, 0.206, 0.016],
   [1.04, 0.19, 0.214, 0.024],
   [1.12, 0.176, 0.206, 0.036],
-  [1.185, 0.14, 0.168, 0.052],
-  [1.23, 0.083, 0.105, 0.075],
-  [1.25, 0.012, 0.014, 0.1],
+  // Round on top, always: a shawl laid over a head. Never pointed and never white.
+  [1.18, 0.145, 0.172, 0.05],
+  [1.222, 0.103, 0.125, 0.062],
+  [1.243, 0.052, 0.065, 0.072],
+  // Closed. A hole here shows as a dark star from above.
+  [1.25, 0.0004, 0.0004, 0.078],
 ];
+/** Dark on purpose, see DECISIONS.md. */
+export const WOOL_COLOR = '#4f2c1e';
 const SIDES = 48;
 
 const rowAt = (v: number, i: 0 | 1 | 2 | 3): number => {
@@ -77,7 +82,15 @@ export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
         (Math.sin(a * 7 + 0.6 + Math.sin(y * 4) * 0.5) * 0.034 + Math.sin(a * 11 + 2.1 + y * 2) * 0.017 + Math.sin(a * 4 - y * 3) * 0.02) *
           loose *
           (0.55 + behind * 0.8) +
-        Math.sin(a * 5 + y * 9) * 0.004 * smoothstep(0.7, 0.95, y) +
+        Math.sin(a * 5 + y * 9) * 0.004 * smoothstep(0.7, 0.95, y) * smoothstep(1.24, 1.1, y) +
+        // Cloth gathers in the neck, and two folds run down the back of the head
+        (Math.exp(-(((y - 0.925 - 0.012 * Math.cos(a)) / 0.017) ** 2)) * 0.02 +
+          Math.exp(-(((y - 0.982 - 0.03 * Math.cos(a)) / 0.02) ** 2)) * 0.013) *
+          behind +
+        (Math.exp(-(((a - 2.7) / 0.16) ** 2)) + Math.exp(-(((a - 3.65) / 0.16) ** 2))) *
+          0.011 *
+          smoothstep(0.98, 1.06, y) *
+          smoothstep(1.26, 1.16, y) +
         // Three heavy folds that run up to the shoulder with the staff
         (Math.exp(-(((a - 3.35 + (0.8 - y) * 1.15) / 0.17) ** 2)) * 0.078 +
           Math.exp(-(((a - 2.75 + (0.8 - y) * 0.75) / 0.13) ** 2)) * 0.055 -
@@ -135,8 +148,14 @@ const WOOL = {
     float lines = smoothstep(.013, .009, abs(vObj.y - .108)) + smoothstep(.009, .006, abs(vObj.y - .288));
     vec3 maroon = vec3(.5, .035, .024);
     // A pale woven ground makes the pattern readable from far away
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .5, .34), band * .55);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .37, .22), band * .5);
     diffuseColor.rgb = mix(diffuseColor.rgb, maroon * stitched, clamp(tri * (1. - hollow * .8) + lines, 0., 1.) * .92);
+    // A stitched seam down the back of the hood, and a red woven rim around the face
+    float up = smoothstep(.93, .97, vObj.y);
+    float seam = smoothstep(.0055, .0025, abs(vSkin.x - .5)) * (.45 + .55 * step(.4, fract(vObj.y * 60.)));
+    float rimBand = smoothstep(.05, .044, min(vSkin.x, 1. - vSkin.x));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .07, .045), seam * up * .85);
+    diffuseColor.rgb = mix(diffuseColor.rgb, maroon, rimBand * up * .9);
     // Wet and dusty at the hem, dark in the folds
     diffuseColor.rgb *= mix(.72, 1., smoothstep(.06, .3, vObj.y));
     if (!gl_FrontFacing) diffuseColor.rgb *= .1;`,
@@ -212,7 +231,7 @@ export class Visitor {
       transformed.xz = vec2(hc * transformed.x + hs * transformed.z, -hs * transformed.x + hc * transformed.z);`;
     const vertexHead = 'uniform float uLift; uniform vec3 uDrag; uniform float uHood; uniform float uBreath;';
     const wool = applyReveal(
-      lit(new MeshStandardMaterial({ color: '#8C7B66', roughness: 0.96, side: DoubleSide, vertexColors: true }), this.lamp, {
+      lit(new MeshStandardMaterial({ color: WOOL_COLOR, roughness: 0.96, side: DoubleSide, vertexColors: true }), this.lamp, {
         uniforms: this.move,
         vertexHead,
         vertex: sway,
@@ -259,7 +278,7 @@ export class Visitor {
     this.staff.castShadow = true;
 
     const cuff = applyReveal(
-      lit(new MeshStandardMaterial({ color: '#b09a80', roughness: 0.96, side: DoubleSide }), this.lamp, {
+      lit(new MeshStandardMaterial({ color: '#5c3524', roughness: 0.96, side: DoubleSide }), this.lamp, {
         head: NOISE,
         color:
           'diffuseColor.rgb *= (.55 + .6 * ltNoise(vec2(vSkin.x * 16., vSkin.y * 3.))) * (gl_FrontFacing ? 1. : .12);\n          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .035, .024), smoothstep(.012, .008, abs(vObj.y - .93)) + smoothstep(.012, .008, abs(vObj.y - .87)));',

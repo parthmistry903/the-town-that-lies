@@ -118,14 +118,15 @@ export class Beam {
     this.spot.target.position.copy(this.flame).addScaledVector(this.dir, 5);
     const soft = clamp((this.far / 5.2) ** 1.7, 0.13, 1);
     this.soft = snap ? soft : damp(this.soft, soft, 6, dt);
-    this.spot.intensity = 66 * pose.raise * this.soft;
+    this.spot.intensity = 66 * pose.raise * this.soft * (1 - 0.82 * this.plain);
     // A dark lamp still counts as a light, so the shaders never change. Only its shadow picture sleeps.
     this.spot.shadow.autoUpdate = pose.raise > 0.01;
     // The pool lies on the stones ahead, not on the hood right beside the lantern.
     this.glow.position.copy(this.flame).addScaledVector(this.dir, 0.55 * pose.raise);
     this.glow.position.y = lerp(this.flame.y, this.lift + 1.15, pose.raise);
     // Inside the last house the room has its own warm light. The lantern is not needed any more.
-    this.glow.intensity = lerp(3.6, 7 + 24 * this.soft, pose.raise) * (1 - 0.85 * smoothstep(0.05, 0.45, this.lift));
+    this.glow.intensity =
+      lerp(2.5, 7 + 24 * this.soft, pose.raise) * (1 - 0.72 * this.plain) * (1 - 0.85 * smoothstep(0.05, 0.45, this.lift));
   }
 
   setRaise(raise: number): void {

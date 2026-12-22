@@ -48,6 +48,8 @@ const ALSO: Partial<Record<LieId, V3>> = { heir: BOARDS.saleBoard.pos, face: BOA
 /** A good spot to look up from. */
 const MOON_STAND = [0, -76] as const;
 const MOON = new Vector3(...MOON_DIR);
+/** Standing beside something hidden, the visitor turns halfway towards it. */
+const HALF = 0.5;
 /** Fade of the dark when the menu carries you to another place. */
 const HOP = 0.25;
 
@@ -351,7 +353,13 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     const target = dev.aim ?? SHOT_AIM[shot];
     const [x, z] = shot === 'moon' ? MOON_STAND : STAND[shot];
     const [tx, , tz] = target === 'moon' ? MOON_DIR : target === 'door' ? DOOR_FOCUS : FOCUS[target];
-    walker.put(x, z, target === 'moon' ? Math.atan2(-tx, -tz) : Math.atan2(-(tx - x), -(tz - z)));
+    // With the lantern down the visitor has just arrived and has only half turned to it.
+    const arrived = dev.raise !== null && dev.raise < 0.5;
+    walker.put(
+      x,
+      z,
+      arrived ? HALF * Math.atan2(-(tx - x), -(tz - z)) : target === 'moon' ? Math.atan2(-tx, -tz) : Math.atan2(-(tx - x), -(tz - z)),
+    );
     hold = { on: true, aim: target };
     beam.setRaise(dev.raise ?? 1);
     if ((dev.raise ?? 1) > 0.5) cast.heirFound();
@@ -433,7 +441,13 @@ export const createExperience: CreateExperience = async (ctx, world) => {
 
       const intent = core.update(f.dt, performance.now());
       const playing = phase === 'play';
-      if (playing && !hop) walker.update(f.dt, intent, rig.yaw, beam.face);
+      if (playing && !hop)
+        walker.update(
+          f.dt,
+          intent,
+          rig.yaw,
+          beam.face ?? (pose.speed < 0.05 && sense.pull > 0.45 ? HALF * Math.atan2(-sense.x, -sense.z) : null),
+        );
       changePlace(f.dt);
       if (phase === 'door') {
         const arrived = ending.update(f.dt, world, rig);

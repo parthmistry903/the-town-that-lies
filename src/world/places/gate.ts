@@ -2,9 +2,10 @@ import { BOARDS, GATE_Z } from '../../shared/layout.ts';
 import { COLOR } from '../../shared/tokens.ts';
 import type { MeshBuilder } from '../kit/builder.ts';
 import * as F from '../kit/facade.ts';
+import { bicycle, crate, pot, sack, wire } from '../kit/street.ts';
 import { lot, PLASTER } from '../lots.ts';
 import { MAT } from '../materials/ids.ts';
-import { onFront } from './frame.ts';
+import { alongFront, onFront } from './frame.ts';
 import { roof } from './house.ts';
 
 /** The carved timber gate of the pol, with a small room above it. Opening 4.4 m wide, 4.2 m high. */
@@ -67,7 +68,7 @@ export const gate = (b: MeshBuilder): void => {
             }
           });
         }
-        b.at(-s * 0.2, 3.1, 0, () => F.bracket(b, { out: 0.78, h: 1.02, t: 0.13, color: wood }), { y: (-s * Math.PI) / 2 });
+        b.at(-s * 0.2, 3.1, 0, () => F.bracket(b, { out: 0.78, h: 1.02, t: 0.13, color: wood, fine: true }), { y: (-s * Math.PI) / 2 });
       });
     }
     b.at(0, 4.2, 0, () => F.beam(b, { w: 5.5, h: 0.42, d: 0.56, color: wood }));
@@ -82,40 +83,130 @@ export const gate = (b: MeshBuilder): void => {
       b.at(0, 0.62, 0.0, () => F.lattice(b, { w: 0.8, h: 0.8, pattern: 1, color: wood }));
       roof(b, 5.3, 1.85, 0, 1.6);
     });
-    // The two chains that hold the sign
-    b.paint(MAT.iron, COLOR.iron, 0.1);
-    const top = 4.2;
-    const board = BOARDS.gateSign;
-    const from = board.pos[1] + board.h / 2 - 0.02;
-    for (const s of [-1, 1])
-      for (let i = 0; i < 5; i++) {
-        const y = from + ((i + 0.5) / 5) * (top - from);
-        b.at(
-          s * (board.w / 2 - 0.22),
-          y,
-          board.pos[2] - GATE_Z,
-          () => {
-            const ring = Array.from({ length: 10 }, (_, k): [number, number, number] => {
-              const a = (k / 10) * Math.PI * 2;
-              return [Math.cos(a) * 0.026, Math.sin(a) * 0.042, 0];
-            });
-            b.tube(ring, 0.008, 4, { closed: true });
-          },
-          { y: i % 2 ? Math.PI / 2 : 0 },
-        );
-      }
   });
 };
 
-/** Outside the gate: two quiet walls, dark and close, that frame the first picture. */
+/** Wooden frame and two chains. It hangs from the lintel and swings, so it is built on its own. */
+export const SIGN_HINGE = 4.2;
+export const gateSignFrame = (b: MeshBuilder): void => {
+  const { pos, w, h } = BOARDS.gateSign;
+  b.at(pos[0], pos[1] - h / 2, pos[2] - 0.035, () => {
+    b.paint(MAT.wood, '#3f2718', 0.06);
+    b.box(w - 0.04, h, 0.05, { bevel: 0.006, grain: 'x' });
+    for (const y of [-0.035, h - 0.035]) b.at(0, y, 0.012, () => b.box(w + 0.1, 0.07, 0.09, { bevel: 0.014 }));
+    for (const s of [-1, 1]) b.at((s * w) / 2, 0, 0.012, () => b.box(0.07, h, 0.085, { bevel: 0.014 }));
+  });
+  b.paint(MAT.iron, COLOR.iron, 0.1);
+  const from = pos[1] + h / 2 + 0.02;
+  for (const s of [-1, 1])
+    for (let i = 0; i < 5; i++) {
+      const y = from + ((i + 0.5) / 5) * (SIGN_HINGE - from);
+      b.at(
+        s * (w / 2 - 0.22),
+        y,
+        pos[2] - 0.03,
+        () => {
+          const ring = Array.from({ length: 10 }, (_, k): [number, number, number] => {
+            const a = (k / 10) * Math.PI * 2;
+            return [Math.cos(a) * 0.026, Math.sin(a) * 0.042, 0];
+          });
+          b.tube(ring, 0.008, 4, { closed: true });
+        },
+        { y: i % 2 ? Math.PI / 2 : 0 },
+      );
+    }
+};
+
+/** Outside the gate: two old walls, dark and close, that frame the first picture. People have used them for a hundred years. */
 export const flanks = (b: MeshBuilder): void => {
   for (const id of ['W0', 'E0'] as const) {
     const l = lot(id);
     const w = l.to - l.from;
+    const left = id === 'W0';
     onFront(b, l, () => {
-      const list = [-0.28, 0.12].map((k) => ({ x: k * w, y: 3.3 + b.random() * 0.3, w: 0.8, h: 1.05 }));
-      F.wall(b, { w, h: l.height, color: PLASTER[l.palette], openings: list, foot: 0.8, sides: l.depth, bulge: 0.05 });
-      for (const o of list) b.at(o.x, o.y, 0, () => F.shutters(b, { w: o.w, h: o.h, color: '#4A5468', open: 0.04, lit: false, slats: 7 }));
+      const x = (z: number) => alongFront(l, z);
+      const windows = [0.6, 5.2].map((z) => ({ x: x(z), y: 3.25 + b.random() * 0.3, w: 0.8, h: 1.05 }));
+      const niche = { x: x(left ? -2.35 : -2.5), y: 1.35, w: 0.42, h: 0.6 };
+      const door = { x: x(left ? 3.4 : 0.9), y: 0.18, w: 1.0, h: 1.95 };
+      F.wall(b, {
+        w,
+        h: l.height,
+        color: PLASTER[l.palette],
+        openings: [...windows, niche, door],
+        foot: 0.72,
+        sides: l.depth,
+        bulge: 0.06,
+      });
+      windows.forEach((o, i) => {
+        b.at(o.x, o.y, 0, () => F.shutters(b, { w: o.w, h: o.h, color: '#4A5468', open: i ? 0.04 : 0.3, lit: false, slats: 7 }));
+        b.paint(MAT.tile, COLOR.terracotta, 0.1);
+        b.at(o.x, o.y + o.h + 0.2, 0, () => F.tileRoof(b, { w: 1.3, d: 0.42, rise: 0.2, sag: 0.01 }));
+      });
+      b.at(door.x, door.y, 0, () => F.door(b, { w: door.w, h: door.h, color: left ? '#2F4B6E' : '#5B2A3C', plain: true }));
+      b.paint(MAT.stone, COLOR.stone, 0.1);
+      b.at(door.x, 0, 0.1, () => b.box(1.4, 0.18, 0.42, { bevel: 0.02, skip: ['bottom', 'back'] }));
+      // A niche with a small oil lamp, and soot above it
+      b.paint(MAT.plaster, '#3a2a20', 0.05);
+      b.plane([niche.x - niche.w / 2, niche.y, -0.235], [niche.w, 0, 0], [0, niche.h, 0]);
+      b.at(niche.x, niche.y, -0.08, () => {
+        b.paint(MAT.tile, COLOR.terracotta, 0.1);
+        b.lathe(
+          [
+            [0, 0],
+            [0.05, 0],
+            [0.085, 0.035],
+            [0.075, 0.04],
+            [0, 0.028],
+          ],
+          12,
+          50,
+        );
+        b.paint(MAT.glow, '#FFC070', 0);
+        b.at(0, 0.035, 0.05, () =>
+          b.lathe(
+            [
+              [0, 0],
+              [0.012, 0.018],
+              [0.008, 0.045],
+              [0, 0.075],
+            ],
+            6,
+            90,
+          ),
+        );
+      });
+      b.paint(MAT.wood, COLOR.woodDark, 0.1);
+      b.at(niche.x, niche.y - 0.06, 0.02, () => b.box(niche.w + 0.16, 0.06, 0.14, { bevel: 0.01, skip: ['back'] }));
+      // Band between the floors, a rain pipe, and the electricity that came later
+      b.at(0, 2.78, 0, () => F.cornice(b, { w, size: 0.62, color: COLOR.woodDark, fringe: false }));
+      b.paint(MAT.iron, '#4b4f57', 0.12);
+      const px = x(left ? -3.55 : -3.7);
+      b.tube(
+        [
+          [px, l.height - 0.1, 0.09],
+          [px, 2.6, 0.1],
+          [px + 0.02, 0.4, 0.1],
+          [px + 0.05, 0.16, 0.2],
+        ],
+        0.042,
+        8,
+      );
+      for (const y of [0.9, 2.3, 4.0]) b.at(px, y, 0.05, () => b.box(0.13, 0.035, 0.13));
+      const mx = x(left ? -1.25 : -0.6);
+      b.paint(MAT.paint, '#6d7078', 0.08);
+      b.at(mx, 1.5, 0.05, () => b.box(0.3, 0.4, 0.12, { bevel: 0.012 }));
+      wire(b, [mx - 0.08, 1.9, 0.06], [mx - 0.1, 2.72, 0.13], 0.0, 0.008, 4);
+      wire(b, [mx + 0.06, 1.9, 0.06], [x(-4.2), 3.0, 0.16], 0.12, 0.007, 8);
+      wire(b, [x(7), 3.02, 0.17], [x(-4.2), 3.06, 0.17], 0.09, 0.011, 14);
+      if (left) {
+        b.at(x(-0.4), 0, 0.3, () => bicycle(b), { x: -0.16 });
+        b.at(x(4.6), 0, 0.28, () => pot(b, 0.22));
+      } else {
+        b.at(x(-1.7), 0, 0.3, () => pot(b, 0.24));
+        b.at(x(-1.2), 0, 0.27, () => pot(b, 0.17, '#7d4a35'));
+        b.at(x(-2.9), 0, 0.32, () => crate(b, 0.5, 0.3, 0.34));
+        b.at(x(-2.86), 0.31, 0.3, () => sack(b, 0.36, 0.16));
+      }
       b.at(0, l.height - 0.18, 0, () => F.cornice(b, { w, size: 0.8 }));
       roof(b, w, l.height, 0, l.depth);
     });

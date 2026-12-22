@@ -1,0 +1,437 @@
+import '@fontsource/shrikhand/400.css';
+import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
+import { SHEET, SIGNS } from '../../content/signs.ts';
+import type { Tier } from '../../shared/ids.ts';
+import { mulberry32 } from '../../shared/math.ts';
+import { COLOR } from '../../shared/tokens.ts';
+
+/** Every painted word of the town on one canvas. */
+type G = CanvasRenderingContext2D;
+type Draw = (g: G, w: number, h: number, random: () => number) => void;
+interface Item {
+  w: number;
+  h: number;
+  draw: Draw;
+}
+const SIGN = '"Shrikhand", Georgia, serif';
+const SMALL = '"Atkinson Hyperlegible Next Variable", "Helvetica Neue", Arial, sans-serif';
+
+const fit = (g: G, text: string, font: string, size: number, max: number): number => {
+  g.font = `${size}px ${font}`;
+  const w = g.measureText(text).width;
+  const s = w > max ? (size * max) / w : size;
+  g.font = `${s}px ${font}`;
+  return s;
+};
+
+/** Planks with grain, old layers of paint, dirt at the edges. */
+const board = (g: G, w: number, h: number, color: string, random: () => number, planks = 3): void => {
+  g.fillStyle = color;
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) {
+    g.globalAlpha = 0.025 + random() * 0.045;
+    g.fillStyle = random() < 0.5 ? '#000' : '#fff';
+    g.fillRect(random() * w, random() * h, w * (0.05 + random() * 0.3), 1 + random() * 1.5);
+  }
+  for (let i = 1; i < planks; i++) {
+    g.globalAlpha = 0.45;
+    g.fillStyle = '#1a0e08';
+    g.fillRect(0, (h * i) / planks - 1.5, w, 3);
+  }
+  g.globalAlpha = 1;
+  const edge = g.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, w * 0.62);
+  edge.addColorStop(0, 'rgba(30,14,5,0)');
+  edge.addColorStop(1, 'rgba(30,14,5,.5)');
+  g.fillStyle = edge;
+  g.fillRect(0, 0, w, h);
+};
+const chips = (g: G, w: number, h: number, random: () => number, amount: number, color = '#3a2115'): void => {
+  g.fillStyle = color;
+  for (let i = 0; i < amount; i++) {
+    const x = random() * w;
+    const y = random() < 0.4 ? (random() < 0.5 ? random() * h * 0.08 : h - random() * h * 0.08) : random() * h;
+    g.globalAlpha = 0.5 + random() * 0.4;
+    g.beginPath();
+    const r = 0.8 + random() ** 4 * h * 0.035;
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2;
+      const q = r * (0.5 + random() * 0.7);
+      g.lineTo(x + Math.cos(a) * q * 1.6, y + Math.sin(a) * q);
+    }
+    g.fill();
+  }
+  g.globalAlpha = 1;
+};
+const border = (g: G, w: number, h: number, color: string, k = 0.055): void => {
+  g.strokeStyle = color;
+  g.lineWidth = h * 0.022;
+  g.strokeRect(h * k, h * k, w - 2 * h * k, h - 2 * h * k);
+  g.lineWidth = h * 0.008;
+  g.strokeRect(h * k * 1.75, h * k * 1.75, w - 3.5 * h * k, h - 3.5 * h * k);
+};
+/** A line of letters with the drop shadow every sign painter in India adds. */
+const painted = (g: G, text: string, x: number, y: number, size: number, max: number, ink: string, shadow: string): void => {
+  const s = fit(g, text, SIGN, size, max);
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = shadow;
+  for (let i = 1; i <= 5; i++) g.fillText(text, x + (s * 0.045 * i) / 5, y + (s * 0.045 * i) / 5);
+  g.fillStyle = ink;
+  g.fillText(text, x, y);
+};
+/** Letters of light on almost nothing. The material makes bright parts glow. */
+const light = (g: G, text: string, x: number, y: number, size: number, max: number, font = SIGN): void => {
+  const s = fit(g, text, font, size, max);
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.shadowColor = COLOR.lime;
+  g.shadowBlur = s * 0.22;
+  g.fillStyle = COLOR.lime;
+  g.fillText(text, x, y);
+  g.shadowBlur = 0;
+  g.fillStyle = COLOR.limePale;
+  g.fillText(text, x, y);
+};
+const dark = (g: G, w: number, h: number, random: () => number, line = true): void => {
+  g.fillStyle = '#0d1208';
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 90; i++) {
+    g.globalAlpha = 0.05;
+    g.fillStyle = '#9fbf6a';
+    g.fillRect(random() * w, random() * h, w * 0.2, 1);
+  }
+  g.globalAlpha = 1;
+  if (line) {
+    g.strokeStyle = '#7fae2c';
+    g.lineWidth = h * 0.014;
+    g.strokeRect(h * 0.06, h * 0.06, w - h * 0.12, h - h * 0.12);
+  }
+};
+const twoLines =
+  (sign: { gu?: string; en: string }, back: string, ink: string, second: string, shadow: string): Draw =>
+  (g, w, h, random) => {
+    board(g, w, h, back, random);
+    border(g, w, h, second);
+    if (sign.gu) {
+      painted(g, sign.gu, w / 2, h * 0.53, h * 0.44, w * 0.84, ink, shadow);
+      painted(g, sign.en, w / 2, h * 0.82, h * 0.21, w * 0.76, second, shadow);
+    } else painted(g, sign.en, w / 2, h * 0.64, h * 0.42, w * 0.84, ink, shadow);
+    chips(g, w, h, random, 90);
+  };
+const twoLinesOfLight =
+  (sign: { gu?: string; en: string }): Draw =>
+  (g, w, h, random) => {
+    dark(g, w, h, random);
+    if (sign.gu) {
+      light(g, sign.gu, w / 2, h * 0.52, h * 0.44, w * 0.8);
+      light(g, sign.en, w / 2, h * 0.84, h * 0.25, w * 0.76);
+    } else light(g, sign.en, w / 2, h * 0.63, h * 0.36, w * 0.86);
+  };
+
+const paper = (g: G, w: number, h: number, random: () => number, color = '#EFE6D2'): void => {
+  g.fillStyle = color;
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 160; i++) {
+    g.globalAlpha = 0.03;
+    g.fillStyle = random() < 0.6 ? '#7a5a30' : '#fff';
+    g.fillRect(random() * w, random() * h, random() * w * 0.12, 1);
+  }
+  g.globalAlpha = 0.1;
+  g.fillStyle = '#5a4020';
+  g.fillRect(0, h * 0.333, w, 1.5);
+  g.fillRect(0, h * 0.666, w, 1.5);
+  g.globalAlpha = 1;
+};
+
+/** The big resume: the same page twice. In the light, something else is written between all the lines. */
+const bigSheet =
+  (truth: boolean): Draw =>
+  (g, w, h, random) => {
+    if (truth) {
+      g.fillStyle = '#11160b';
+      g.fillRect(0, 0, w, h);
+    } else paper(g, w, h, random);
+    const ink = truth ? '#55633c' : '#231A12';
+    const soft = truth ? '#3a4528' : '#6b5b48';
+    const left = w * 0.1;
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    const row = (n: number) => h * 0.105 + n * h * 0.0585;
+    const write = (text: string, n: number, size: number, color: string, font = SMALL, weight = '') => {
+      const s = fit(g, text, font, size, w * 0.8);
+      g.font = `${weight} ${s}px ${font}`;
+      g.fillStyle = color;
+      g.fillText(text, left, row(n));
+    };
+    write(SHEET.name, 0.5, h * 0.072, ink, SMALL, '700');
+    write(SHEET.role, 1.6, h * 0.036, soft);
+    g.fillStyle = truth ? '#46572c' : '#a5482f';
+    g.fillRect(left, row(2.1), w * 0.8, h * 0.004);
+    SHEET.lines.forEach((line, i) => {
+      write(line, 3.4 + i * 3, h * 0.041, ink, SMALL, '600');
+      g.fillStyle = soft;
+      for (let k = 0; k < (truth ? 0 : 1); k++) {
+        g.globalAlpha = 0.45;
+        g.fillRect(left, row(4.3 + i * 3 + k) - h * 0.008, w * (0.55 + random() * 0.24), h * 0.008);
+      }
+      g.globalAlpha = 1;
+    });
+    if (!truth) return;
+    for (let n = 0; n < 15; n++) {
+      if (n === 0 || (n - 3) % 3 === 0) continue;
+      const y = row(n + 0.35);
+      const s = fit(g, SHEET.hidden, SMALL, h * 0.043, w * (n % 2 ? 0.86 : 0.8));
+      g.font = `700 ${s}px ${SMALL}`;
+      g.shadowColor = COLOR.lime;
+      g.shadowBlur = s * 0.5;
+      g.fillStyle = COLOR.lime;
+      g.fillText(SHEET.hidden, w * 0.07 + (n % 3) * w * 0.012, y);
+      g.shadowBlur = 0;
+      g.fillStyle = COLOR.limePale;
+      g.fillText(SHEET.hidden, w * 0.07 + (n % 3) * w * 0.012, y);
+    }
+  };
+
+/** Small resumes that nobody can read from below: bars instead of words, eight layouts. */
+const smallSheet =
+  (kind: number, truth: boolean): Draw =>
+  (g, w, h, random) => {
+    if (truth) {
+      g.fillStyle = '#11160b';
+      g.fillRect(0, 0, w, h);
+    } else paper(g, w, h, random, ['#EFE6D2', '#E9DFC8', '#F1EADB'][kind % 3]);
+    const ink = truth ? '#46532f' : '#4a3d30';
+    const x = kind % 2 ? w * 0.1 : w * 0.36;
+    g.fillStyle = ink;
+    if (!(kind % 2)) g.fillRect(w * 0.08, h * 0.08, w * 0.2, w * 0.24);
+    if (kind === 4 || kind === 6) g.fillRect(0, 0, w, h * 0.045);
+    g.fillRect(x, h * 0.09, w * 0.42, h * 0.032);
+    g.globalAlpha = 0.6;
+    g.fillRect(x, h * 0.145, w * 0.3, h * 0.014);
+    for (let i = 0; i < 13; i++) {
+      const y = h * (0.27 + i * 0.052);
+      if (i % (3 + (kind % 3)) === 0) {
+        g.globalAlpha = 0.95;
+        g.fillRect(w * 0.1, y, w * 0.26, h * 0.018);
+      } else {
+        g.globalAlpha = 0.5;
+        g.fillRect(w * 0.1, y, w * (0.45 + random() * 0.33), h * 0.01);
+      }
+    }
+    g.globalAlpha = 1;
+    if (!truth) return;
+    g.textAlign = 'left';
+    for (let i = 0; i < 8; i++) {
+      const s = fit(g, SHEET.hidden, SMALL, h * 0.07, w * 0.92);
+      g.font = `700 ${s * 1.0}px ${SMALL}`;
+      g.fillStyle = COLOR.lime;
+      g.fillText(SHEET.hidden, w * 0.04, h * (0.12 + i * 0.112));
+    }
+  };
+
+const letter =
+  (text: string, truth: boolean): Draw =>
+  (g, w, h, random) => {
+    if (truth) dark(g, w, h, random);
+    else {
+      paper(g, w, h, random, '#F0E8D6');
+      g.strokeStyle = '#b9a98a';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(w / 2, h * 0.46);
+      g.lineTo(w, 0);
+      g.stroke();
+      g.fillStyle = '#7A1D1A';
+      g.fillRect(w * 0.82, h * 0.62, w * 0.11, h * 0.24);
+    }
+    const [first, second] = text.split(': ') as [string, string];
+    g.textAlign = 'left';
+    const put = (t: string, y: number, size: number, weight: string) => {
+      const s = fit(g, t, SMALL, size, w * 0.72);
+      g.font = `${weight} ${s}px ${SMALL}`;
+      g.fillStyle = truth ? COLOR.limePale : '#231A12';
+      if (truth) {
+        g.shadowColor = COLOR.lime;
+        g.shadowBlur = s * 0.25;
+      }
+      g.fillText(t, w * 0.08, y);
+      g.shadowBlur = 0;
+    };
+    put(`${first}:`, h * 0.62, h * 0.13, '400');
+    put(second, h * 0.84, h * 0.2, '700');
+  };
+
+const nameplate: Draw = (g, w, h, random) => {
+  g.fillStyle = '#caa050';
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 220; i++) {
+    g.globalAlpha = 0.05;
+    g.fillStyle = random() < 0.5 ? '#fff3c8' : '#4a2f0a';
+    g.fillRect(0, random() * h, w, 1);
+  }
+  g.globalAlpha = 1;
+  g.strokeStyle = '#6a4714';
+  g.lineWidth = h * 0.03;
+  g.strokeRect(h * 0.09, h * 0.09, w - h * 0.18, h - h * 0.18);
+  const s = fit(g, SIGNS.nameplate.en, SMALL, h * 0.5, w * 0.8);
+  g.font = `700 ${s}px ${SMALL}`;
+  g.textAlign = 'center';
+  g.fillStyle = '#ffe9ad';
+  g.fillText(SIGNS.nameplate.en, w / 2 + 1.5, h * 0.66 + 1.5);
+  g.fillStyle = '#2b1a06';
+  g.fillText(SIGNS.nameplate.en, w / 2, h * 0.66);
+};
+const tag: Draw = (g, w, h, random) => {
+  g.fillStyle = '#11160b';
+  g.fillRect(0, 0, w, h);
+  dark(g, w, h, random);
+  light(g, 'Loan', w / 2, h * 0.44, h * 0.36, w * 0.8);
+  light(g, 'still open', w / 2, h * 0.8, h * 0.3, w * 0.82);
+};
+const engraved =
+  (text: string): Draw =>
+  (g, w, h) => {
+    g.fillStyle = '#060905';
+    g.fillRect(0, 0, w, h);
+    light(g, text, w / 2, h * 0.7, h * 0.62, w * 0.9);
+  };
+/** Pencil drawings on the wall of the last room: the town itself, as a plan. */
+const sketch =
+  (kind: number): Draw =>
+  (g, w, h, random) => {
+    paper(g, w, h, random, '#EDE3CC');
+    g.strokeStyle = '#4b4238';
+    g.lineCap = 'round';
+    const line = (...p: number[]) => {
+      for (let pass = 0; pass < 2; pass++) {
+        g.globalAlpha = 0.55;
+        g.lineWidth = 1.4;
+        g.beginPath();
+        for (let i = 0; i < p.length; i += 2)
+          g.lineTo((p[i] as number) * w + (random() - 0.5) * 2.4, (p[i + 1] as number) * h + (random() - 0.5) * 2.4);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+    };
+    const ring = (x: number, y: number, r: number) =>
+      line(
+        ...Array.from({ length: 21 }, (_, i) => [x + Math.cos((i / 20) * 6.283) * r, y + (Math.sin((i / 20) * 6.283) * r * w) / h]).flat(),
+      );
+    if (kind === 0) {
+      line(0.1, 0.9, 0.1, 0.35, 0.5, 0.15, 0.9, 0.35, 0.9, 0.9, 0.1, 0.9);
+      line(0.4, 0.9, 0.4, 0.55, 0.6, 0.55, 0.6, 0.9);
+      line(0.1, 0.45, 0.9, 0.45);
+    } else if (kind === 1) {
+      ring(0.5, 0.45, 0.3);
+      for (const k of [0.3, 0.45, 0.6]) line(0.5 - 0.3, k, 0.8, k);
+      line(0.5, 0.2, 0.42, 0.45, 0.5, 0.7);
+      line(0.5, 0.2, 0.58, 0.45, 0.5, 0.7);
+    } else if (kind === 2) {
+      line(0.2, 0.1, 0.2, 0.9);
+      line(0.8, 0.1, 0.8, 0.9);
+      for (let i = 0; i < 6; i++) line(0.2, 0.15 + i * 0.14, 0.06, 0.18 + i * 0.14);
+      for (let i = 0; i < 6; i++) line(0.8, 0.12 + i * 0.14, 0.94, 0.16 + i * 0.14);
+      line(0.5, 0.95, 0.45, 0.6, 0.55, 0.35, 0.5, 0.08);
+    } else if (kind === 3) {
+      for (let i = 0; i < 4; i++) {
+        line(0.15, 0.15 + i * 0.2, 0.4, 0.15 + i * 0.2, 0.4, 0.27 + i * 0.2, 0.15, 0.27 + i * 0.2, 0.15, 0.15 + i * 0.2);
+        line(0.4, 0.21 + i * 0.2, 0.62, 0.5);
+      }
+      ring(0.74, 0.5, 0.13);
+    } else if (kind === 4) {
+      line(0.35, 0.85, 0.65, 0.85, 0.62, 0.35, 0.38, 0.35, 0.35, 0.85);
+      line(0.38, 0.35, 0.5, 0.18, 0.62, 0.35);
+      ring(0.5, 0.6, 0.07);
+      for (let i = 0; i < 7; i++)
+        line(0.5 + Math.cos(i * 0.9) * 0.2, 0.6 + Math.sin(i * 0.9) * 0.16, 0.5 + Math.cos(i * 0.9) * 0.36, 0.6 + Math.sin(i * 0.9) * 0.3);
+    } else {
+      ring(0.32, 0.4, 0.16);
+      ring(0.68, 0.4, 0.16);
+      line(0.48, 0.4, 0.52, 0.4);
+      line(0.2, 0.75, 0.5, 0.82, 0.8, 0.75);
+    }
+  };
+
+const ITEMS = {
+  gateLie: { w: 896, h: 308, draw: twoLines(SIGNS.gateLie, '#7A1D1A', '#F4D789', '#F0B84A', '#2a0806') },
+  gateTruth: { w: 896, h: 308, draw: twoLinesOfLight(SIGNS.gateTruth) },
+  saleLie: { w: 640, h: 243, draw: twoLines(SIGNS.saleLie, '#E9D9B4', '#7A1D1A', '#2F4B6E', 'rgba(60,30,10,.35)') },
+  saleTruth: { w: 640, h: 243, draw: twoLinesOfLight(SIGNS.saleTruth) },
+  bigLie: { w: 560, h: 790, draw: bigSheet(false) },
+  bigTruth: { w: 560, h: 790, draw: bigSheet(true) },
+  tea: { w: 512, h: 160, draw: twoLines(SIGNS.tea, '#1F3A56', '#F4D789', '#F0EAD8', '#0b1520') },
+  office: { w: 512, h: 160, draw: twoLines(SIGNS.office, '#E4D3AC', '#2F4B6E', '#7A1D1A', 'rgba(40,20,5,.4)') },
+  post: { w: 512, h: 160, draw: twoLines(SIGNS.post, '#8E1F1A', '#F6E3B0', '#F6E3B0', '#2b0705') },
+  letterLie: { w: 340, h: 240, draw: letter(SIGNS.letterLie.en, false) },
+  letterTruth: { w: 340, h: 240, draw: letter(SIGNS.letterTruth.en, true) },
+  nameplate: { w: 384, h: 128, draw: nameplate },
+  loanTag: { w: 240, h: 150, draw: tag },
+  queue: { w: 256, h: 72, draw: engraved(SIGNS.queue.en) },
+  workers: { w: 256, h: 72, draw: engraved(SIGNS.workers.en) },
+  ledger: { w: 256, h: 72, draw: engraved(SIGNS.ledger.en) },
+  ...(Object.fromEntries(
+    Array.from({ length: 8 }, (_, i) => [
+      [`sheet${i}`, { w: 126, h: 180, draw: smallSheet(i, false) }],
+      [`sheetT${i}`, { w: 126, h: 180, draw: smallSheet(i, true) }],
+    ]).flat(),
+  ) as Record<`sheet${number}` | `sheetT${number}`, Item>),
+  ...(Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`sketch${i}`, { w: 150, h: 190, draw: sketch(i) }])) as Record<
+    `sketch${number}`,
+    Item
+  >),
+} satisfies Record<string, Item>;
+export type Word = keyof typeof ITEMS;
+
+/** u0 v0 u1 v1, v upwards as three.js wants it. */
+export type Spot = readonly [number, number, number, number];
+export interface Atlas {
+  texture: CanvasTexture;
+  spot(name: Word): Spot;
+}
+
+const SIZE = 2048;
+const GAP = 8;
+
+/** Waits for the fonts, both halves: the Gujarati part is a separate file that loads only when asked for. */
+export const createAtlas = async (tier: Tier): Promise<Atlas> => {
+  await Promise.all([
+    document.fonts.load('64px Shrikhand', 'ચા'),
+    document.fonts.load('64px Shrikhand', 'Tea'),
+    document.fonts.load(`64px ${SMALL}`, 'A. Rao').catch(() => []),
+  ]);
+  const scale = tier === 'low' ? 0.5 : 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE * scale;
+  const g = canvas.getContext('2d') as G;
+  g.scale(scale, scale);
+  const spots = new Map<string, Spot>();
+  const list = (Object.entries(ITEMS) as [Word, Item][]).sort((a, b) => b[1].h - a[1].h);
+  let x = GAP;
+  let y = GAP;
+  let row = 0;
+  list.forEach(([name, item], i) => {
+    if (x + item.w + GAP > SIZE) {
+      x = GAP;
+      y += row + GAP;
+      row = 0;
+    }
+    g.save();
+    g.translate(x, y);
+    g.beginPath();
+    g.rect(0, 0, item.w, item.h);
+    g.clip();
+    item.draw(g, item.w, item.h, mulberry32(100 + i));
+    g.restore();
+    spots.set(name, [x / SIZE, 1 - (y + item.h) / SIZE, (x + item.w) / SIZE, 1 - y / SIZE]);
+    x += item.w + GAP;
+    row = Math.max(row, item.h);
+  });
+  if (y + row > SIZE) throw new Error('The sign canvas is full');
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  return { texture, spot: (name) => spots.get(name) as Spot };
+};

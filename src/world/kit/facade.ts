@@ -94,29 +94,35 @@ export const wall = (b: MeshBuilder, o: WallOptions): void => {
     b.plane([w / 2, y0, 0], [0, 0, -sides], [0, h, 0], 1.1);
     b.plane([-w / 2, y0, -sides], [0, 0, sides], [0, h, 0], 1.1);
   }
-  if (foot > 0) {
-    b.paint(MAT.stone, COLOR.stone, 0.12);
-    const doors = openings.filter((p) => p.y < y0 + foot).sort((p, q) => p.x - q.x);
-    let from = -w / 2;
-    for (const p of [...doors, { x: w / 2 + 1, w: 2 }]) {
-      const to = Math.min(w / 2, p.x - p.w / 2);
-      if (to - from > 0.05)
-        b.at((from + to) / 2, y0, 0, () => {
-          b.moulding(
-            [
-              [0.07, 0],
-              [0.07, foot - 0.09],
-              [0.1, foot - 0.07],
-              [0.1, foot - 0.02],
-              [0.02, foot + 0.02],
-            ],
-            to - from,
-          );
-        });
-      from = p.x + p.w / 2;
-    }
+  if (foot > 0) stoneFoot(b, o);
+};
+
+/** The stone band at the bottom of a wall, with gaps for the doors. */
+const stoneFoot = (b: MeshBuilder, o: WallOptions): void => {
+  const { w, openings = [], foot = 0.6, y0 = 0 } = o;
+  b.paint(MAT.stone, COLOR.stone, 0.12);
+  const doors = openings.filter((p) => p.y < y0 + foot).sort((p, q) => p.x - q.x);
+  let from = -w / 2;
+  for (const p of [...doors, { x: w / 2 + 1, w: 2 }]) {
+    const to = Math.min(w / 2, p.x - p.w / 2);
+    if (to - from > 0.05)
+      b.at((from + to) / 2, y0, 0, () => {
+        b.moulding(
+          [
+            [0.07, 0],
+            [0.07, foot - 0.09],
+            [0.1, foot - 0.07],
+            [0.1, foot - 0.02],
+            [0.02, foot + 0.02],
+          ],
+          to - from,
+        );
+      });
+    from = p.x + p.w / 2;
   }
 };
+
+export { stoneFoot as foot };
 
 /** The raised step in front of a house, with two smaller steps down to the lane. */
 export const otla = (b: MeshBuilder, o: { w: number; h?: number; d?: number; door?: number; color?: string }): void => {
@@ -221,38 +227,31 @@ const bezier = (p0: P2, p1: P2, p2: P2, p3: P2, t: number): P2 => {
 };
 
 /** Flat round knob on both faces of a carved board. */
-const rosette = (b: MeshBuilder, r: number, thickness: number) => {
-  for (const s of [0, 1])
-    b.at(
-      0,
-      0,
-      s ? thickness : 0,
-      () =>
-        b.lathe(
-          [
-            [r, 0],
-            [r, 0.012],
-            [r * 0.62, 0.02],
-            [r * 0.5, 0.012],
-            [r * 0.3, 0.026],
-            [0, 0.03],
-          ],
-          10,
-          35,
-        ),
-      {
-        x: s ? Math.PI / 2 : -Math.PI / 2,
-      },
-    );
+const rosette = (b: MeshBuilder, r: number, thickness: number, fine: boolean) => {
+  const profile: P2[] = fine
+    ? [
+        [r, 0],
+        [r, 0.012],
+        [r * 0.62, 0.02],
+        [r * 0.5, 0.012],
+        [r * 0.3, 0.026],
+        [0, 0.03],
+      ]
+    : [
+        [r, 0],
+        [r * 0.8, 0.018],
+        [0, 0.026],
+      ];
+  for (const s of [0, 1]) b.at(0, 0, s ? thickness : 0, () => b.lathe(profile, fine ? 10 : 7, 35), { x: s ? Math.PI / 2 : -Math.PI / 2 });
 };
 
 /** S-shaped carved strut that carries a balcony or a beam. Its foot is at the wall, its head at (out, h). */
-export const bracket = (b: MeshBuilder, o: { out?: number; h?: number; t?: number; color?: string } = {}): void => {
-  const { out = 0.62, h = 0.72, t = 0.07 } = o;
+export const bracket = (b: MeshBuilder, o: { out?: number; h?: number; t?: number; color?: string; fine?: boolean } = {}): void => {
+  const { out = 0.62, h = 0.72, t = 0.07, fine = false } = o;
   b.paint(MAT.wood, o.color ?? COLOR.woodMid, 0.12).grain('y');
   const left: P2[] = [];
   const right: P2[] = [];
-  const steps = 16;
+  const steps = fine ? 16 : 9;
   for (let i = 0; i <= steps; i++) {
     const k = i / steps;
     const p = bezier([0.05, 0], [0.02 + out * 0.42, h * 0.12], [out * 0.02, h * 0.78], [out, h * 0.96], k);
@@ -267,9 +266,9 @@ export const bracket = (b: MeshBuilder, o: { out?: number; h?: number; t?: numbe
   }
   sideways(b, t, () => {
     b.extrude([...right, ...left.reverse()], t, { crease: 30 });
-    b.at(0.07, 0.03, 0, () => rosette(b, 0.062, t));
-    b.at(out * 0.93, h * 0.9, 0, () => rosette(b, 0.055, t));
-    b.at(out * 0.33, h * 0.46, 0, () => rosette(b, 0.04, t));
+    b.at(0.07, 0.03, 0, () => rosette(b, 0.062, t, fine));
+    b.at(out * 0.93, h * 0.9, 0, () => rosette(b, 0.055, t, fine));
+    if (fine) b.at(out * 0.33, h * 0.46, 0, () => rosette(b, 0.04, t, true));
   });
   // Upright plate against the wall and a lying one under the load
   b.at(0, -0.06, 0.02, () => b.box(t * 1.5, h + 0.06, 0.045, { skip: ['back'] }));
@@ -294,9 +293,9 @@ export const beam = (b: MeshBuilder, o: { w: number; h?: number; d?: number; col
     w,
     { crease: 20 },
   );
-  const n = Math.floor(w / 0.13);
+  const n = Math.floor(w / 0.19);
   for (let i = 0; i < n; i++)
-    b.at(-w / 2 + (w * (i + 0.5)) / n, h * 0.08, d / 2 - 0.005, () => b.box(0.055, h * 0.26, 0.035, { skip: ['back', 'top'], maxEdge: 9 }));
+    b.at(-w / 2 + (w * (i + 0.5)) / n, h * 0.08, d / 2 - 0.005, () => b.box(0.08, h * 0.26, 0.035, { skip: ['back', 'top'], maxEdge: 9 }));
 };
 
 /** Half a ball of brass or a bud. */
@@ -330,12 +329,14 @@ export const doorLeaf = (b: MeshBuilder, o: { w: number; h: number; color: strin
   b.paint(MAT.wood, o.color, 0.08);
   b.at(w / 2, 0, -0.045, () => b.box(w - 0.012, h, 0.03, { grain: 'y' }));
   const st = 0.085;
-  b.at(st / 2 + 0.006, 0, -0.015, () => b.box(st, h, 0.03, { bevel: 0.006, skip: ['back'] }));
-  b.at(w - st / 2 - 0.006, 0, -0.015, () => b.box(st, h, 0.03, { bevel: 0.006, skip: ['back'] }));
-  const rows = plain ? 3 : 6;
+  b.at(st / 2 + 0.006, 0, -0.015, () => b.box(st, h, 0.03, { bevel: plain ? 0 : 0.006, skip: ['back', 'top', 'bottom'], maxEdge: 0.9 }));
+  b.at(w - st / 2 - 0.006, 0, -0.015, () =>
+    b.box(st, h, 0.03, { bevel: plain ? 0 : 0.006, skip: ['back', 'top', 'bottom'], maxEdge: 0.9 }),
+  );
+  const rows = plain ? 3 : 5;
   const cell = (h - 0.09) / rows;
   for (let r = 0; r <= rows; r++)
-    b.at(w / 2, r * cell, -0.017, () => b.box(w - 2 * st, 0.09, 0.028, { bevel: 0.006, skip: ['back'], grain: 'x' }));
+    b.at(w / 2, r * cell, -0.017, () => b.box(w - 2 * st, 0.09, 0.028, { skip: ['back', 'left', 'right'], grain: 'x' }));
   for (let r = 0; r < rows; r++)
     b.at(w / 2, r * cell + 0.09 + (cell - 0.09) / 2, -0.03, () => {
       const pw = w - 2 * st - 0.05;
@@ -366,7 +367,7 @@ export const door = (b: MeshBuilder, o: DoorOptions): void => {
     const out = w / 2 + t * (i + 0.5);
     const z = -0.14 + i * 0.075;
     const d = 0.1;
-    for (const s of [-1, 1]) b.at(s * out, 0, z, () => b.box(t, h + t * i, d, { bevel: 0.01, skip: ['back', 'bottom'] }));
+    for (const s of [-1, 1]) b.at(s * out, 0, z, () => b.box(t, h + t * i, d, { bevel: 0.01, skip: ['back', 'bottom'], maxEdge: 0.9 }));
     b.at(0, h + t * i, z, () => b.box(w + t * 2 * (i + 1), t, d, { bevel: 0.01, skip: ['back'] }));
   }
   if (!plain) {
@@ -436,7 +437,7 @@ export const toran = (b: MeshBuilder, o: { w: number; swags?: number; drop?: num
     );
   };
   b.sway((p) => Math.min(1, Math.max(0, -p.y * 1.2)));
-  const per = Math.max(5, Math.round((w / swags) * 15));
+  const per = Math.max(5, Math.round((w / swags) * 12));
   for (let s = 0; s < swags; s++)
     for (let i = 0; i < per; i++) {
       const t = i / per;
@@ -461,7 +462,7 @@ export interface ShutterOptions {
 
 /** A window: frame, lit or dark pane set back, two slatted leaves. Bottom middle at the origin. */
 export const shutters = (b: MeshBuilder, o: ShutterOptions): void => {
-  const { w, h, color = COLOR.woodRed, open = 0.55, lit = true, glow = COLOR.window, slats = 9, sill = true } = o;
+  const { w, h, color = COLOR.woodRed, open = 0.55, lit = true, glow = '#FFB45E', slats = 9, sill = true } = o;
   const depth = -0.2;
   if (lit) {
     b.paint(MAT.glow, glow, 0.05);
@@ -529,7 +530,7 @@ export const archPanel = (b: MeshBuilder, o: { w: number; h: number; t?: number;
   const inner = w / 2 - leg;
   const rise = h - spring - 0.07;
   const arch: P2[] = [];
-  const per = 5;
+  const per = 4;
   for (let f = 0; f < foils; f++)
     for (let i = 0; i <= per; i++) {
       if (f > 0 && i === 0) continue;
@@ -548,17 +549,14 @@ const baluster = (b: MeshBuilder, h: number) =>
   b.lathe(
     [
       [0.026, 0],
-      [0.026, h * 0.1],
-      [0.014, h * 0.16],
+      [0.013, h * 0.16],
       [0.031, h * 0.36],
-      [0.013, h * 0.6],
-      [0.022, h * 0.72],
-      [0.015, h * 0.8],
-      [0.026, h * 0.88],
-      [0.026, h],
+      [0.013, h * 0.62],
+      [0.024, h * 0.8],
+      [0.024, h],
     ],
-    6,
-    60,
+    5,
+    180,
   );
 
 /** Pointed knob on roofs. */
@@ -670,12 +668,12 @@ export const cornice = (b: MeshBuilder, o: { w: number; color?: string; size?: n
     { crease: 28 },
   );
   if (!fringe) return;
-  const n = Math.max(3, Math.round(w / (0.15 * s)));
+  const n = Math.max(3, Math.round(w / (0.2 * s)));
   const step = w / n;
   const outline: P2[] = [];
   for (let i = 0; i < n; i++)
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 5) * Math.PI;
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 4) * Math.PI;
       outline.push([-w / 2 + step * (i + 0.5) - Math.cos(a) * step * 0.44, -Math.sin(a) * step * 0.52]);
     }
   outline.push([w / 2, 0.035], [-w / 2, 0.035]);
@@ -758,7 +756,7 @@ export const jharokha = (b: MeshBuilder, o: JharokhaOptions): void => {
         b.at(0, 0.06, 0, () => b.box(len, 0.05, 0.075, { bevel: 0.008, skip: ['bottom', 'left', 'right'] }));
         b.at(0, rail, 0, () => b.box(len, 0.055, 0.1, { bevel: 0.014, skip: ['left', 'right'] }));
         b.paint(MAT.wood, trim, 0.14);
-        const n = Math.max(2, Math.round(len / 0.15));
+        const n = Math.max(2, Math.round(len / 0.17));
         for (let i = 0; i < n; i++) b.at(-len / 2 + ((i + 0.5) * len) / n, 0.11, 0, () => baluster(b, rail - 0.11));
       },
       { y: turn },

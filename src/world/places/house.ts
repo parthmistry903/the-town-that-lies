@@ -18,7 +18,7 @@ export const roof = (b: MeshBuilder, w: number, y: number, z: number, depth: num
   const back = Math.max(0.6, depth / 2 - eave * 0.4);
   b.at(0, y - 0.02, z - eave + 0.42, () => F.tileRoof(b, { w: w + 0.24, d: eave, rise: eave * pitch, color }));
   b.at(0, y + eave * pitch - 0.02, z - eave + 0.42 - back, () => {
-    F.tileRoof(b, { w: w + 0.2, d: back + 0.05, rise: back * pitch, color, tile: 0.42, row: 0.85, sag: 0.1 });
+    F.tileRoof(b, { w: w + 0.2, d: back + 0.05, rise: back * pitch, color, tile: 0.62, row: 1.1, sag: 0.1 });
     b.paint(MAT.tile, color, 0.1);
     b.plane([w / 2 + 0.1, back * pitch, 0], [-w - 0.2, 0, 0], [0, -back * pitch, -back], 1.4);
   });
@@ -59,7 +59,7 @@ export const house = (b: MeshBuilder, l: Lot): void => {
     const doorOpening = { x: doorX, y: step, w: doorW, h: doorH };
     F.wall(b, { w, h: ground, color, openings: [doorOpening, ...windows], sides: l.depth, foot: step + 0.35 });
     if (has('otla')) F.otla(b, { w, door: doorX });
-    b.at(doorX, step, 0, () => F.door(b, { w: doorW, h: doorH, color: pick(b, SHUTTER), frame: wood, plain: b.random() < 0.3 }));
+    b.at(doorX, step, 0, () => F.door(b, { w: doorW, h: doorH, color: pick(b, SHUTTER), frame: wood, plain: b.random() < 0.65 }));
     if (!shut && b.random() < 0.6) b.at(doorX, step + doorH + 0.03, 0.1, () => F.toran(b, { w: doorW + 0.1, swags: 2 }));
     for (const o of windows)
       b.at(o.x, o.y, 0, () =>

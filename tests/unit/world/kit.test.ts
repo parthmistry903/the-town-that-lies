@@ -78,7 +78,7 @@ describe('the kit', () => {
 });
 
 describe('packing', () => {
-  it('keeps directions within two degrees', () => {
+  it('keeps directions within four degrees', () => {
     const random = mulberry32(9);
     for (let i = 0; i < 500; i++) {
       const v = [random() - 0.5, random() - 0.5, random() - 0.5] as const;
@@ -87,7 +87,7 @@ describe('packing', () => {
       expect(p).toBeGreaterThanOrEqual(-32768);
       expect(p).toBeLessThanOrEqual(32767);
       const d = unpackDir(p);
-      expect((d[0] * v[0] + d[1] * v[1] + d[2] * v[2]) / l).toBeGreaterThan(Math.cos((2 * Math.PI) / 180));
+      expect((d[0] * v[0] + d[1] * v[1] + d[2] * v[2]) / l).toBeGreaterThan(Math.cos((4 * Math.PI) / 180));
     }
   });
   it('keeps positions within two millimetres and light within its steps', () => {

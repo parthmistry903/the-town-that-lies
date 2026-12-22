@@ -1,0 +1,196 @@
+import { MeshStandardMaterial, Vector3, Vector4 } from 'three';
+import { mirrorUniforms } from '../../engine/mirror.ts';
+import type { Tier } from '../../shared/ids.ts';
+import { applyReveal } from '../../shared/reveal.ts';
+import { detailTexture, SAFE_OUT, TOWN_VERTEX, TOWN_VERTEX_PARS, townUniforms } from '../materials/town.ts';
+import { WET_GLSL } from './puddles.ts';
+
+export const RINGS = 16;
+export const STREAKS = 6;
+export const groundUniforms = {
+  /** x, z, birth time, strength */
+  uRings: { value: Array.from({ length: RINGS }, () => new Vector4(0, 0, -100, 0)) },
+  /** The nearest lamps, for the painted streaks of the low level: position, and colour times strength. */
+  uStreakPos: { value: Array.from({ length: STREAKS }, () => new Vector3(0, -50, 0)) },
+  uStreakColor: { value: Array.from({ length: STREAKS }, () => new Vector3()) },
+};
+
+export const GROUND_PARS = /* glsl */ `
+uniform sampler2D tDetail;
+uniform float uLampGain;
+uniform vec3 uMoonDir;
+varying vec3 vCol;
+varying vec4 vLit;
+varying vec3 vLampDir;
+varying vec3 vWN;
+flat varying float vMatId;
+flat varying float vAxis;
+uniform vec4 uRings[${RINGS}];
+#if TOWN_DETAIL > 1
+uniform sampler2D tMirror;
+uniform mat4 uMirrorMat;
+#else
+uniform vec3 uStreakPos[${STREAKS}];
+uniform vec3 uStreakColor[${STREAKS}];
+#endif
+${WET_GLSL}
+float gHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+
+// Old paving: rows across the lane, stones of uneven width. xy = tilt, z = distance to the joint in metres, w = the stone's own number.
+vec4 pave(vec2 p) {
+  float bend = sin(p.x * 1.1) * .03 + (rvNoise(vec3(p * 1.9, 2.)) - .5) * .07;
+  p.x += (rvNoise(vec3(p.yx * 2.3, 5.)) - .5) * .09;
+  float r = (p.y + bend) / .55;
+  float row = floor(r);
+  float wide = mix(.55, .95, gHash(vec2(row, 3.)));
+  float c = p.x / wide + gHash(vec2(row, 7.)) * 5.;
+  float cell = floor(c);
+  float j = (gHash(vec2(cell, row)) - .5) * .3, k = (gHash(vec2(cell + 1., row)) - .5) * .3;
+  float f = fract(c);
+  float left = f - j, right = 1. + k - f;
+  if (left < 0.) { cell -= 1.; right = -left; left = 1.; }
+  else if (right < 0.) { cell += 1.; left = -right; right = 1.; }
+  float id = gHash(vec2(cell, row) + 11.);
+  float edge = min(min(left, right) * wide, min(fract(r), 1. - fract(r)) * .55);
+  return vec4(gHash(vec2(cell, row) + 21.) - .5, gHash(vec2(cell, row) + 31.) - .5, edge, id);
+}
+float gRough, gWet, gJoint;
+vec3 gNormal;
+vec2 gRipple;
+
+// Rings from drips and steps: slope of the water at p
+vec2 rings(vec2 p) {
+  vec2 s = vec2(0.);
+  for (int i = 0; i < ${RINGS}; i++) {
+    vec4 r = uRings[i];
+    float age = uTime - r.z;
+    if (age < 0. || age > 1.6) continue;
+    vec2 d = p - r.xy;
+    float l = length(d), front = age * .62;
+    if (l > front + .1) continue;
+    float wave = sin((l - front) * 52.) * exp(-abs(l - front) * 11.) * (1. - age / 1.6) * r.w;
+    s += d / max(l, .01) * wave;
+  }
+  return s;
+}
+
+void groundSurface(vec3 p, inout vec3 col) {
+  vec2 q = p.xz;
+  vec4 stone = pave(q);
+  vec4 d = texture2D(tDetail, q * .9);
+  float stain = texture2D(tDetail, q * .11).a;
+  gWet = groundWet(q.x, q.y);
+  float px = max(fwidth(q.x), fwidth(q.y));
+  gJoint = 1. - smoothstep(.002, .009 + px, stone.z + (d.r - .5) * .012);
+  gJoint *= 1. - smoothstep(.02, .14, px) * .7;
+  col *= mix(.5, 1.5, stone.w) * mix(.6, 1.2, stain) * mix(.8, 1.1, d.r);
+  col *= mix(vec3(1.), vec3(1.07, 1., .9), gHash(vec2(stone.w * 91., 1.)));
+  col = mix(col, col * .5, gJoint);
+  // Water makes stone darker
+  col *= mix(.62, .2, gWet);
+  gRough = mix(mix(.42, .26, stain) + stone.w * .1, .02, gWet) + gJoint * .25 * (1. - gWet);
+  float calm = 1. - smoothstep(.01, .05, px);
+  vec2 slope = stone.xy * .11 * (1. - gWet);
+  float bump = (d.r - .5) * .05 * (1. - gWet) * calm;
+  gRipple = (vec2(rvNoise(vec3(q * 7., uTime * .8)), rvNoise(vec3(q.yx * 7. + 7., uTime * .8))) - .5) * .012 * gWet;
+  if (gWet > .1) gRipple += rings(q) * .09 * gWet;
+  float dip = gJoint * .12 * (1. - gWet);
+  gNormal = normalize(vec3(slope.x + bump + gRipple.x, 1. - dip, slope.y - bump + gRipple.y));
+}
+`;
+
+export const GROUND_LIGHT = /* glsl */ `
+{
+  float shade = vLit.a;
+  vec3 lamp = vLit.rgb * uLampGain;
+  vec3 V = normalize(cameraPosition - vRevealPos);
+  float relief = clamp(dot(gNormal, vLampDir) / max(vLampDir.y, .15), 0., 1.6);
+  reflectedLight.indirectDiffuse *= shade * shade;
+  reflectedLight.indirectDiffuse += material.diffuseContribution * lamp * relief;
+  float ndv = clamp(dot(gNormal, V), 0., 1.);
+  float fresnel = mix(.045, 1., pow(1. - ndv, 5.));
+  // Wet stone mirrors more than dry stone, and everything mirrors more at a flat angle
+  float strength = mix(fresnel * .95 + .11, fresnel * .95 + .14, gWet) * (1. - gJoint * .8 * (1. - gWet));
+  vec3 refl = vec3(0.);
+#if TOWN_DETAIL > 1
+  vec4 mp = uMirrorMat * vec4(vRevealPos.x, 0., vRevealPos.z, 1.);
+  vec2 muv = mp.xy / mp.w;
+  vec2 bend = gNormal.xz * mix(.16, .55, gWet) / max(1., mp.w * .16);
+  float lod = mix(3.4 * smoothstep(.05, .5, gRough) + 1.4, .2, gWet);
+  // Rough wet stone draws every lamp out into a long streak towards you
+  float reach = mix(.034, .001, gWet) * (1. + 2.4 * gRough);
+  float total = 0.;
+  for (int i = -2; i <= 2; i++) {
+    float w = exp(-float(i * i) * .22);
+    refl += textureLod(tMirror, clamp(muv + bend + vec2(0., float(i) * reach), .002, .998), lod).rgb * w;
+    total += w;
+  }
+  refl /= total;
+#else
+  // No mirror on small machines: a long soft streak below each lamp, bent by the same water
+  vec3 R = reflect(-V, normalize(mix(vec3(0., 1., 0.), gNormal, .8)));
+  for (int i = 0; i < ${STREAKS}; i++) {
+    vec3 L = uStreakPos[i] - vRevealPos;
+    float dist = length(L);
+    L /= dist;
+    vec2 a = normalize(R.xz + 1e-4), c = normalize(L.xz + 1e-4);
+    float side = 1. - clamp(dot(a, c), 0., 1.);
+    float rise = R.y - L.y;
+    float tight = mix(260., 1500., gWet);
+    refl += uStreakColor[i] * exp(-side * tight) * exp(-rise * rise * mix(9., 120., gWet)) / (1. + dist * .12);
+  }
+  refl += mix(vec3(.004, .007, .016), vec3(.012, .02, .045), clamp(R.y, 0., 1.)) + lamp * .05;
+#endif
+  // Every stone is tilted a little differently and catches the lamp on its own
+  vec3 lampV = normalize((viewMatrix * vec4(vLampDir + vec3(0., .001, 0.), 0.)).xyz);
+  float nl = saturate(dot(normal, lampV));
+  reflectedLight.indirectSpecular += lamp / max(vLampDir.y, .2) * nl * min(BRDF_GGX(lampV, geometryViewDir, normal, material), vec3(3.)) * 1.7;
+  reflectedLight.indirectDiffuse *= 1. - strength * .8;
+  reflectedLight.indirectSpecular += refl * strength * 2.2;
+}
+`;
+
+/** Thin cables under the stone, as if the paving were ice. Only inside the beam. */
+export const GROUND_TRUTH = /* glsl */ `
+{
+  if (rvMask > .4) {
+    vec3 V = normalize(vRevealPos - cameraPosition);
+    vec3 under = vRevealPos + V * (.5 / max(-V.y, .18));
+    float glow = 0.;
+    for (int i = 0; i < 5; i++) {
+      float k = float(i);
+      float x = (k - 2.) * .82 + sin(under.z * (.35 + k * .07) + k * 2.) * .35 + sin(under.z * 1.3 + k) * .06;
+      float d = abs(under.x - x);
+      float w = fwidth(under.x) + .012;
+      float run = .45 + .55 * smoothstep(.75, 1., sin(under.z * 1.4 + uTime * (2.2 + k * .3) + k * 1.7));
+      glow += (1. - smoothstep(w * .5, w * 1.5, d)) * run + exp(-d * 14.) * .1 * run;
+    }
+    totalEmissiveRadiance += uLime * glow * .55 * smoothstep(.45, .8, rvMask) * (1. - gJoint * .5);
+  }
+}
+`;
+
+const DETAIL: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3 };
+
+export const groundMaterial = (tier: Tier): MeshStandardMaterial => {
+  townUniforms.tDetail.value = detailTexture();
+  const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 });
+  m.defines = { ...m.defines, TOWN_DETAIL: DETAIL[tier] };
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, townUniforms, groundUniforms, mirrorUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${TOWN_VERTEX_PARS}`)
+      .replace('#include <project_vertex>', `${TOWN_VERTEX}\n#include <project_vertex>`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${GROUND_PARS}`)
+      .replace('#include <color_fragment>', 'vec3 gCol = vCol;\ngroundSurface(vRevealPos, gCol);\ndiffuseColor.rgb = gCol;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(gRough, .08);')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gNormal, 0.)).xyz);')
+      .replace('#include <emissivemap_fragment>', `${GROUND_TRUTH}\n#include <emissivemap_fragment>`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${GROUND_LIGHT}`)
+      .replace('#include <opaque_fragment>', SAFE_OUT);
+  };
+  m.customProgramCacheKey = () => 'ground';
+  return applyReveal(m, 'neutral');
+};

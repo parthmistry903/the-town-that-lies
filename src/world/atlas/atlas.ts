@@ -348,14 +348,14 @@ const engraved =
   };
 /** What children once drew on the wall by the gate: a house, a kite on its string, a moon with a face, somebody with a lantern. */
 const chalk: Draw = (g, w, h, random) => {
-  g.fillStyle = '#1b1d12';
+  g.fillStyle = '#000';
   g.fillRect(0, 0, w, h);
   g.lineCap = g.lineJoin = 'round';
   const line = (color: string, ...p: number[]) => {
     for (let pass = 0; pass < 3; pass++) {
       g.strokeStyle = color;
       g.globalAlpha = 0.5;
-      g.lineWidth = 2.2 + random() * 1.6;
+      g.lineWidth = 4.4 + random() * 2.4;
       g.beginPath();
       for (let i = 0; i < p.length; i += 2)
         g.lineTo((p[i] as number) * w + (random() - 0.5) * 4, (p[i + 1] as number) * h + (random() - 0.5) * 4);

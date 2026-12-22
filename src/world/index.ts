@@ -13,7 +13,7 @@ import { createMoths } from './air/moths.ts';
 import { createDrips } from './air/rain.ts';
 import { createSteam } from './air/steam.ts';
 import { createAtlas } from './atlas/atlas.ts';
-import { smallSheets, townBoards } from './atlas/boards.ts';
+import { CHALK, smallSheets, townBoards } from './atlas/boards.ts';
 import { signMaterial, signMesh } from './atlas/signs.ts';
 import { groundMaterial, groundUniforms, STREAKS } from './ground/material.ts';
 import { wetness } from './ground/puddles.ts';
@@ -23,7 +23,7 @@ import { LAMPS, lampGain, lampLightAt } from './lamps.ts';
 import { liveLight } from './live.ts';
 import { loadSection } from './load.ts';
 import { LAMP_GAIN, townMaterial, townUniforms } from './materials/town.ts';
-import { truthLine } from './materials/truth.ts';
+import { truthLine, truthText } from './materials/truth.ts';
 import { chunkMesh } from './mesh.ts';
 import { lastLeaf } from './places/door.ts';
 import { gateSignFrame, SIGN_HINGE } from './places/gate.ts';
@@ -122,6 +122,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     const list = boards.filter((b) => b.mode === mode);
     if (list.length > 0) town.add(signMesh(atlas, list, mode));
   }
+  town.add(signMesh(atlas, [CHALK], 'truth', truthText(atlas.texture, 3.2)));
   // The small resumes light up in a wave once the big one is read
   const ink = { value: 0 };
   for (const mode of ['lie', 'truth'] as const) town.add(signMesh(atlas, smallSheets(mode), mode, signMaterial(atlas, mode, ink, true)));
@@ -256,6 +257,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     const old = paint;
     paint = materials();
     chunks.forEach(dress);
+    for (const mesh of chunks) if (mesh.userData['far']) mesh.layers.set(0);
     for (const m of Object.values(old)) m.dispose();
     scene.remove(dust);
     dust.geometry.dispose();
@@ -306,6 +308,8 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
         if (!far) continue;
         const sphere = far.boundingSphere as Sphere;
         const away = Math.abs(mesh.position.z - eye.z) - sphere.radius * mesh.scale.x * 0.55;
+        // On phones only what is near gets a reflection
+        if (quality.get().tier === 'low') mesh.layers.set(away > 12 ? NO_MIRROR_LAYER : 0);
         // A little slack, so that standing on the line does not make it flicker
         const now = mesh.geometry === far;
         if (away > (now ? reach - 3 : reach)) mesh.geometry = far;

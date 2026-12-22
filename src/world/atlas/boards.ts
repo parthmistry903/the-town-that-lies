@@ -12,8 +12,6 @@ const SOUTH = Math.PI;
 /** Everything flat that carries words, except the sign at the gate, the sale board and the letter, which change as a whole. */
 export const townBoards = (): Board[] => [
   { word: 'loanTag', mode: 'truth', pos: [LOCK[0] - 0.1, LOCK[1] - 0.5, LOCK[2] + 0.02], yaw: WEST + 0.25, w: 0.44, h: 0.275, tilt: 0.06 },
-  // A secret without a page: children drew here, and somebody painted over it
-  { word: 'chalk', mode: 'truth', pos: [-2.52, 1.62, 0.35], yaw: EAST, w: 1.7, h: 1.2, tilt: 0.02 },
   { word: 'bigLie', mode: 'lie', ...BOARDS.bigSheet, sway: 0.35 },
   { word: 'bigTruth', mode: 'truth', ...BOARDS.bigSheet, sway: 0.35 },
   { word: 'nameplate', mode: 'neutral', ...BOARDS.nameplate },
@@ -44,6 +42,9 @@ export const townBoards = (): Board[] => [
     }),
   ),
 ];
+
+/** A secret without a page: children drew on the wall by the gate, and somebody painted over it. Only lines, the wall stays. */
+export const CHALK: Board = { word: 'chalk', mode: 'truth', pos: [-2.5, 1.72, 0.15], yaw: EAST, w: 2.1, h: 1.485, tilt: 0.02 };
 
 /** The small resumes. Once the beam rests on the big one, they light up one after another, 40 ms apart, from the middle outwards. */
 export const smallSheets = (mode: 'lie' | 'truth'): Board[] => {

@@ -415,7 +415,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       listOpen();
       // The picture slides for the notebook. A resting hand keeps lighting the same thing until it moves again.
       if (intent.aimMoved < 0.1) {
-        const k = 1 - Math.exp(-7 * f.dt);
+        // A finger that lands points exactly. A moving mouse catches up softly.
+        const k = intent.touch || (intent.raise && !wasUp) ? 1 : 1 - Math.exp(-7 * f.dt);
         anchorX += (rig.slidX - anchorX) * k;
         anchorY += (rig.slidY - anchorY) * k;
       }

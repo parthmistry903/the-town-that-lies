@@ -21,9 +21,10 @@ export const ready = async (page: Page, query = 'dev&stub=world'): Promise<void>
   await page.waitForFunction(() => window.__town?.ready === true);
 };
 
-/** Opens the page and lights the lantern with the keyboard. */
-export const start = async (page: Page, query?: string): Promise<void> => {
+/** Opens the page and lights the lantern with the keyboard. crane: false starts like a second visit, which is quicker. */
+export const start = async (page: Page, query?: string, crane = false): Promise<void> => {
   await ready(page, query);
+  if (!crane) await page.evaluate(() => sessionStorage.setItem('town.seen', '1'));
   const button = page.getByRole('button', { name: TITLE.start });
   await expect(button).toBeEnabled();
   await button.press('Enter');

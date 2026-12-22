@@ -357,7 +357,9 @@ html[data-calm="true"] .caption > * {
   transition-duration: 0.01s;
 }
 
+/* The layer around it lets the pointer through to the street. The menu must not. */
 .menu {
+  pointer-events: auto;
   width: min(420px, 100vw);
   max-width: none;
   height: 100dvh;

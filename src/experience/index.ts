@@ -186,7 +186,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     moonAngle: Number.POSITIVE_INFINITY,
     door: 0,
   };
-  const sense: FlameSense = { x: 0, z: -1, pull: 0, still: 0 };
+  const sense: FlameSense = { x: 0, z: -1, pull: 0, still: 0, plain: 0 };
   const uiSense: UiSense = { time: 0, raised: 0, walked: 0, found: 0, pull: 0, atDoor: false, touch: false, keys: true };
   const flameHere = new Vector3();
   const hook = new Vector3();
@@ -204,6 +204,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const feel = (): void => {
     sense.pull = 0;
     sense.still = walker.place === 'door' ? 1 : 0;
+    // Here the light has nothing to show. It is only a lamp.
+    sense.plain = beam.plain = smoothstep(-85.5, -89.5, pose.z);
     if (sense.still) return;
     const { found } = progress.get();
     let best = 8;

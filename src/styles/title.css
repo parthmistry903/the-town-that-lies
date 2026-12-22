@@ -16,9 +16,7 @@
 }
 /* Once the street is there, the light lets it glimmer through the dark. */
 #title.street:not(.burn) {
-  background:
-    radial-gradient(circle at var(--x) var(--y), transparent, rgb(7 8 10 / 0.3) 420px, rgb(7 8 10 / 0.62) 1100px),
-    linear-gradient(90deg, rgb(7 8 10 / 0.5), transparent 70%);
+  background: linear-gradient(90deg, rgb(7 8 10 / 0.82), rgb(7 8 10 / 0.55) 38%, rgb(7 8 10 / 0.08) 66%);
 }
 #title.burn {
   background: none;
@@ -86,13 +84,13 @@
 }
 .title-lie {
   color: #f1e6cf;
-  -webkit-mask: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), transparent calc(var(--r) * 0.86), #000 var(--r));
-  mask: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), transparent calc(var(--r) * 0.86), #000 var(--r));
+  -webkit-mask: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), transparent calc(var(--r) * 1), #000 calc(var(--r) * 1.12));
+  mask: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), transparent calc(var(--r) * 1), #000 calc(var(--r) * 1.12));
 }
 .title-truth {
   color: var(--lime);
-  -webkit-mask: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), #000 calc(var(--r) * 0.8), transparent calc(var(--r) * 1.02));
-  mask: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), #000 calc(var(--r) * 0.8), transparent calc(var(--r) * 1.02));
+  -webkit-mask: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), #000 calc(var(--r) * 0.8), transparent calc(var(--r) * 0.95));
+  mask: radial-gradient(circle at var(--wx, 50%) var(--wy, 50%), #000 calc(var(--r) * 0.8), transparent calc(var(--r) * 0.95));
 }
 .title-flame {
   position: absolute;
@@ -245,7 +243,7 @@
   }
   .title-words {
     width: auto;
-    font-size: clamp(64px, 10.4vw, 188px);
+    font-size: clamp(60px, 9.3vw, 172px);
     line-height: 0.92;
   }
   .title-words br {
@@ -267,8 +265,16 @@
   .title-all {
     grid-template-rows: 5vh auto 1fr;
   }
+  .title-words {
+    width: auto;
+    justify-content: center;
+    text-align: left;
+  }
   .title-start {
     margin-top: auto;
+  }
+  #title.street:not(.burn) {
+    background: linear-gradient(rgb(7 8 10 / 0.72), rgb(7 8 10 / 0.3) 34%, transparent 50%, rgb(7 8 10 / 0.5) 96%);
   }
   .title-foot {
     margin-top: 0;

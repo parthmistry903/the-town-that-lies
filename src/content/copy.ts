@@ -170,6 +170,8 @@ export const PAGES: Readonly<Record<LieId, Page>> = {
 export const NOTE = {
   looked: 'What it looked like',
   truth: 'What the light showed',
+  /** Under a number that comes from generated data. */
+  madeUp: 'Measured on made-up data, not on real people.',
   all: 'All pages',
   close: 'Close the notebook',
   /** Until a script has measured the finished town, the moon’s page says no number. */
@@ -201,7 +203,7 @@ export const STORY = {
     twins: 'R. Mehta and S. Kapoor wait on a bench in different clothes. In the light they are the same person, holding the same resume.',
     street:
       'The lane opens into a square with a tall bird tower. In the light, the wet stone turns to glass. A machine runs below it: jobs on a belt, four workers, and a ledger that grows link by link. Every few seconds one worker goes dark, and another takes over its job.',
-    face: 'A postman holds out a letter: “From: your bank.” In the light there is nothing under his cap, and the letter says “From: somebody else.”',
+    face: 'A postman holds out a letter: “From: your bank.” In the light he has no face, only smooth bare wood under the cap, and the letter says “From: somebody else.”',
     moon: 'You look up. In the light, the moon is a circle of lines, and for a moment the whole street is made of lines too.',
   } satisfies Readonly<Record<LieId, string>>,
   door: 'The lamps stop here. One bulb burns over a plain wooden door, with a name beside it: Parth Mistry. You raise the lantern once more and wait. Nothing changes. This one looks the same either way. The door opens.',
@@ -246,7 +248,8 @@ export const ROOM = {
   visitHeading: 'Your visit',
   visit: 'You found {n} of {total} lies in {time}.',
   allFound: 'You found all {total}. You looked at everything twice.',
-  missing: 'Something is still hiding here: {places}.',
+  missing: 'Still hidden: {places}.',
+  second: 'a second thing at {place}',
   others: '{percent}% of visitors found the moon.',
   contactHeading: 'Say hello',
   back: 'Go back outside',
@@ -268,6 +271,7 @@ export const MENU = {
   map: 'Places',
   notebook: 'Notebook',
   notFound: 'Not found yet',
+  notFoundAt: 'Still hidden at {place}',
   moonHint: 'Somewhere above',
   goDoor: 'Go to the last door',
   settings: 'Settings',

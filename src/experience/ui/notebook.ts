@@ -1,8 +1,8 @@
-import { FALLBACK, MENU, moonText, NOTE, PAGES, type PageLink } from '../../content/copy.ts';
+import { FALLBACK, MENU, moonText, NOTE, PAGES, type PageLink, PLACES } from '../../content/copy.ts';
 import { FACTS } from '../../content/facts.ts';
 import stats from '../../content/townStats.json';
-import { LIE_IDS, type LieId } from '../../shared/ids.ts';
-import { el, ICON, icon } from './dom.ts';
+import { LIE_IDS, LIE_PLACE, type LieId, type PlaceId } from '../../shared/ids.ts';
+import { el, fill, ICON, icon, lower } from './dom.ts';
 
 export const builtText = (id: LieId): string => (id === 'moon' ? moonText(stats) : PAGES[id].built);
 
@@ -13,6 +13,7 @@ export interface NotebookHooks {
   found(): readonly LieId[];
   /** Opened or closed by hand: the street listens to the keys, or not. */
   held(on: boolean): void;
+  go(place: PlaceId): void;
   /** One page may add something of its own, like the postman's check. */
   extra?(id: LieId): HTMLElement | null;
 }
@@ -112,7 +113,9 @@ export class Notebook {
         el('dd.truth', {}, page.truth),
       ),
       el('p', {}, builtText(id)),
-      ...(fact ? [el('p.note-fact', {}, el('b', {}, fact.big), el('span', {}, fact.text))] : []),
+      ...(fact
+        ? [el('p.note-fact', {}, el('b', {}, fact.big), el('span', {}, fact.text), 'madeUp' in fact && el('small', {}, NOTE.madeUp))]
+        : []),
       ...(extra ? [extra] : []),
       ...(page.links.length > 0 ? [linkList(page.links)] : []),
       ...(again ? [again] : []),
@@ -123,7 +126,17 @@ export class Notebook {
     this.page = null;
     const found = this.hooks.found();
     const rows = LIE_IDS.map((id) => {
-      if (!found.includes(id)) return el('li', {}, el('span.shut', {}, id === 'moon' ? MENU.moonHint : MENU.notFound));
+      if (!found.includes(id)) {
+        const place = LIE_PLACE[id];
+        if (!place) return el('li', {}, el('span.shut', {}, MENU.moonHint));
+        // A closed page leads to the place where it can be opened.
+        const go = el('button.shut', { type: 'button' }, fill(MENU.notFoundAt, { place: lower(PLACES[place]) }));
+        go.addEventListener('click', () => {
+          this.close();
+          this.hooks.go(place);
+        });
+        return el('li', {}, go);
+      }
       const b = el('button', { type: 'button' }, PAGES[id].title);
       b.addEventListener('click', () => {
         this.fillPage(id, true);

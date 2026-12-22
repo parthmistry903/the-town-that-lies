@@ -19,6 +19,8 @@ export const LINKS = {
 export interface Fact {
   big: string;
   text: string;
+  /** True when the data behind the number is generated. The page says so right under it. */
+  madeUp?: boolean;
   /** Section of the portfolio it comes from. */
   source: string;
 }
@@ -30,6 +32,7 @@ export const FACTS = {
   titleDefects: {
     big: '100%',
     text: 'of 4,852 planted title defects caught, with 0 false flags on 6,130 clean parcels',
+    madeUp: true,
     source: PRAMAAN,
   },
   titleRules: {
@@ -45,10 +48,11 @@ export const FACTS = {
   hiddenWords: {
     big: '99.1%',
     text: 'of hidden words removed: 2,022 of 2,041, across eight ways to hide them',
+    madeUp: true,
     source: INFERENCE,
   },
-  falseAlarms: { big: '0', text: 'false alarms in 1,060 resumes with nothing to hide', source: INFERENCE },
-  copies: { big: '44 of 45', text: 'copied resumes caught among 1,330, and nobody wrongly flagged', source: INFERENCE },
+  falseAlarms: { big: '0', text: 'false alarms in 1,060 resumes with nothing to hide', madeUp: true, source: INFERENCE },
+  copies: { big: '44 of 45', text: 'copied resumes caught among 1,330, and nobody wrongly flagged', madeUp: true, source: INFERENCE },
   crash: {
     big: 'Halfway',
     text: 'is where the tests kill the programs. Each resume still arrives',

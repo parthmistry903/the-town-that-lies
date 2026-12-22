@@ -42,7 +42,7 @@ export const createLab: CreateLab = ({ scene, camera, dev }) => {
   const wish: BeamWish = { raise: false, byKey: false, touch: false, aimMoved: 0, aim, open: [], cameraYaw: 0, forced: null };
   const flame = new Vector3();
   const hook = new Vector3();
-  const sense = { x: 1, z: 0, pull: num('pull', 0), still: num('still', 0) };
+  const sense = { x: 1, z: 0, pull: num('pull', 0), still: num('still', 0), plain: num('plain', 0) };
   return {
     update(f) {
       if (dev.raise !== null) beam.setRaise(dev.raise);

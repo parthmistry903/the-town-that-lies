@@ -106,7 +106,7 @@ export const mountTitle = (): void => {
       if (!pointer) {
         // Resting at the beginning of the words. In calm mode it stands still.
         tx = box.left + box.width * (calm ? 0.35 : 0.1 + 0.07 * Math.sin(now / 1300));
-        ty = box.top + box.height * (calm ? 0.5 : 0.2 + 0.1 * Math.sin(now / 900));
+        ty = box.top + box.height * (calm ? 0.5 : 0.06 + 0.04 * Math.sin(now / 900));
       }
       // A light that rests grows, until the whole name is true. That is the one move of the town, already here.
       const speed = Math.hypot(tx - x, ty - y);
@@ -114,9 +114,9 @@ export const mountTitle = (): void => {
       const over = Math.abs(ty - (box.top + box.height / 2)) < box.height;
       // Alone, the light grows and shrinks: first the lie, then the truth, each long enough to read.
       const cycle = ((now - born) % 7000) / 7000;
-      const full = pointer ? still > 0.35 && over : calm || (cycle > 0.2 && cycle < 0.66);
-      grown += ((full ? 1 : 0) - grown) * (calm ? 1 : 1 - Math.exp(-(full ? 3.4 : 6) * dt));
-      const small = Math.min(200, Math.max(104, innerWidth * 0.13)) * (pointer ? 1 : 0.42);
+      const full = pointer ? still > 0.35 && over : calm || (cycle > 0.24 && cycle < 0.7);
+      grown += ((full ? 1 : 0) - grown) * (calm ? 1 : 1 - Math.exp(-(full ? 7 : 9) * dt));
+      const small = Math.min(200, Math.max(104, innerWidth * 0.13)) * (pointer ? 1 : 0);
       page.style.setProperty('--r', `${(small + grown * Math.hypot(box.width, box.height)).toFixed(0)}px`);
       const k = calm && !pointer ? 1 : 1 - Math.exp(-(pointer ? 13 : 5) * dt);
       x += (tx - x) * k;

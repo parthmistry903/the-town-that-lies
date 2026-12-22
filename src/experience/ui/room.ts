@@ -1,7 +1,7 @@
 import { MENU, PLACES, ROOM } from '../../content/copy.ts';
 import { FACTS, type FactId, LIMITS, LINKS } from '../../content/facts.ts';
-import { LIE_COUNT, LIE_IDS, LIE_PLACE, type LieId } from '../../shared/ids.ts';
-import { el, fill, minutes } from './dom.ts';
+import { LIE_COUNT, LIE_IDS, LIE_PLACE, type LieId, PLACE_IDS } from '../../shared/ids.ts';
+import { el, fill, lower, minutes } from './dom.ts';
 
 /** The last room: everything a recruiter needs, on one page. No three.js, so /#room works without the town. */
 export interface Visit {
@@ -29,10 +29,15 @@ const links = (list: readonly (readonly [string, string])[]): HTMLElement =>
 
 /** Where something is still hidden, in walking order. */
 const hiding = (found: readonly LieId[]): string => {
-  const places = new Set(
-    LIE_IDS.filter((id) => !found.includes(id)).map((id) => (LIE_PLACE[id] ? PLACES[LIE_PLACE[id]] : MENU.moonHint).toLowerCase()),
-  );
-  return [...places].join(', ');
+  const list = PLACE_IDS.flatMap((place) => {
+    const all = LIE_IDS.filter((id) => LIE_PLACE[id] === place);
+    const left = all.filter((id) => !found.includes(id)).length;
+    if (left === 0) return [];
+    const name = lower(PLACES[place]);
+    return [left < all.length ? fill(ROOM.second, { place: name }) : name];
+  });
+  if (!found.includes('moon')) list.push(lower(MENU.moonHint));
+  return list.join(', ');
 };
 
 const others = async (): Promise<string | null> => {

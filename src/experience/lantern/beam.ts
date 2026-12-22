@@ -9,6 +9,9 @@ import type { Aim } from './aim.ts';
 
 export type Target = LieId | 'door';
 const RAD = Math.PI / 180;
+const LIME = new Color(COLOR.lime);
+const WARM = new Color(COLOR.lamp).lerp(new Color('#ffffff'), 0.25);
+const GLOW = new Color(COLOR.lime).lerp(new Color(COLOR.lamp), 0.35);
 export const HELP = { idle: 1.2, reach: 7, side: 75 * RAD, touch: 9 * RAD, pull: 0.6, lookUpAfter: 1.4 } as const;
 
 const MOON = new Vector3(...MOON_DIR);
@@ -55,6 +58,8 @@ export class Beam {
   lookUp = 0;
   /** Height of the floor under the visitor. */
   lift = 0;
+  /** 0 lime, 1 an ordinary warm lamp. */
+  plain = 0;
   /** What the keyboard help is turning to. */
   helped: Target | null = null;
   private linear = 0;
@@ -64,7 +69,7 @@ export class Beam {
   private soft = 1;
   private readonly wish = new Vector3(0, 0, -1);
   private readonly spot = new SpotLight(COLOR.lime, 0, BEAM.range * 1.3, BEAM.outer * 1.02, 0.55, 1.6);
-  private readonly glow = new PointLight(new Color(COLOR.lime).lerp(new Color(COLOR.lamp), 0.35), 1.2, 6.5, 1.7);
+  private readonly glow = new PointLight(new Color(COLOR.lime).lerp(new Color(COLOR.lamp), 0.35), 1.2, 6, 2.5);
 
   constructor(tier: Tier) {
     const s = this.spot;
@@ -107,6 +112,8 @@ export class Beam {
     }
 
     setBeam(this.flame, this.dir, pose.raise);
+    this.spot.color.lerpColors(LIME, WARM, this.plain);
+    this.glow.color.lerpColors(GLOW, WARM, this.plain);
     this.spot.position.copy(this.flame);
     this.spot.target.position.copy(this.flame).addScaledVector(this.dir, 5);
     const soft = clamp((this.far / 5.2) ** 1.5, 0.22, 1);
@@ -118,7 +125,7 @@ export class Beam {
     this.glow.position.copy(this.flame).addScaledVector(this.dir, 0.55 * pose.raise);
     this.glow.position.y = lerp(this.flame.y, this.lift + 1.15, pose.raise);
     // Inside the last house the room has its own warm light. The lantern is not needed any more.
-    this.glow.intensity = lerp(3.2, 17, pose.raise) * (1 - 0.85 * smoothstep(0.05, 0.45, this.lift));
+    this.glow.intensity = lerp(3.6, 6 + 13 * this.soft, pose.raise) * (1 - 0.85 * smoothstep(0.05, 0.45, this.lift));
   }
 
   setRaise(raise: number): void {

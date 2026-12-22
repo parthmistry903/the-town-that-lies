@@ -45,3 +45,6 @@ export const minutes = (seconds: number): string => {
   const m = Math.floor(s / 60);
   return m === 0 ? `${s} seconds` : `${m} min ${s % 60} s`;
 };
+
+/** A place name inside a sentence. */
+export const lower = (name: string): string => name.charAt(0).toLowerCase() + name.slice(1);

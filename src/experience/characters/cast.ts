@@ -201,55 +201,65 @@ export class Cast {
     });
   }
 
+  /** These two change as whole people, not where the light happens to end: two different ones, or twice the same one. */
   private addTwins(): void {
     const lampA = lampUniforms();
     const lampB = lampUniforms();
-    const one = (who: 'a' | 'b', id: CastId, lamp: LampUniforms, seed: number): Person => {
-      const made = twin(who, this.scale);
-      const person = new Person(made.parts, made.paint.texture(), lamp, 'lie', seed);
+    const lie = { value: 1 };
+    const truth = { value: 0 };
+    const same = twin('truth', this.scale);
+    const map: Texture = same.paint.texture();
+    const sit = (person: Person, id: CastId): Person => {
       person.group.add(blob(0.36, 0.34));
       this.place(person.group, id);
       return person;
     };
-    const a = one('a', 'twinA', lampA, 0.4);
-    const b = one('b', 'twinB', lampB, 3.1);
-    const same = twin('truth', this.scale);
-    const map: Texture = same.paint.texture();
-    const ta = new Person(same.parts, map, lampA, 'truth', 5);
-    const tb = new Person(same.parts, map, lampB, 'truth', 5);
-    this.place(ta.group, 'twinA');
-    this.place(tb.group, 'twinB');
-    // One thin thread of light from heart to heart
+    const other = (who: 'a' | 'b', id: CastId, lamp: LampUniforms, seed: number): Person => {
+      const made = twin(who, this.scale);
+      return sit(new Person(made.parts, made.paint.texture(), lamp, 'neutral', seed, 'neutral', lie), id);
+    };
+    const a = other('a', 'twinA', lampA, 0.4);
+    const b = other('b', 'twinB', lampB, 3.1);
+    const ta = sit(new Person(same.parts, map, lampA, 'neutral', 5, 'neutral', truth), 'twinA');
+    const tb = sit(new Person(same.parts, map, lampB, 'neutral', 5, 'neutral', truth), 'twinB');
+    // One thread of light from heart to heart
     const [ax, ay, az] = CAST.twinA.pos;
     const [bx, , bz] = CAST.twinB.pos;
-    const z = (az + bz) / 2;
     const thread = new Mesh(
       limb(
         [
-          [ax - 0.16, ay + 0.47, az],
-          [ax - 0.36, ay + 0.39, z],
-          [bx - 0.16, ay + 0.47, bz],
+          [ax - 0.17, ay + 0.5, az],
+          [ax - 0.44, ay + 0.4, (az + bz) / 2],
+          [bx - 0.17, ay + 0.5, bz],
         ],
-        [0.0045, 0.0045, 0.0045],
+        [0.012, 0.009, 0.012],
         0,
-        6,
+        8,
       ),
-      applyReveal(new MeshBasicMaterial({ color: COLOR.limePale }), 'truth'),
+      new MeshBasicMaterial({ color: COLOR.lime }),
     );
-    thread.material.color.multiplyScalar(2.2);
     this.group.add(thread);
-    this.actors.push({
-      id: 'twinA',
-      root: a.group,
-      lamp: lampA,
-      update: (dt, t, x, z2) => {
-        a.update(dt, t, x, z2);
-        // Exactly together: same rhythm, and both turn like the first one.
-        ta.update(dt, t, x, z2);
-        tb.update(dt, t, x + (bx - ax), z2 + (bz - az));
-      },
-    });
-    this.actors.push({ id: 'twinB', root: b.group, lamp: lampB, update: (dt, t, x, z2) => b.update(dt, t, x, z2) });
+    const middle = new Vector3(...FOCUS.twins);
+    const move = (dt: number, t: number, x: number, z: number): void => {
+      const seen = revealAt(middle) > 0.5 ? 1 : 0;
+      const step = dt > 0 ? dt / 0.3 : 1;
+      truth.value = Math.min(1, Math.max(0, truth.value + (seen ? step : -step)));
+      lie.value = 1 - truth.value;
+      a.group.visible = b.group.visible = lie.value > 0.02;
+      ta.group.visible = tb.group.visible = truth.value > 0.02;
+      thread.visible = truth.value > 0.6;
+      thread.material.color.set(COLOR.lime).multiplyScalar(1.6 + Math.sin(t * 3) * 0.3);
+      a.update(dt, t, x, z);
+      b.update(dt, t, x, z);
+      // Exactly together: same rhythm, and both turn like the first one.
+      ta.update(dt, t, x, z);
+      tb.update(dt, t, x + (bx - ax), z + (bz - az));
+    };
+    const root = new Group();
+    root.position.set(ax, ay, az);
+    this.group.add(root);
+    this.actors.push({ id: 'twinA', root, lamp: lampA, update: move });
+    this.actors.push({ id: 'twinB', root, lamp: lampB, update: () => {} });
   }
 
   private addPostman(): void {
@@ -258,8 +268,8 @@ export class Cast {
     const map = made.paint.texture();
     const he = new Person(made.parts, map, lamp, 'neutral', 4.2, 'lie');
     he.addToHead(made.cap, lacquer(map, lamp, 'neutral'), 'neutral');
-    // Nothing under the cap: a dark that is deeper in the middle than at the edge.
-    he.addToHead(made.empty, hollow(this.postFace, map), 'truth').castShadow = false;
+    // No face: smooth, bare wood, as if nobody had painted it yet.
+    he.addToHead(made.empty, blank(this.postFace, map), 'truth').castShadow = false;
     he.group.add(blob(0.4, 0.4));
     this.place(he.group, 'postman');
     this.actors.push({
@@ -274,7 +284,7 @@ export class Cast {
   }
 }
 
-const hollow = (face: { value: number }, map: Texture): ShaderMaterial =>
+const blank = (face: { value: number }, map: Texture): ShaderMaterial =>
   new ShaderMaterial({
     uniforms: { ...revealUniforms, uFace: face, tMap: { value: map } },
     vertexShader: /* glsl */ `
@@ -295,10 +305,15 @@ const hollow = (face: { value: number }, map: Texture): ShaderMaterial =>
         if (m < .5) discard;
         vec3 v = normalize(cameraPosition - vP);
         float edge = pow(clamp(1. - abs(dot(normalize(vN), v)), 0., 1.), 5.);
-        vec3 c = vec3(.0008, .001, .002) + uLime * edge * .05;
+        vec3 n = normalize(vN);
+        vec3 toFlame = normalize(uLanternPos - vP);
+        // Pale and smooth, clearly lit. That is the uncanny part.
+        float light = .16 + .84 * max(dot(n, toFlame), 0.);
+        float shine = pow(max(dot(n, normalize(toFlame + v)), 0.), 40.) * .5;
+        vec3 c = vec3(.62, .68, .4) * light * .8 + shine + uLime * edge * .12;
         // The answer of the check paints a face on the dark, from the middle outwards.
         float there = smoothstep(.0, .35, uFace * 1.5 - distance(vUv, vec2(.5, .38)) * 3. + (rvNoise(vP * 60.) - .5) * .5);
-        vec3 lit = texture2D(tMap, vUv).rgb * vec3(.5, .62, .25);
+        vec3 lit = texture2D(tMap, vUv).rgb * vec3(1.5, 1.9, .8) * light;
         c = mix(c, lit, there * min(1., uFace * 1.15));
         gl_FragColor = vec4(c + uLime * revealEdge(m) * 2., 1.);
       }`,

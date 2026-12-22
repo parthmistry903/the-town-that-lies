@@ -12,7 +12,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { angleDelta, clamp, damp, smoothstep } from '../../shared/math.ts';
-import { applyReveal, markMesh, type RevealMode } from '../../shared/reveal.ts';
+import { applyReveal, markMesh, type RevealMode, revealUniforms } from '../../shared/reveal.ts';
 import { type LampUniforms, lit, NOISE } from './lit.ts';
 import { uvBody, uvHead, uvSwatch } from './paint.ts';
 
@@ -208,12 +208,21 @@ export const headGeometry = (r: number, o: { nose?: boolean; ears?: boolean; lon
 };
 
 /** Lacquered, turned wood: thin rings from the lathe, a clear highlight, small chips. */
-export const lacquer = (map: Texture, lamp: LampUniforms, mode: RevealMode, blink?: { value: number }): MeshStandardMaterial =>
+export const lacquer = (
+  map: Texture,
+  lamp: LampUniforms,
+  mode: RevealMode,
+  blink?: { value: number },
+  show?: { value: number },
+): MeshStandardMaterial =>
   applyReveal(
     lit(new MeshStandardMaterial({ map, roughness: 0.5, vertexColors: true }), lamp, {
-      uniforms: { uBlink: blink ?? { value: 0 } },
-      head: `${NOISE}\nuniform float uBlink;`,
+      uniforms: { uBlink: blink ?? { value: 0 }, uShow: show ?? { value: 1 }, uTruth: revealUniforms.uLime },
+      head: `${NOISE}\nuniform float uBlink; uniform float uShow; uniform vec3 uTruth;`,
       color: /* glsl */ `
+        // A whole person appears or goes, grain by grain
+        float grain = ltNoise(vObj.xy * 38. + vObj.z * 23.) * .7 + ltNoise(vObj.zy * 90.) * .3;
+        if (uShow < .999 && grain > uShow) discard;
         // Eyelids: painted skin comes down over the eye
         vec2 hu = vec2((vSkin.x - .5) * 6.2832, ((1. - vSkin.y) * 1280. - 793.65) / 169.15);
         vec2 eye = vec2(abs(hu.x) - .44, hu.y + .02);
@@ -228,6 +237,7 @@ export const lacquer = (map: Texture, lamp: LampUniforms, mode: RevealMode, blin
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .062, .034), smoothstep(.69, .76, worn) * .7);`,
       rough: 'roughnessFactor = mix(roughnessFactor, .75, smoothstep(.6, .76, worn)); roughnessFactor += (ring - .5) * .16;',
       normal: 'normal = normalize(normal + (viewMatrix * vec4(0., (ring - .5) * .09, 0., 0.)).xyz);',
+      emissive: 'if (uShow < .999) totalEmissiveRadiance += uTruth * smoothstep(uShow - .16, uShow, grain) * 2.5;',
       wrap: 0.1,
     }),
     mode,
@@ -266,13 +276,13 @@ export class Person {
     mode: RevealMode,
     seed: number,
     faceMode: RevealMode = mode,
-    faceMap = map,
+    show?: { value: number },
   ) {
     this.rhythm = seed;
     this.blink = { value: 0 };
     this.neck = parts.neck;
-    this.body = new Mesh(parts.body, lacquer(map, lamp, mode));
-    this.face = new Mesh(parts.head, lacquer(faceMap, lamp, faceMode, this.blink));
+    this.body = new Mesh(parts.body, lacquer(map, lamp, mode, undefined, show));
+    this.face = new Mesh(parts.head, lacquer(map, lamp, faceMode, this.blink, show));
     for (const [m, how] of [
       [this.body, mode],
       [this.face, faceMode],

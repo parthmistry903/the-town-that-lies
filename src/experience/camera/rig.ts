@@ -15,19 +15,20 @@ const euler = new Euler(0, 0, 0, 'YXZ');
 
 /** On tall screens the board of the house would be cut off, so the picture turns towards it. */
 const TALL_HOUSE: Shot = { pos: [-1.95, 2.6, -17.6], target: [3.05, 2.0, -23.9], fov: 46 };
-/** Nearer to the postman: an empty face must be seen. */
-const POST: Shot = { pos: [6.85, 1.82, -63.3], target: [5.0, 1.42, -68.6], fov: 42 };
+/** From here the raised lantern stands beside the two people, not in front of one of them. */
+const BENCH: Shot = { pos: [-0.62, 1.95, -40.1], target: [1.45, 0.92, -45.0], fov: 42 };
 const TALL_POST: Shot = { pos: [6.0, 1.9, -62.1], target: [4.95, 1.4, -68.6], fov: 44 };
 export const shotFor = (id: PlaceId, aspect: number): Shot => {
   const tall = aspect < 0.8;
   if (id === 'house' && tall) return TALL_HOUSE;
-  if (id === 'post') return tall ? TALL_POST : POST;
+  if (id === 'post' && tall) return TALL_POST;
+  if (id === 'bench') return BENCH;
   return SHOTS[id];
 };
 
 /** Behind the title: the visitor whole and clear, the words beside or above. */
 export const TITLE_SHOT: Readonly<Record<'wide' | 'tall', Shot>> = {
-  wide: { pos: [-1.6, 1.4, 5.5], target: [-1.25, 1.75, -5], fov: 44 },
+  wide: { pos: [-1.6, 1.4, 5.5], target: [-1.62, 1.72, -5], fov: 44 },
   tall: { pos: [0.1, 2.35, 8.4], target: [0, 2.15, -5], fov: 46 },
 };
 

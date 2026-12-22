@@ -90,19 +90,23 @@
   bottom: calc(var(--edge-bottom) + clamp(14px, 6vh, 58px));
   width: min(92vw, 640px);
   transform: translateX(-50%);
-  display: grid;
-  justify-items: center;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 6px;
   text-align: center;
 }
 .caption > * {
-  grid-area: 1 / 1;
-  align-self: end;
   margin: 0;
   opacity: 0;
   transform: translateY(6px);
   transition:
     opacity 0.45s,
     transform 0.6s var(--ease-out);
+}
+.caption > :not(.on) {
+  position: absolute;
+  bottom: 0;
 }
 .caption > .on {
   opacity: 1;
@@ -192,7 +196,7 @@
   outline-color: #3f5a00;
 }
 .note h2 {
-  padding-right: 34px;
+  padding-right: 50px;
   margin: 0 0 14px;
   font: 400 27px / 1.12 var(--font-sign);
   text-wrap: balance;
@@ -306,6 +310,11 @@
 .pages button:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+.note-fact small {
+  font-size: 15px;
+  color: #5c4a37;
 }
 .pages .shut {
   color: #6a5642;

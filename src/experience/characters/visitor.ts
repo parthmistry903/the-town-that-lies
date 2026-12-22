@@ -78,11 +78,11 @@ export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
         (Math.sin(a * 7 + 0.6 + Math.sin(y * 4) * 0.5) * 0.034 + Math.sin(a * 11 + 2.1 + y * 2) * 0.017 + Math.sin(a * 4 - y * 3) * 0.02) *
           loose *
           (0.55 + behind * 0.8) +
-        Math.sin(a * 9 + y * 14) * 0.008 * smoothstep(0.7, 0.95, y) +
+        Math.sin(a * 5 + y * 9) * 0.004 * smoothstep(0.7, 0.95, y) +
         // Three heavy folds that run up to the shoulder with the staff
-        (Math.exp(-(((a - 3.35 + (0.8 - y) * 1.15) / 0.17) ** 2)) * 0.05 +
-          Math.exp(-(((a - 2.75 + (0.8 - y) * 0.75) / 0.13) ** 2)) * 0.036 -
-          Math.exp(-(((a - 3.03 + (0.8 - y) * 0.95) / 0.12) ** 2)) * 0.034) *
+        (Math.exp(-(((a - 3.35 + (0.8 - y) * 1.15) / 0.17) ** 2)) * 0.078 +
+          Math.exp(-(((a - 2.75 + (0.8 - y) * 0.75) / 0.13) ** 2)) * 0.055 -
+          Math.exp(-(((a - 3.03 + (0.8 - y) * 0.95) / 0.12) ** 2)) * 0.05) *
           smoothstep(0.05, 0.25, y) *
           smoothstep(0.86, 0.72, y);
       // The rim of the hood is rolled outwards.
@@ -93,10 +93,14 @@ export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
       const lop = 0.02 * smoothstep(0.8, 1.2, y);
       // The hem hangs lower on the left.
       const hang = (0.022 * Math.sin(a + 0.4) + 0.012 * Math.sin(a * 3)) * smoothstep(0.35, 0.05, y);
-      pos.push(Math.sin(a) * w * k + lop, y + fold * 0.6 * loose + hang, -Math.cos(a) * d * k + back);
+      pos.push(
+        Math.sin(a) * w * k + lop,
+        y + fold * 0.6 * loose + hang + Math.sin(a) * 0.028 * smoothstep(0.55, 0.8, y) * smoothstep(0.98, 0.86, y),
+        -Math.cos(a) * d * k + back,
+      );
       uv.push(u, v);
       // Deep folds keep the dark.
-      const deep = clamp(1 + fold * 13, 0.32, 1.25) * lerp(0.75, 1, smoothstep(0.86, 0.95, Math.abs(y - 0.9) + 0.86));
+      const deep = clamp(1 + fold * 11, 0.22, 1.35) * lerp(0.75, 1, smoothstep(0.86, 0.95, Math.abs(y - 0.9) + 0.86));
       shade.push(deep, deep, deep);
     }
   }
@@ -170,7 +174,7 @@ export class Visitor {
   private readonly staff: Mesh;
   private readonly sleeve: Mesh;
   private readonly hand: Mesh;
-  private readonly move = { uDrag: { value: new Vector3() }, uHood: { value: 0 }, uBreath: { value: 0 } };
+  private readonly move = { uDrag: { value: new Vector3() }, uHood: { value: 0 }, uBreath: { value: 0 }, uLift: { value: 0 } };
   private lastYaw = 0;
   private hood = 0;
   private walked = 0;
@@ -181,11 +185,14 @@ export class Visitor {
     const sway = /* glsl */ `
       float low = 1. - smoothstep(0., .8, position.y);
       transformed += uDrag * low * low;
+      // The raised arm lifts the cloth with it
+      float pull = smoothstep(.1, .3, position.x) * smoothstep(.12, .7, position.y) * (1. - smoothstep(.82, .93, position.y));
+      transformed += vec3(.055, .12, -.05) * pull * uLift;
       transformed.xz *= 1. + uBreath * smoothstep(.35, .75, position.y) * (1. - smoothstep(.8, .95, position.y));
       float ha = uHood * smoothstep(.84, 1., position.y);
       float hc = cos(ha), hs = sin(ha);
       transformed.xz = vec2(hc * transformed.x + hs * transformed.z, -hs * transformed.x + hc * transformed.z);`;
-    const vertexHead = 'uniform vec3 uDrag; uniform float uHood; uniform float uBreath;';
+    const vertexHead = 'uniform float uLift; uniform vec3 uDrag; uniform float uHood; uniform float uBreath;';
     const wool = applyReveal(
       lit(new MeshStandardMaterial({ color: '#8C7B66', roughness: 0.96, side: DoubleSide, vertexColors: true }), this.lamp, {
         uniforms: this.move,
@@ -290,6 +297,7 @@ export class Visitor {
       f.position.y = 0.036 + Math.max(0, Math.cos(beat + i * Math.PI)) * 0.05 * amount;
     });
     move.uHood.value = this.hood + this.glance * 1.25;
+    move.uLift.value = pose.raise;
     move.uBreath.value = Math.sin(t * 1.7) * 0.012;
 
     // The staff ends right above the flame. Its foot trails behind when low and lifts when raised.
@@ -309,7 +317,7 @@ export class Visitor {
     this.hand.quaternion.copy(this.staff.quaternion);
     // Shoulder to hand
     const s = this.sleeve;
-    s.position.set(0.185, 0.735 + body.position.y, 0);
+    s.position.set(0.185 + 0.03 * pose.raise, 0.735 + 0.07 * pose.raise + body.position.y, -0.02 * pose.raise);
     b3.copy(this.hand.position).sub(s.position);
     const long = b3.length();
     s.scale.set(1, Math.max(0.05, long - 0.02), 1);

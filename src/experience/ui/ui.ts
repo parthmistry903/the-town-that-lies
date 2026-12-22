@@ -55,7 +55,7 @@ export class TownUi {
     this.canvas = canvas;
     this.hints = new Hints(doneHints);
     const held = () => hooks.street(!this.menu.isOpen && !this.notebook.byHand);
-    this.notebook = new Notebook({ found: hooks.found, held, ...(hooks.extra ? { extra: hooks.extra } : {}) });
+    this.notebook = new Notebook({ found: hooks.found, go: hooks.go, held, ...(hooks.extra ? { extra: hooks.extra } : {}) });
     this.menu = new Menu({
       found: hooks.found,
       go: hooks.go,
@@ -103,7 +103,7 @@ export class TownUi {
       el('nav.hud-name', {}, el('a', { href: LINKS.portfolio }, 'Parth Mistry')),
       el('div.hud-buttons', {}, this.bookButton, this.soundButton, menuButton),
       this.ringNode,
-      el('div.caption', {}, this.line, this.hint),
+      el('div.caption', {}, this.hint, this.line),
       this.notebook.root,
     );
     parent.append(this.root, this.menu.root);
@@ -197,7 +197,9 @@ export class TownUi {
       this.notebook.close();
 
     this.write();
-    const hint = this.captions.text ? null : this.hintText(s);
+    // The two hints that teach a move may stand under a line. The others wait.
+    const must = this.hints.now === 'raise' || this.hints.now === 'walk';
+    const hint = this.captions.text && !must ? null : this.hintText(s);
     if (hint !== this.shownHint) {
       this.shownHint = hint;
       if (hint) this.hint.textContent = hint;

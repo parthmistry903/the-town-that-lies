@@ -18,7 +18,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, damp, lerp, smoothstep } from '../../shared/math.ts';
-import { applyReveal, BEAM, revealUniforms } from '../../shared/reveal.ts';
+import { applyReveal, BEAM } from '../../shared/reveal.ts';
 import { COLOR } from '../../shared/tokens.ts';
 import { type LampUniforms, lit, NOISE } from '../characters/lit.ts';
 
@@ -28,6 +28,10 @@ const SIZE = 1.36;
 const DROP = 0.27;
 export const HANG = DROP * SIZE;
 const RAD = Math.PI / 180;
+const LIME = new Color(COLOR.lime);
+const PALE = new Color(COLOR.limePale);
+const WARM = new Color(COLOR.lamp);
+const WARM_PALE = new Color('#FFF0D2');
 
 /** Brass frame around the flame. Origin at the hook, the flame sits at y = -DROP. */
 export const lanternGeometry = (): BufferGeometry => {
@@ -190,19 +194,23 @@ export interface FlameSense {
   pull: number;
   /** 1 at the last door: no lean, no flicker at all. */
   still: number;
+  /** 1 where nothing is hidden: the lantern is an ordinary warm lamp. */
+  plain: number;
 }
 
 export class Lantern {
   /** Put this at the hook of the staff, in the world. */
   readonly swing = new Group();
   readonly cone: Mesh;
+  private readonly tint = new Color(COLOR.lime);
+  private readonly pale = new Color(COLOR.limePale);
   private readonly lean = new Vector3();
   private readonly flameU = {
     uTime: { value: 0 },
     uHot: { value: 1 },
     uCalm: { value: 0 },
-    uLime: revealUniforms.uLime,
-    uPale: { value: new Color(COLOR.limePale) },
+    uLime: { value: this.tint },
+    uPale: { value: this.pale },
     uLean: { value: this.lean },
     uShape: { value: new Vector2(0.03, 0.08) },
     uSize: { value: 0.3 },
@@ -211,7 +219,7 @@ export class Lantern {
     uCone: { value: new Vector2(BEAM.range * 0.82, Math.tan(BEAM.outer * 0.92)) },
     uRaise: { value: 0 },
     uTime: { value: 0 },
-    uLime: revealUniforms.uLime,
+    uLime: { value: this.tint },
   };
   private readonly last = new Vector3();
   private fresh = true;
@@ -225,11 +233,11 @@ export class Lantern {
   constructor(lamp: LampUniforms) {
     const brass = applyReveal(
       lit(new MeshStandardMaterial({ color: COLOR.brass, roughness: 0.34, metalness: 0.55 }), lamp, {
-        uniforms: { uHot: this.flameU.uHot },
-        head: 'uniform float uHot;',
+        uniforms: { uHot: this.flameU.uHot, uTint: { value: this.tint } },
+        head: 'uniform float uHot; uniform vec3 uTint;',
         // The flame lights its own cage from inside.
         emissive: `vec3 toFlame = vec3(0., ${(-DROP).toFixed(3)}, 0.) - vObj;
-          totalEmissiveRadiance += diffuseColor.rgb * vec3(.45, 1., .12) * uHot * .007 / (dot(toFlame, toFlame) + .004);`,
+          totalEmissiveRadiance += diffuseColor.rgb * uTint * 1.1 * uHot * .007 / (dot(toFlame, toFlame) + .004);`,
       }),
       'neutral',
       0.1,
@@ -288,6 +296,8 @@ export class Lantern {
     calm: boolean,
   ): void {
     this.pendulum(dt, hook, calm);
+    this.tint.lerpColors(LIME, WARM, sense.plain);
+    this.pale.lerpColors(PALE, WARM_PALE, sense.plain);
     this.swing.position.copy(hook);
     this.swing.rotation.set(this.ax, 0, this.az);
 

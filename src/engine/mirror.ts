@@ -22,6 +22,8 @@ export const mirrorUniforms = {
   uMirrorMat: { value: new Matrix4() },
   /** 1 when this quality level has a mirror. 0 = the ground paints streaks instead. */
   uMirrorOn: { value: 0 },
+  /** 1 while the reflection itself is being drawn. */
+  uPlain: { value: 0 },
 };
 
 const SCALE: Readonly<Record<Tier, number>> = { low: 0, medium: 0.35, high: 0.5 };
@@ -103,7 +105,9 @@ export const createMirror = (renderer: WebGLRenderer, scene: Scene, camera: Pers
       renderer.shadowMap.autoUpdate = false;
       renderer.setRenderTarget(target);
       renderer.clear();
+      mirrorUniforms.uPlain.value = 1;
       renderer.render(scene, mirrored);
+      mirrorUniforms.uPlain.value = 0;
       renderer.setRenderTarget(null);
       renderer.shadowMap.autoUpdate = shadows;
     },

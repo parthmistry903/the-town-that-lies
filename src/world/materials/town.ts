@@ -10,6 +10,7 @@ import {
   UnsignedByteType,
   Vector3,
 } from 'three';
+import { mirrorUniforms } from '../../engine/mirror.ts';
 import type { Tier } from '../../shared/ids.ts';
 import { MOON_DIR } from '../../shared/layout.ts';
 import { applyReveal, type RevealMode } from '../../shared/reveal.ts';
@@ -41,6 +42,8 @@ export const townUniforms = {
   uRattle: { value: -1 },
   /** Extra warm light at the last house while its door opens. */
   uDoorLight: { value: 0 },
+  /** 1 while the reflection is drawn. It is blurred anyway, so it skips the fine detail. */
+  uPlain: mirrorUniforms.uPlain,
   /** Strength of the wave of lines. */
   uPulsePower: { value: 1 },
 };
@@ -152,8 +155,20 @@ vec3 townBump(vec3 pos, vec3 n, float h, float amount) {
   float l = length(bent);
   return l > 1e-4 ? bent / l : n;
 }
+uniform float uPlain;
+// Averages of what townSurface does, for reflections and for walls far away
+void plainSurface(vec3 p, inout vec3 col) {
+  int m = int(vMatId + .5);
+  float up = smoothstep(.45, .8, vWN.y);
+  float stain = texture2D(tDetail, townPlane(p, vWN) * .137 + .31).a;
+  tMetal = m == 5 ? 1. : 0.; tGlow = m == 8 ? .8 : 0.; tBump = 0.; tHeight = 0.;
+  tRough = m == 0 ? .85 : m == 5 ? .35 : m == 1 || m == 2 ? .5 : .75;
+  col *= m == 8 ? 1. : m == 1 ? .85 * mix(.8, 1.1, stain) : m == 0 ? mix(.7, 1.05, stain) * mix(mix(.55, 1., vCare), 1., smoothstep(.1, 1., p.y)) : mix(.75, 1.05, stain);
+  if (m == 3) { col *= mix(1., .62, up); tRough = mix(.7, .3, up); }
+}
 void townSurface(vec3 p, inout vec3 col) {
   int m = int(vMatId + .5);
+  if (uPlain > .5 || dot(vViewPosition, vViewPosition) > 900.) { plainSurface(p, col); return; }
   vec2 q = townPlane(p, vWN);
   vec4 d = texture2D(tDetail, q * .83);
   float stain = texture2D(tDetail, q * .137 + .31).a;

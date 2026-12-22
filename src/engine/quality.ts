@@ -23,7 +23,7 @@ export const startTier = (m: Machine): Tier => {
 };
 
 export const topRatio = (tier: Tier, m: Machine): number => {
-  const top = tier === 'high' && m.area * 4 > 2_500_000 ? 1.75 : TOP[tier];
+  const top = tier === 'high' && m.area * 4 > 2_500_000 ? 1.5 : TOP[tier];
   return Math.min(m.devicePixelRatio, top);
 };
 

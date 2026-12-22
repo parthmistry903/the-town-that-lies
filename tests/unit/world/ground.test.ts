@@ -1,21 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../../../src/shared/math.ts';
-import { PUDDLES, WET_GLSL, wetness } from '../../../src/world/ground/puddles.ts';
+import { PUDDLES, WET_MAP, wetness, wetPixels } from '../../../src/world/ground/puddles.ts';
 
 describe('puddles', () => {
   it('are the same for the feet and for the eyes', () => {
-    // The shader text is simple enough to run as JavaScript.
-    const body = WET_GLSL.slice(WET_GLSL.indexOf('{') + 1, WET_GLSL.lastIndexOf('}')).replace(/float (\w+) =/g, 'let $1 =');
-    const shader = new Function(
-      'x',
-      'z',
-      `const { sin, max, pow } = Math; const smoothstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }; ${body}`,
-    ) as (x: number, z: number) => number;
+    // Read the picture the way the graphics card does: smoothly between four pixels
+    const map = wetPixels();
+    const { minX, minZ, width, length, columns, rows } = WET_MAP;
+    const seen = (x: number, z: number) => {
+      const u = ((x - minX) / width) * columns - 0.5;
+      const v = ((z - minZ) / length) * rows - 0.5;
+      const [i, j] = [Math.floor(u), Math.floor(v)];
+      const at = (a: number, b: number) => map[b * columns + a] as number;
+      const [f, g] = [u - i, v - j];
+      const raw = (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
+      const t = Math.min(1, Math.max(0, ((raw / 255) * 2 - 0.5 - 0.02) / 0.6));
+      return t * t * (3 - 2 * t);
+    };
     const random = mulberry32(4);
     for (let i = 0; i < 200; i++) {
       const x = (random() - 0.5) * 16;
       const z = 4 - random() * 98;
-      expect(wetness(x, z)).toBeCloseTo(shader(x, z), 2);
+      expect(Math.abs(wetness(x, z) - seen(x, z))).toBeLessThan(0.08);
     }
   });
   it('are really wet in the middle, and leave dry ground too', () => {

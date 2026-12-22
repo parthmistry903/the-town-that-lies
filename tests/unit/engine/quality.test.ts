@@ -24,7 +24,7 @@ describe('the first guess', () => {
   it('never draws more pixels than the screen has', () => {
     expect(topRatio('high', { ...laptop, area: 900_000, devicePixelRatio: 1 })).toBe(1);
     expect(topRatio('high', { ...laptop, area: 600_000 })).toBe(2);
-    expect(topRatio('high', { ...laptop, area: 1440 * 900 })).toBe(1.75);
+    expect(topRatio('high', { ...laptop, area: 1440 * 900 })).toBe(1.5);
   });
 });
 
@@ -41,7 +41,7 @@ describe('the governor', () => {
   it('steps the pixels down, then the level, and never below the bottom', () => {
     const g = governor();
     const steps = run(g, 40, 200);
-    expect(steps[0]).toEqual({ tier: 'high', pixelRatio: 1.75 - 0.15 + (topRatio('high', laptop) - 1.75) });
+    expect(steps[0]).toEqual({ tier: 'high', pixelRatio: topRatio('high', laptop) - 0.15 });
     expect(steps.map((s) => s.tier)).toContain('medium');
     const last = steps.at(-1) as Quality;
     expect(last.tier).toBe('low');

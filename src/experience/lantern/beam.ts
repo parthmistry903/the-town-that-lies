@@ -60,7 +60,7 @@ export class Beam {
   private alone = 0;
   private readonly wish = new Vector3(0, 0, -1);
   private readonly spot = new SpotLight(COLOR.lime, 0, BEAM.range * 1.3, BEAM.outer * 1.02, 0.55, 1.6);
-  private readonly glow = new PointLight(new Color(COLOR.lime).lerp(new Color(COLOR.lamp), 0.35), 1.2, 4, 2);
+  private readonly glow = new PointLight(new Color(COLOR.lime).lerp(new Color(COLOR.lamp), 0.35), 1.2, 5, 1.8);
 
   constructor(tier: Tier) {
     const s = this.spot;
@@ -109,7 +109,7 @@ export class Beam {
     // A dark lamp still counts as a light, so the shaders never change. Only its shadow picture sleeps.
     this.spot.shadow.autoUpdate = pose.raise > 0.01;
     this.glow.position.copy(this.flame);
-    this.glow.intensity = lerp(1.5, 0.9, pose.raise);
+    this.glow.intensity = lerp(3.6, 7.5, pose.raise);
   }
 
   setRaise(raise: number): void {

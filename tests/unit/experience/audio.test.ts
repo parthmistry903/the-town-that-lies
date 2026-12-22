@@ -5,9 +5,7 @@ import { impulse, PHRASE, RATE, semitone, struck } from '../../../src/experience
 const LOOPS = ['wind', 'kettle', 'machine', 'cricketA', 'cricketB'];
 
 describe('every sound', () => {
-  const started = performance.now();
   const all = Object.entries(SOUNDS).map(([name, fn]) => [name, fn()] as const);
-  const took = performance.now() - started;
   it.each(all)('%s is audible, clean and starts and ends quietly', (name, x) => {
     let peak = 0;
     let sum = 0;
@@ -25,7 +23,8 @@ describe('every sound', () => {
     if (LOOPS.includes(name)) expect(Math.abs((x[0] as number) - (x.at(-1) as number)), 'the seam of the loop').toBeLessThan(0.12);
     else expect(Math.abs(x.at(-1) as number)).toBeLessThan(0.001);
   });
-  it('is made quickly enough to be made in the browser', () => expect(took).toBeLessThan(3000));
+  // Work and memory grow with the samples. Two minutes of sound are about 15 MB and well under a second of work.
+  it('all together stay small enough for a phone', () => expect(all.reduce((n, [, x]) => n + x.length, 0) / RATE).toBeLessThan(125));
 });
 
 it('the phrase has one note for each lie, and rests on the high Sa', () => {

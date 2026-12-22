@@ -35,7 +35,10 @@ export const SOUNDS: Readonly<Record<string, () => make.Samples>> = {
   cricketA: () => make.cricket(4300, 3),
   cricketB: () => make.cricket(4800, 8),
   wind: make.wind,
-  ...many('drone', 4, (i) => make.tanpura(make.DRONE[i] as number)),
+  // Two of the four strings are the same Sa, so three sounds are enough.
+  drone0: () => make.tanpura(make.DRONE[0]),
+  drone1: () => make.tanpura(make.DRONE[1]),
+  drone3: () => make.tanpura(make.DRONE[3]),
   breathUp: () => make.breath(true),
   breathDown: () => make.breath(false),
   ...many('dry', VARIANTS, (i) => make.step(100 + i, false)),
@@ -213,7 +216,7 @@ export class Sound {
     if (this.nextPluck < now) this.nextPluck = now + 0.1;
     while (this.nextPluck < now + 0.35) {
       const string = this.pluck++ % 4;
-      this.play(`drone${string}`, 'drone', string === 3 ? 0.95 : 0.75, string % 2 ? 0.12 : -0.12, this.nextPluck - now);
+      this.play(`drone${string === 2 ? 1 : string}`, 'drone', string === 3 ? 0.95 : 0.75, string % 2 ? 0.12 : -0.12, this.nextPluck - now);
       this.nextPluck += 1.1;
     }
   }

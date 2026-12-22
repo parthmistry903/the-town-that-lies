@@ -1,13 +1,15 @@
 import { Vector3 } from 'three';
 import type { CreateExperience } from '../shared/api.ts';
 import { LIE_COUNT, LIE_IDS, LIE_PLACE, type LieId, type Phase, type PlaceId } from '../shared/ids.ts';
-import { DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, SHOTS, STAND } from '../shared/layout.ts';
+import { DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, STAND } from '../shared/layout.ts';
 import { smoothstep } from '../shared/math.ts';
 import { revealAt } from '../shared/reveal.ts';
 import { Sound } from './audio/sound.ts';
 import { Rig, type View } from './camera/rig.ts';
 import { Cast } from './characters/cast.ts';
 import { sampleLamps } from './characters/lit.ts';
+import { Others } from './characters/others.ts';
+import { Pigeons } from './characters/pigeons.ts';
 import { Visitor } from './characters/visitor.ts';
 import { Ending } from './ending.ts';
 import { Finder, type Sight } from './finding/finder.ts';
@@ -19,7 +21,10 @@ import { aimFromCamera, createAim } from './lantern/aim.ts';
 import { Beam, type BeamWish, type Target } from './lantern/beam.ts';
 import { type FlameSense, HANG, Lantern } from './lantern/lantern.ts';
 import { memory } from './memory.ts';
+import { Client } from './net/client.ts';
+import { findMessage } from './net/feed.ts';
 import { prefs } from './prefs.ts';
+import { domainForm } from './ui/domainForm.ts';
 import { Room } from './ui/room.ts';
 import { title } from './ui/title.ts';
 import { TownUi, type UiSense } from './ui/ui.ts';
@@ -66,6 +71,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const walker = new Walker({
     step: (x, z, speed) => events.emit('step', { x, z, speed, wet: world.wetness(x, z) }),
     place: (id) => events.emit('place', { id }),
+    hidden: (id) => LIE_IDS.some((l) => LIE_PLACE[l] === id && !progress.get().found.includes(l)),
   });
   const { pose } = walker;
   const beam = new Beam(ctx.quality.get().tier);
@@ -108,7 +114,10 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const lantern = new Lantern(visitor.lamp);
   const cast = new Cast(world, ctx.quality.get().tier === 'low');
   const marks = new Marks();
-  scene.add(visitor.group, lantern.swing, lantern.cone, beam.group, cast.group, marks.group);
+  const pigeons = new Pigeons(world);
+  const others = new Others(world);
+  const client = new Client();
+  scene.add(visitor.group, lantern.swing, lantern.cone, beam.group, cast.group, marks.group, others.group, pigeons.mesh);
   if (progress.get().found.includes('heir')) cast.heirFound();
   if (!dev.shot) marks.set(progress.get().found);
 
@@ -138,6 +147,9 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     },
     street: (on) => core.setActive(on && progress.get().phase === 'play'),
     remember: (hints) => memory.save({ hints }),
+    // The postman's answer paints his face: a strong rule, a face. No rule, nobody.
+    extra: (id) =>
+      id === 'face' ? domainForm((v) => cast.setPostman(v === 'strong' ? 1 : v === 'partial' || v === 'watching' ? 0.5 : 0)) : null,
   });
   events.on('place', ({ id }) => {
     if (progress.get().phase === 'play') ui.arrive(id);
@@ -146,6 +158,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     ui.found(id);
     marks.set(progress.get().found);
     if (id === 'heir') cast.heirFound();
+    client.tell(findMessage(LIE_IDS.indexOf(id)));
   });
 
   // ------------------------------------------------------------ helpers for a frame
@@ -199,6 +212,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     hook.set(beam.flame.x, beam.flame.y + HANG, beam.flame.z);
     cast.update(dt, t, pose.x, pose.z, camera.position.x, camera.position.z);
     marks.update(t);
+    pigeons.update(dt, t, pose.x, pose.z);
     lantern.update(dt, t, hook, beam.flame, beam.dir, pose.raise, sense, settings.get().calm);
   };
 
@@ -264,6 +278,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     memory.save({ doorOpened: true });
     ui.show(false);
     setPhase('room');
+    client.tell('["d"]');
     room.open();
   };
   // The ending can be skipped at any time.
@@ -275,6 +290,10 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   };
   addEventListener('keydown', skip);
   canvas.addEventListener('pointerdown', skip);
+  canvas.addEventListener('pointerdown', (e) => {
+    // On a phone the note covers half the street. Touching the street puts it away.
+    if (e.pointerType !== 'mouse' && innerWidth <= 720) ui.putAway();
+  });
   if (progress.get().doorOpened) world.setDoor(1);
   events.on('place', ({ id }) => {
     if (id !== 'door') finder.rearmDoor();
@@ -288,6 +307,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     intro.start(world, settings.get().calm || session?.getItem('town.seen') === '1', (z) => sound.lampFront(z));
     sound.start();
     sound.beginDrone();
+    client.start();
     try {
       session?.setItem('town.seen', '1');
     } catch {
@@ -296,6 +316,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   };
 
   const stand = (id: PlaceId): void => {
+    ui.putAway();
     walker.put(...STAND[id]);
     rig.cut();
   };
@@ -349,7 +370,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       view.lookUp = 1;
       rig.cut();
       rig.update(10, 0, view);
-    } else if (dev.shot) rig.still(SHOTS[dev.shot]);
+    } else if (dev.shot) rig.still(dev.shot);
     dress(0, t, 1);
   };
 
@@ -362,6 +383,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     if (hop.time > HOP * 2.6) hop = null;
   };
 
+  let anchorX = 0;
+  let anchorY = 0;
   let saveIn = 5;
   return {
     pose,
@@ -390,7 +413,13 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       }
 
       listOpen();
-      aimFromCamera(camera, intent.aim.x, intent.aim.y, aim);
+      // The picture slides for the notebook. A resting hand keeps lighting the same thing until it moves again.
+      if (intent.aimMoved < 0.1) {
+        const k = 1 - Math.exp(-7 * f.dt);
+        anchorX += (rig.slidX - anchorX) * k;
+        anchorY += (rig.slidY - anchorY) * k;
+      }
+      aimFromCamera(camera, intent.aim.x - rig.slidX + anchorX, intent.aim.y + rig.slidY - anchorY, aim);
       wish.raise = hold ? hold.on : intent.raise;
       wish.byKey = intent.byKey;
       wish.touch = intent.touch;
@@ -412,6 +441,10 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       rig.update(f.dt, f.t, view);
       dress(f.dt, f.t, 1 - Math.exp(-6 * f.dt));
       sound.update(f.dt, pose, camera.position.x);
+      if (phase !== 'boot' && phase !== 'title') {
+        client.update(f.dt, pose.x, pose.z, pose.yaw, pose.raise > 0.5);
+        others.update(client.feed.others, pose.x, pose.z);
+      }
       if (!playing) return;
 
       sight.place = walker.place;

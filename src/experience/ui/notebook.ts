@@ -1,17 +1,10 @@
-import { FALLBACK, MENU, NOTE, PAGES, type PageLink } from '../../content/copy.ts';
+import { FALLBACK, MENU, moonText, NOTE, PAGES, type PageLink } from '../../content/copy.ts';
 import { FACTS } from '../../content/facts.ts';
 import stats from '../../content/townStats.json';
 import { LIE_IDS, type LieId } from '../../shared/ids.ts';
-import { el, fill, ICON, icon } from './dom.ts';
+import { el, ICON, icon } from './dom.ts';
 
-const round = (n: number): string => (n >= 1000 ? `${Math.round(n / 1000)},000` : String(n));
-
-/** The moon's page speaks about this town itself, and only with measured numbers. */
-export const builtText = (id: LieId): string => {
-  if (id !== 'moon') return PAGES[id].built;
-  const { triangles, kb } = stats as { triangles: number | null; kb: number | null };
-  return triangles && kb ? fill(PAGES.moon.built, { triangles: round(triangles), kb: kb.toLocaleString('en') }) : NOTE.moonUnmeasured;
-};
+export const builtText = (id: LieId): string => (id === 'moon' ? moonText(stats) : PAGES[id].built);
 
 export const linkList = (links: readonly PageLink[]): HTMLElement =>
   el('div.links', {}, ...links.map((l) => el('a', { href: l.href, target: '_blank', rel: 'noopener' }, l.label)));

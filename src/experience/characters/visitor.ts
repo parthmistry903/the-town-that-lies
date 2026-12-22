@@ -16,6 +16,7 @@ import type { PlayerPose } from '../../shared/api.ts';
 import { angleDelta, clamp, damp, lerp, smoothstep } from '../../shared/math.ts';
 import { applyReveal } from '../../shared/reveal.ts';
 import { COLOR } from '../../shared/tokens.ts';
+import { blob } from './blob.ts';
 import { type LampUniforms, lampUniforms, lit, NOISE } from './lit.ts';
 
 /**
@@ -54,8 +55,7 @@ const rowAt = (v: number, i: 0 | 1 | 2 | 3): number => {
 };
 
 /** One piece of cloth, open at the front: a dark oval for the face, edges that overlap a little further down. */
-export const shawlGeometry = (): BufferGeometry => {
-  const rows = 44;
+export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
   const pos: number[] = [];
   const uv: number[] = [];
   const shade: number[] = [];
@@ -69,8 +69,8 @@ export const shawlGeometry = (): BufferGeometry => {
     // Half of the opening, as an angle. Widest at the eyes.
     const face = 0.92 * Math.exp(-(((y - 1.035) / 0.085) ** 2)) - 0.13 * smoothstep(0.98, 0.84, y);
     const loose = smoothstep(0.9, 0.05, y);
-    for (let s = 0; s <= SIDES; s++) {
-      const u = s / SIDES;
+    for (let s = 0; s <= sides; s++) {
+      const u = s / sides;
       // 0 is the front seam, PI the back.
       const a = lerp(face, Math.PI * 2 - face, u);
       const behind = 0.5 - 0.5 * Math.cos(a);
@@ -92,9 +92,9 @@ export const shawlGeometry = (): BufferGeometry => {
       shade.push(deep, deep, deep);
     }
   }
-  const n = SIDES + 1;
+  const n = sides + 1;
   for (let r = 0; r < rows; r++)
-    for (let s = 0; s < SIDES; s++) {
+    for (let s = 0; s < sides; s++) {
       const a = r * n + s;
       index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
     }
@@ -122,7 +122,7 @@ const WOOL = {
     float hollow = 1. - smoothstep(.0, .07, abs(cell.x) - (1. - cell.y) * .46 + .2);
     float stitched = .75 + .25 * step(.35, fract(vObj.y * 95.));
     float lines = smoothstep(.006, .003, abs(vObj.y - .086)) + smoothstep(.006, .003, abs(vObj.y - .222));
-    vec3 maroon = vec3(.27, .022, .02);
+    vec3 maroon = vec3(.42, .03, .022);
     diffuseColor.rgb = mix(diffuseColor.rgb, maroon * stitched, clamp(tri * (1. - hollow * .8) + lines, 0., 1.) * .92);
     // Wet and dusty at the hem, dark in the folds
     diffuseColor.rgb *= mix(.55, 1., smoothstep(.02, .3, vObj.y));
@@ -135,6 +135,14 @@ const WOOL = {
       float hx = ltNoise((w + vec2(e, 0.)) * 60.) + ltNoise((w + vec2(e, 0.)) * 150.) * .5;
       float hy = ltNoise((w + vec2(0., e)) * 60.) + ltNoise((w + vec2(0., e)) * 150.) * .5;
       normal = normalize(normal + (vec3(hx - h, hy - h, 0.)) * .28);
+    }`,
+  // Loose fibres catch the light at the outline: moon from above, lamps from their side
+  rim: /* glsl */ `
+    if (gl_FrontFacing) {
+      float edge = pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.6);
+      vec3 upV = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
+      vec3 lampV = normalize((viewMatrix * vec4(uLampDir, 0.)).xyz);
+      totalEmissiveRadiance += edge * (vec3(.08, .12, .21) * (.45 + .55 * max(dot(normal, upV), 0.)) + uLampColor * 1.7 * max(dot(normal, lampV) + .5, 0.));
     }`,
 } as const;
 
@@ -175,6 +183,7 @@ export class Visitor {
         head: WOOL.head,
         color: WOOL.color,
         normal: WOOL.normal,
+        emissive: WOOL.rim,
         wrap: 0.1,
       }),
       'neutral',
@@ -226,7 +235,7 @@ export class Visitor {
     this.sleeve.castShadow = true;
     const skin = applyReveal(lit(new MeshStandardMaterial({ color: COLOR.skinA, roughness: 0.6 }), this.lamp), 'neutral', 0.1);
     this.hand = new Mesh(new SphereGeometry(0.036, 12, 10).scale(1, 1.25, 1), skin);
-    this.group.add(this.body, this.staff, this.sleeve, this.hand);
+    this.group.add(this.body, this.staff, this.sleeve, this.hand, blob(0.62, 0.6));
   }
 
   /** @param flame where the lantern's flame hangs, in the visitor's own space */

@@ -69,7 +69,8 @@ export const sellerFace = (kind: 'lie' | 'truth'): Face => ({
   browWidth: 0.07,
   look: kind === 'lie' ? 0 : -1,
 });
-export const seller = (face: 'lie' | 'truth', scale: number): Made => {
+export const SELLER_SHOULDER: P3 = [0.205, 0.985, 0];
+export const seller = (face: 'lie' | 'truth', scale: number): Made & { arm: BufferGeometry } => {
   const p = new Painter(low(SELLER), top(SELLER), scale);
   swatches(p, COLOR.skinB, CREAM, COLOR.lacquerMaroon, COLOR.lacquerBlack, GOLD, COLOR.lacquerOrange);
   p.band(-1, 0.47, '#dccfb2');
@@ -108,18 +109,6 @@ export const seller = (face: 'lie' | 'truth', scale: number): Made => {
   p.head(sellerFace(face));
   const body = merge([
     bodyGeometry(SELLER, 0.9, (a, y) => (y > 0.5 && y < 0.95 ? Math.max(0, Math.cos(a)) * 0.07 : 0)),
-    // One hand presents the house
-    limb(
-      [
-        [0.205, 0.985, 0],
-        [0.35, 0.86, 0.0],
-        [0.47, 0.83, -0.05],
-        [0.6, 0.93, -0.07],
-      ],
-      [0.085, 0.078, 0.07, 0.05],
-      1,
-    ),
-    ...hand([0.645, 0.955, -0.075], 0, 1.15, [0.0, 0.045, 0.005]),
     limb(
       [
         [-0.205, 0.985, 0],
@@ -137,7 +126,21 @@ export const seller = (face: 'lie' | 'truth', scale: number): Made => {
       ball([s * 0.09, 0.06, -0.285], [0.018, 0.026, 0.018], 4, 1, 8),
     ]),
   ]);
-  return { parts: { body, head: onNeck(SELLER_R, [headGeometry(SELLER_R, { long: 1.04 })]), neck: [0, 1.14, 0] }, paint: p };
+  // One hand presents the house. It hangs from the shoulder, because it drops when the truth comes out.
+  const arm = merge([
+    limb(
+      [
+        [0, 0, 0],
+        [0.145, -0.125, 0],
+        [0.265, -0.155, -0.05],
+        [0.395, -0.055, -0.07],
+      ],
+      [0.085, 0.078, 0.07, 0.05],
+      1,
+    ),
+    ...hand([0.44, -0.03, -0.075], 0, 1.15, [0, 0.045, 0.005]),
+  ]);
+  return { arm, parts: { body, head: onNeck(SELLER_R, [headGeometry(SELLER_R, { long: 1.04 })]), neck: [0, 1.14, 0] }, paint: p };
 };
 
 // ---------------------------------------------------------------- the missing heir, drawn in light

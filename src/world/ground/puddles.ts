@@ -40,9 +40,8 @@ for (const id of Object.keys(SHOWS) as PlaceId[])
   });
 // And some that are just there
 made.push(
-  { x: -0.95, z: -92.9, rx: 0.62, rz: 1.15 },
-  { x: 0.95, z: -93.6, rx: 0.6, rz: 0.95 },
-  { x: 5.8, z: -65.9, rx: 1.7, rz: 1.0 },
+  { x: 0, z: -92.7, rx: 1.45, rz: 1.35 },
+  { x: 5.75, z: -66.75, rx: 1.35, rz: 0.72 },
   { x: 1.5, z: -22.35, rx: 0.95, rz: 0.75 },
   { x: -1.0, z: -17.6, rx: 0.6, rz: 1.1 },
   { x: -0.6, z: -47.6, rx: 0.8, rz: 1.0 },

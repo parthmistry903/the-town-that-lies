@@ -1,4 +1,5 @@
 import { type BufferGeometry, Group, HemisphereLight, InstancedMesh, Matrix4, type Mesh, RingGeometry, type Sphere, Vector3 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NO_MIRROR_LAYER } from '../engine/mirror.ts';
 import type { CreateWorld, World } from '../shared/api.ts';
 import { BOARDS, DOOR, FOCUS, type V3 } from '../shared/layout.ts';
@@ -83,8 +84,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   };
 
   const fresh: Mesh[] = [];
-  let turned = false;
-  let drawnOnce: Mesh[] = [];
+  let pass = 0;
   const show = (list: readonly Chunk[]) => {
     for (const c of list) {
       const mesh = chunkMesh(c, paint.neutral);
@@ -93,6 +93,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
       // Drawn once near and once far, wherever the camera looks, so that no later frame has to wait for the upload
       mesh.frustumCulled = false;
       fresh.push(mesh);
+      pass = 0;
       chunks.push(mesh);
       town.add(mesh);
     }
@@ -137,10 +138,11 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   for (const mode of ['lie', 'truth'] as const) town.add(signMesh(atlas, smallSheets(mode), mode, signMaterial(atlas, mode, ink, true)));
   const page = new Vector3(...FOCUS.ink);
   // Forty-nine coins that were never there: thin rings of light
-  const ring = new RingGeometry(0.0385, 0.0415, 26).rotateX(-Math.PI / 2);
-  const rings = new InstancedMesh(ring, truthLine(0.45), COINS.length - 1);
+  // Broken outlines, each turned its own way
+  const ring = mergeGeometries([0, 1, 2].map((k) => new RingGeometry(0.0375, 0.0435, 9, 1, k * 2.1, 1.35))).rotateX(-Math.PI / 2);
+  const rings = new InstancedMesh(ring, truthLine(0.8), COINS.length - 1);
   COINS.filter((_, i) => i !== COIN.real).forEach(([x, y, z], i) => {
-    rings.setMatrixAt(i, new Matrix4().makeTranslation(x, y + 0.006, z));
+    rings.setMatrixAt(i, new Matrix4().makeRotationY(i * 2.4).setPosition(x, y + 0.004, z));
   });
   town.add(createGlint([COINS[COIN.real]?.[0] ?? 0, 1.17, COINS[COIN.real]?.[2] ?? 0]));
   town.add(rings, createSteam(KETTLE), createSteam([-2.33, 1.12, -32.3], 3, 0.07, 0.3));
@@ -335,19 +337,19 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
         if (away > (now ? reach - 3 : reach)) mesh.geometry = far;
         else mesh.geometry = mesh.userData['near'] as BufferGeometry;
       }
-      // Behind the title everything new at once, later one piece at a time: first its far version, then its near one
-      if (fresh.length > 0 || drawnOnce.length > 0) {
+      // Behind the title everything new is drawn twice, first its far version, then its near one, so that no later frame
+      // waits for an upload. Once the street can be seen this would flash, so there each piece arrives by itself.
+      if (fresh.length > 0) {
         const { phase } = ctx.progress.get();
-        const count = phase === 'boot' || phase === 'title' ? fresh.length : Math.min(1, fresh.length);
-        for (let i = 0; i < count; i++) {
-          const mesh = fresh[i] as Mesh;
+        const hidden = phase === 'boot' || phase === 'title';
+        for (const mesh of fresh) {
           const far = mesh.userData['far'] as BufferGeometry | undefined;
-          mesh.geometry = (turned ? undefined : far) ?? (mesh.userData['near'] as BufferGeometry | undefined) ?? mesh.geometry;
+          if (hidden && far && pass === 0) mesh.geometry = far;
+          else if (hidden && far && pass === 1) mesh.geometry = mesh.userData['near'] as BufferGeometry;
+          if (!hidden || pass === 2) mesh.frustumCulled = true;
         }
-        // Free to be culled again from the next frame on, after this one has drawn the near version
-        for (const mesh of drawnOnce) mesh.frustumCulled = true;
-        drawnOnce = turned ? fresh.splice(0, count) : [];
-        turned = !turned;
+        if (!hidden || pass === 2) fresh.length = pass = 0;
+        else pass++;
       }
       // Not at the last door: nothing changes there
       const quiet = 0.42 + 0.16 * smoothstep(-6, 0, eye.z);

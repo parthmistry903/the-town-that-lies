@@ -95,6 +95,8 @@ float glassAt(vec3 p) {
     float d = length(p.xz - vec2(1.4, -59.2)) + (rvNoise(p * 1.4 + uTime * .1) - .5) * .9;
     m = max(m, 1. - smoothstep(uGlass - .55, uGlass, d));
   }
+  // Solid ground stays under the crates and the tower
+  m *= smoothstep(.85, 1.35, distance(p.xz, vec2(5.1, -55.95))) * smoothstep(1.55, 1.95, distance(p.xz, vec2(-3.6, -61.)));
   return m;
 }
 #endif
@@ -144,6 +146,10 @@ void groundSurface(vec3 p, inout vec3 col) {
   float bump = (d.r - .5) * .05 * (1. - gWet) * calm;
   gRipple = vec2(0.);
   if (gWet > .02) gRipple = (vec2(rvNoise(vec3(q * 7., uTime * .8)), rvNoise(vec3(q.yx * 7. + 7., uTime * .8))) - .5) * .012 * gWet;
+  // Before the last door the water is almost still, and dark enough to be a mirror
+  float still = 1. - smoothstep(-90., -86., p.z);
+  gRipple *= mix(1., .22, still);
+  col *= mix(1., .45, still * gWet);
   if (gWet > .1) gRipple += rings(q) * .09 * gWet;
   float dip = gJoint * .12 * (1. - gWet);
   gNormal = normalize(vec3(slope.x + bump + gRipple.x, 1. - dip, slope.y - bump + gRipple.y));
@@ -197,6 +203,9 @@ export const GROUND_LIGHT = /* glsl */ `
   }
   refl /= total;
   refl += streaks * .55 * (1. - gWet);
+  // White walls make a pale sheet of it. Deeper tones, so that door and lamp stand out
+  float still2 = (1. - smoothstep(-90., -86., vRevealPos.z)) * gWet;
+  refl = mix(refl, refl * refl * 2.6 / (refl + .55), still2);
   } else {
   // No mirror on small machines, so the streaks have to do all of it
   refl += streaks;

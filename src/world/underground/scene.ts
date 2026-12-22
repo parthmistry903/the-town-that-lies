@@ -52,6 +52,11 @@ vec3 under(vec3 p, vec3 n, vec3 base, float glow) {
   float rim = pow(1. - max(dot(n, v), 0.), 3.);
   vec3 h = normalize(v + normalize(vec3(-.3, .8, .4)));
   float shine = pow(max(dot(n, h), 0.), 40.);
+  // Years of hands and dust
+  vec3 w = floor(p * 26.);
+  float wear = fract(sin(dot(w, vec3(12.99, 78.23, 37.7))) * 43758.5);
+  float smudge = sin(p.x * 9. + sin(p.y * 7.) * 2.) * sin(p.z * 8. + p.y * 5.) * .5 + .5;
+  base *= mix(1., mix(.62, 1.12, smudge) * mix(.86, 1.06, wear), step(glow, .7));
   vec3 c = base * (top + .1) * 1.15 + uLime * (rim * .16 + shine * .34);
   // A warm lamp somewhere above the workers
   c += base * vec3(1., .55, .22) * max(dot(n, normalize(vec3(.2, .6, .7))), 0.) * (1. - smoothstep(1.6, 4.6, length(p - vec3(2.8, -.9, -60.6)))) * 1.6;
@@ -345,7 +350,7 @@ const labels = (atlas: Atlas): Mesh => {
   };
   put('queue', [-1.55, -0.42, -61.3], 1.5);
   put('workers', [3.85, -0.4, -62.3], 1.8);
-  put('ledger', [3.6, -2.7, -57.5], 1.6);
+  put('ledger', [3.7, -1.72, -58.9], 1.6);
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(position, 3));
   g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
@@ -399,8 +404,33 @@ export const createUnderground = (atlas: Atlas, tier: Tier): Underground => {
   const words = labels(atlas);
   words.renderOrder = -20;
   const pit = new Mesh(
-    new BoxGeometry(17, 8, 22).translate(1, -4.12, -61),
-    new MeshBasicMaterial({ color: '#03070b', side: BackSide, fog: false }),
+    new BoxGeometry(14.2, 8, 14.6).translate(1.3, -4.1, -59.4),
+    new ShaderMaterial({
+      side: BackSide,
+      uniforms: { uLime: revealUniforms.uLime },
+      vertexShader:
+        'varying vec3 vP; varying vec3 vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform vec3 uLime; varying vec3 vP; varying vec3 vN;
+        float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+        float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        void main() {
+          // Old foundation: rough courses of brick near the top, earth further down
+          vec2 q = abs(vN.x) > .5 ? vP.zy : vP.xy;
+          vec2 b = vec2(q.x / .34 + step(.5, fract(q.y / .26)) * .5, q.y / .13);
+          vec2 f = fract(b);
+          float px = max(fwidth(b.x), fwidth(b.y));
+          float joint = max(1. - smoothstep(.02, .06 + px, min(f.x, 1. - f.x) * 2.6), 1. - smoothstep(.04, .12 + px, min(f.y, 1. - f.y)));
+          float id = h(floor(b));
+          vec3 brick = mix(vec3(.2, .075, .04), vec3(.3, .14, .075), id) * mix(.6, 1.15, n(q * 7.));
+          brick = mix(brick, vec3(.05, .04, .034), joint);
+          vec3 earth = vec3(.1, .062, .038) * mix(.5, 1.3, n(q * 3.) * .6 + n(q * 11.) * .4);
+          vec3 c = mix(brick, earth, smoothstep(-1.5, -2.1, q.y + (n(q * 1.7) - .5) * 1.3 + (id - .5) * .3));
+          float lamp = exp(-length((vP - vec3(3., -1., -64.)) * vec3(.42, .8, .4)) * .9);
+          float fall = smoothstep(-5.2, -.1, vP.y);
+          if (abs(vN.y) > .5) c = vec3(.01, .012, .014);
+          gl_FragColor = vec4(c * (fall * .34 + lamp * 1.6 * vec3(1., .72, .42)) + uLime * .012 * smoothstep(-.7, 0., vP.y), 1.);
+        }`,
+    }),
   );
   group.add(pit, words);
   group.traverse((o) => {

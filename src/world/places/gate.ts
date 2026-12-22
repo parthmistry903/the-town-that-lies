@@ -118,20 +118,35 @@ export const gateProps = (b: MeshBuilder): void => {
   const prop = (x0: number, z0: number, x1: number, y1: number, z1: number) => {
     const run = Math.hypot(x1 - x0, z1 - z0);
     const len = Math.hypot(run, y1);
-    b.paint(MAT.wood, '#C29A64', 0.08);
+    b.paint(MAT.wood, '#8C6A43', 0.12);
     b.at(x0, 0, z0, () => b.box(0.15, len, 0.13, { bevel: 0.012, grain: 'y' }), {
       y: Math.atan2(x1 - x0, z1 - z0),
       x: Math.atan2(run, y1),
     });
     b.paint(MAT.stone, '#6d655c', 0.1);
     b.at(x0, 0, z0, () => b.box(0.36, 0.09, 0.32, { bevel: 0.015 }));
+    // Mud splashed up the first half metre, and trodden earth that ties it to the ground
+    b.paint(MAT.fibre, '#241810', 0.1);
+    b.at(x0, 0.05, z0, () => b.box(0.162, 0.42, 0.142, { grain: 'y' }), { y: Math.atan2(x1 - x0, z1 - z0), x: Math.atan2(run, y1) });
+    b.at(x0, 0.002, z0, () =>
+      b.lathe(
+        [
+          [0.42, 0],
+          [0.33, 0.018],
+          [0.2, 0.05],
+          [0, 0.07],
+        ],
+        13,
+        80,
+      ),
+    );
   };
   prop(1.62, -3.55, 2.2, 3.35, front + 0.02);
   prop(2.3, -3.3, 2.42, 2.45, front + 0.02);
-  b.paint(MAT.wood, '#A87F4C', 0.1);
+  b.paint(MAT.wood, '#76573A', 0.12);
   b.crooked(2.38, 2.42, front + 0.05, () => b.box(0.72, 0.12, 0.07, { bevel: 0.01, grain: 'x' }), 0.01, 4);
   // Rope, wound round and round
-  b.paint(MAT.fibre, '#B59A6A', 0.12);
+  b.paint(MAT.fibre, '#8F7850', 0.15);
   for (let i = 0; i < 5; i++)
     b.tube(
       Array.from({ length: 13 }, (_, k): [number, number, number] => {

@@ -29,7 +29,7 @@ export const createGlint = (at: V3): Mesh => {
           float shaft = exp(-abs(vQ.x) * 38.) * smoothstep(-.02, .06, vQ.y) * (1. - smoothstep(.2, 1., vQ.y));
           float glow = exp(-dot(vQ, vQ) * 34.);
           float edge = 1. - smoothstep(.7, 1., length(vQ));
-          gl_FragColor = vec4(vec3(1., .72, .3) * (star * .45 + shaft * .55 + glow * .28) * edge * vOn * beat, 1.);
+          gl_FragColor = vec4(vec3(1., .72, .3) * (star * .1 + shaft * .3 + glow * .05) * edge * vOn * beat, 1.);
         }`,
     }),
   );

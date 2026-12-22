@@ -229,24 +229,92 @@ const coin = (b: MeshBuilder, k = 1) =>
     30,
   );
 
-/** Fifty of brass in the lie. In the light forty-nine are ash, and the real one stands up. */
+/** Fifty of brass in the lie. In the light forty-nine are only broken outlines, and the real one stands up. */
 const coins = (b: MeshBuilder) => {
   COINS.forEach(([cx, cy, cz], i) => {
     b.sway(() => i / 50);
     b.paint(MAT.brass, '#D3A24C', 0.12);
     b.mode('lie').surface('chain');
     b.crooked(cx, cy, cz, () => coin(b), 0.003, 1.5);
-    if (i === COIN.real) return;
-    b.sway(null);
-    b.paint(MAT.stone, '#8d8a83', 0.14);
-    b.mode('truth').surface('town');
-    b.crooked(cx, cy, cz, () => coin(b), 0.003, 1.5);
   });
   const [x, y, z] = COINS[COIN.real] as V3;
   b.sway(null);
-  b.paint(MAT.brass, '#F2B84B', 0);
   b.mode('truth').surface('town');
-  // Turned to whoever stands at the counter
-  b.at(x, y + 0.155, z, () => b.at(0, 0, 0, () => coin(b, 3.4), { x: Math.PI / 2 - 0.25 }), { y: 0.95 });
+  // Turned to whoever stands at the counter. Dull old gold, so that its face can be read: a rim of dots and a lamp with a flame
+  b.at(
+    x,
+    y + 0.16,
+    z,
+    () =>
+      b.at(
+        0,
+        0,
+        0,
+        () => {
+          b.paint(MAT.tile, '#A9762A', 0);
+          b.lathe(
+            [
+              [0.15, 0],
+              [0.152, 0.02],
+              [0.15, 0.04],
+              [0.132, 0.042],
+              [0.126, 0.03],
+              [0, 0.03],
+            ],
+            34,
+            30,
+          );
+          b.paint(MAT.tile, '#D9A441', 0);
+          for (let i = 0; i < 20; i++)
+            b.at(Math.sin(i * 0.31416) * 0.112, 0.029, Math.cos(i * 0.31416) * 0.112, () =>
+              b.lathe(
+                [
+                  [0.0075, 0],
+                  [0.006, 0.006],
+                  [0, 0.008],
+                ],
+                6,
+                90,
+              ),
+            );
+          b.at(
+            0,
+            0.028,
+            0.02,
+            () =>
+              b.extrude(
+                [
+                  [-0.062, 0],
+                  [-0.045, -0.026],
+                  [0, -0.036],
+                  [0.045, -0.026],
+                  [0.062, 0],
+                ],
+                0.014,
+              ),
+            { x: -Math.PI / 2 },
+          );
+          b.at(
+            0,
+            0.028,
+            -0.004,
+            () =>
+              b.extrude(
+                [
+                  [0, 0.066],
+                  [-0.02, 0.026],
+                  [-0.012, 0.004],
+                  [0.012, 0.004],
+                  [0.02, 0.026],
+                ],
+                0.014,
+              ),
+            { x: -Math.PI / 2 },
+          );
+        },
+        { x: Math.PI / 2 - 0.25 },
+      ),
+    { y: 0.95 },
+  );
   b.mode('neutral').surface('town').sway(null);
 };

@@ -252,7 +252,7 @@ export const postOffice = (b: MeshBuilder): void => {
   const l = lot('POST');
   const mid = (l.from + l.to) / 2;
   house(b, l, ({ w, h, wood }) => {
-    const color = '#93402F';
+    const color = '#5F281D';
     const door = { x: 7.35 - mid, y: 0.45, w: 1.25, h: 2.3 };
     const window = { x: 5.0 - mid, y: 1.15, w: 1.35, h: 1.25 };
     F.wall(b, { w, h, color, openings: [door, window], sides: l.depth, foot: 0.7 });

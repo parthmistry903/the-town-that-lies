@@ -237,11 +237,12 @@ void townSurface(vec3 p, inout vec3 col) {
     } else {
       // Shoes and carts take the paint off near the ground. Higher up only a corner here and there
       float chip = smoothstep(.66, .72, mid * .5 + (1. - crack) * .2 + d.r * .24 + smoothstep(.55, .08, p.y) * .16);
-      col = mix(col * mix(.82, 1.08, grain), vec3(.055, .028, .015) * mix(.6, 1.6, grain), chip);
+      col = mix(col * mix(.92, 1.04, grain), vec3(.055, .028, .015) * mix(.6, 1.6, grain), chip);
       tRough = mix(.4, .7, chip);
-      tHeight = -chip * .004;
+      tHeight = -chip * .003;
     }
-    tHeight += grain * .0045 + crack * .003;
+    // Raw wood has deep grain. Paint fills it: only a hint is left
+    tHeight += m == 1 ? grain * .0045 + crack * .003 : grain * .0007 + crack * .0006;
   } else if (m == 3) {
     col *= mix(.6, 1.2, mid) * mix(.85, 1.1, d.r) * mix(.7, 1., d.b);
     tRough = mix(.72, .24, max(up * .8, smoothstep(.4, .05, p.y)));
@@ -298,16 +299,26 @@ export const PLAIN_LIGHT = /* glsl */ `
 }
 `;
 
+/** The lantern does not reach the wall over the gate: past the snapped beam its light came through in hard steps. */
+const OVER_GATE = /* glsl */ `
+if (vRevealPos.z > -6. && vRevealPos.z < -4.1 && abs(vWN.z) > .5) {
+  float over = smoothstep(4.25, 4.75, vRevealPos.y);
+  reflectedLight.directDiffuse *= 1. - over;
+  reflectedLight.directSpecular *= 1. - over;
+}
+`;
+
 /** Light from the bake, with relief and shine from the direction of the strongest lamp, and the moon as a cold edge. */
 export const TOWN_LIGHT = /* glsl */ `
 {
-  float shade = vLit.a;
+  float shade = saturate(vLit.a);
   // Between two corners lit from opposite sides the direction can shrink to nothing
   vec3 lampV = normalize((viewMatrix * vec4(vLampDir + vWN * .001, 0.)).xyz + vec3(1e-5));
   vec3 flatV = normalize((viewMatrix * vec4(vWN, 0.)).xyz + vec3(1e-5));
   float flatNL = max(dot(flatV, lampV), .12);
   float relief = clamp(dot(normal, lampV) / flatNL, 0., 1.8);
-  vec3 lamp = vLit.rgb * uLampGain;
+  // At the edge of a triangle the value between corners can overshoot below zero: black specks next to every lamp
+  vec3 lamp = max(vLit.rgb, 0.) * uLampGain;
   // Soft limit: a wall next to a bulb gets bright, not white
   lamp /= 1. + max(lamp.r, max(lamp.g, lamp.b)) * .3;
   reflectedLight.indirectDiffuse *= shade * shade;
@@ -326,6 +337,7 @@ export const TOWN_LIGHT = /* glsl */ `
 
 /** One broken pixel would spread over the whole picture through the bloom. */
 export const SAFE_OUT = `if (!(dot(outgoingLight, vec3(1.)) < 1e4)) outgoingLight = vec3(0.);
+outgoingLight = max(outgoingLight, 0.);
 #include <opaque_fragment>`;
 
 /** three.js calculates every light everywhere. A light that does not reach this pixel can be skipped: about a millisecond a frame. */
@@ -359,7 +371,7 @@ export const townMaterial = (mode: RevealMode, tier: Tier, rattle = false): Mesh
       .replace('#include <project_vertex>', `${TOWN_VERTEX}\n#include <project_vertex>`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${TOWN_FRAGMENT_PARS}`)
-      .replace('#include <color_fragment>', 'vec3 tCol = vCol;\ntownSurface(vRevealPos, tCol);\ndiffuseColor.rgb = tCol;')
+      .replace('#include <color_fragment>', 'vec3 tCol = max(vCol, 0.);\ntownSurface(vRevealPos, tCol);\ndiffuseColor.rgb = tCol;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = tRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tMetal;')
       .replace(
@@ -372,7 +384,7 @@ export const townMaterial = (mode: RevealMode, tier: Tier, rattle = false): Mesh
         '#include <emissivemap_fragment>',
         'totalEmissiveRadiance += vCol * tGlow * step(7.5, vMatId) * step(vMatId, 8.5) * uLampGain * GLOW;\n#include <emissivemap_fragment>',
       )
-      .replace('#include <lights_fragment_end>', `${PLAIN_LIGHT}\n#include <lights_fragment_end>\n${TOWN_LIGHT}`)
+      .replace('#include <lights_fragment_end>', `${PLAIN_LIGHT}\n${OVER_GATE}\n#include <lights_fragment_end>\n${TOWN_LIGHT}`)
       .replace('#include <lights_fragment_begin>', REACHING_LIGHTS)
       .replace('#include <opaque_fragment>', SAFE_OUT);
   };

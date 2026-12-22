@@ -166,7 +166,7 @@ void groundSurface(vec3 p, inout vec3 col) {
 export const GROUND_LIGHT = /* glsl */ `
 {
   float shade = vLit.a;
-  vec3 lamp = vLit.rgb * uLampGain;
+  vec3 lamp = max(vLit.rgb, 0.) * uLampGain;
   vec3 V = normalize(cameraPosition - vRevealPos);
   float relief = clamp(dot(gNormal, vLampDir) / max(vLampDir.y, .15), 0., 1.6);
   reflectedLight.indirectDiffuse *= shade * shade;
@@ -259,15 +259,36 @@ const GLASS = /* glsl */ `
   float open = glassAt(vRevealPos);
   if (open > .01) {
     vec3 V = normalize(cameraPosition - vRevealPos);
-    // Look 8 cm deeper along the ray: where that point is still stone, you see the cut side of the slab
-    vec3 inner = vRevealPos - V * (.24 / max(V.y, .2));
-    float side = smoothstep(.45, .55, open) * (1. - smoothstep(.45, .55, glassAt(inner)));
+    // Look 34 cm deeper along the ray: where that point is still ground, you see the side of the cut
+    vec3 down = V * (.34 / max(V.y, .2));
+    float below = glassAt(vRevealPos - down);
+    float side = smoothstep(.45, .55, open) * (1. - smoothstep(.45, .55, below));
     float rim = smoothstep(.35, .5, open) * (1. - smoothstep(.5, .68, open));
     float fres = pow(1. - clamp(V.y, 0., 1.), 4.);
     vec3 glass = gMirror * (.05 + fres * .5) + uLime * (.0025 + fres * .012);
-    // Cut stone with rough grain, lit from below
-    float grain = texture2D(tDetail, vRevealPos.xz * 1.7 + vRevealPos.y).r;
-    glass = mix(glass, vec3(.13, .115, .095) * mix(.5, 1.3, grain) + uLime * .03, side);
+    // What a mason sees: a slab with its joints, a bed of pale mortar, then earth with pebbles
+    if (side > .01) {
+      // Where along the ray does the glass end? Only asked on the cut itself
+      float from = 0., to = 1., glassy = open, solid = below;
+      for (int i = 0; i < 4; i++) {
+        float middle = (from + to) * .5, g = glassAt(vRevealPos - down * middle);
+        if (g > .5) { from = middle; glassy = g; } else { to = middle; solid = g; }
+      }
+      float t = mix(from, to, clamp((glassy - .5) / max(glassy - solid, .001), 0., 1.));
+      vec3 hit = vRevealPos - down * t;
+      vec4 rock = texture2D(tDetail, hit.xz * .9 + vec2(0., t * .3));
+      float deep = t + (rock.a - .5) * .12;
+      vec4 slab = pave(hit.xz);
+      float gap = 1. - smoothstep(.012, .03, slab.z);
+      vec3 cut = vec3(.125, .098, .072) * mix(.55, 1.35, slab.w) * mix(.75, 1.15, rock.r) * (1. - gap * .75) * mix(1.35, .8, smoothstep(0., .4, t));
+      vec3 bed = vec3(.17, .145, .11) * mix(.7, 1.1, rock.r);
+      vec3 earth = mix(vec3(.062, .034, .019), vec3(.12, .09, .064), smoothstep(.6, .72, rock.b * rock.a + rock.r * .35)) * mix(1.1, .45, t);
+      cut = mix(cut, bed, smoothstep(.42, .45, deep));
+      cut = mix(cut, earth, smoothstep(.54, .6, deep));
+      // A dark line under the slab
+      cut *= 1. - .6 * smoothstep(.05, .0, abs(deep - .43));
+      glass = mix(glass, cut * vec3(1., .86, .66) + uLime * .012 * (1. - t), side);
+    }
     float a = mix(.1 + fres * .3, 1., side);
     float k = smoothstep(.48, .52, open);
     outgoingLight = mix(outgoingLight, glass, k) + uLime * rim * 1.1;
@@ -317,5 +338,6 @@ export const groundMaterial = (tier: Tier, square = false): MeshStandardMaterial
       .replace('#include <opaque_fragment>', `${GLASS}\n${SAFE_OUT}`);
   };
   m.customProgramCacheKey = () => 'ground';
-  return quietDoor(applyReveal(m, 'neutral'));
+  // No burning line on the stone: where the cone ends it looked like a stray cable
+  return quietDoor(applyReveal(m, 'neutral', 0));
 };

@@ -113,7 +113,7 @@ export const teaStall = (b: MeshBuilder): void => {
     const deep = 1.75;
     const [x0, x1] = [open.x - open.w / 2, open.x + open.w / 2];
     // The room behind the counter: smoke has made it dark
-    b.paint(MAT.plaster, '#3e2a1f', 0.05);
+    b.paint(MAT.plaster, '#24170f', 0.05);
     b.plane([x0, 0, -deep], [open.w, 0, 0], [0, open.h, 0], 0.45);
     b.plane([x0, 0, -0.2], [0, 0, -deep + 0.2], [0, open.h, 0], 0.45);
     b.plane([x1, 0, -deep], [0, 0, deep - 0.2], [0, open.h, 0], 0.45);
@@ -121,7 +121,8 @@ export const teaStall = (b: MeshBuilder): void => {
     b.plane([x0, 0.012, 0.02], [open.w, 0, 0], [0, 0, -deep - 0.02], 0.45);
     b.paint(MAT.wood, COLOR.woodDark, 0.1).grain('x');
     b.plane([x0, open.h, -0.2], [0, 0, -deep + 0.2], [open.w, 0, 0], 0.6);
-    for (const s of [x0, x1]) b.at(s, 0, 0.02, () => b.box(0.14, open.h, 0.16, { bevel: 0.015 }));
+    // Deep enough to cover the cut side of the wall
+    for (const s of [x0, x1]) b.at(s, 0, -0.08, () => b.box(0.14, open.h, 0.38, { bevel: 0.015 }));
     b.at(open.x, open.h - 0.02, 0.03, () => F.beam(b, { w: open.w + 0.3, h: 0.22, d: 0.2, color: wood }));
 
     // Shelves: jars, glasses, a tin god of small change
@@ -129,7 +130,7 @@ export const teaStall = (b: MeshBuilder): void => {
       [1.25, 7],
       [1.75, 8],
     ] as const) {
-      b.paint(MAT.wood, COLOR.woodMid, 0.1);
+      b.paint(MAT.wood, COLOR.woodDark, 0.1);
       b.at(open.x, y - 0.04, -deep + 0.16, () => b.box(open.w - 0.3, 0.035, 0.28, { skip: ['back'] }));
       for (let i = 0; i < n; i++)
         b.crooked(
@@ -162,8 +163,20 @@ export const teaStall = (b: MeshBuilder): void => {
     b.at(x(-34.55), 0, -0.12, () => {
       b.paint(MAT.plaster, '#8E5A3C', 0.08);
       b.box(0.62, 0.92, 0.6, { bevel: 0.04, skip: ['bottom'] });
-      b.paint(MAT.glow, '#7E2408', 0);
-      b.at(0, 0.36, 0.302, () => b.box(0.2, 0.18, 0.01, { skip: ['back'] }));
+      // The mouth of the stove: a sooty arch with a bed of embers
+      b.paint(MAT.iron, '#0c0705', 0);
+      const arch: [number, number][] = [
+        [-0.11, 0],
+        [0.11, 0],
+      ];
+      for (let i = 0; i <= 6; i++) arch.push([Math.cos((i / 6) * Math.PI) * 0.11, 0.1 + Math.sin((i / 6) * Math.PI) * 0.1]);
+      b.at(0, 0.36, 0.301, () => b.extrude(arch, 0.006, { back: false }));
+      for (let i = 0; i < 6; i++) {
+        b.paint(MAT.glow, i % 2 ? '#8A2A08' : '#4A1204', 0);
+        b.at(-0.08 + i * 0.032, 0.362, 0.312, () => b.box(0.026, 0.018 + ((i * 5) % 3) * 0.01, 0.012, { skip: ['back', 'bottom'] }), {
+          z: (i % 3) * 0.2 - 0.2,
+        });
+      }
       b.paint(MAT.iron, '#24262b', 0.05);
       b.at(0, 0.92, 0, () =>
         b.lathe(

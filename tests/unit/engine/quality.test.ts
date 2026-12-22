@@ -20,6 +20,8 @@ describe('the first guess', () => {
     expect(startTier({ ...laptop, memory: 4 })).toBe('low');
     expect(startTier({ ...laptop, cores: 6 })).toBe('medium');
     expect(startTier(laptop)).toBe('high');
+    expect(startTier({ ...laptop, software: true })).toBe('low');
+    expect(topRatio('low', { ...laptop, software: true })).toBeLessThan(0.5);
   });
   it('never draws more pixels than the screen has', () => {
     expect(topRatio('high', { ...laptop, area: 900_000, devicePixelRatio: 1 })).toBe(1);

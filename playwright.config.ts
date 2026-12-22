@@ -23,7 +23,13 @@ export default defineConfig({
     },
   },
   projects: [
-    { name: 'laptop', use: { viewport: { width: 1280, height: 720 } } },
+    // Without a graphics card every pixel is calculated by the processor, so CI looks through a small window
+    {
+      name: 'laptop',
+      use: ci
+        ? { viewport: { width: 480, height: 270 }, contextOptions: { reducedMotion: 'reduce' } }
+        : { viewport: { width: 1280, height: 720 } },
+    },
     { name: 'phone', use: { ...devices['Pixel 7'], channel: 'chrome' } },
   ],
   webServer: { command: 'npm run build && npm run preview', port, reuseExistingServer: !ci, timeout: 60_000 },

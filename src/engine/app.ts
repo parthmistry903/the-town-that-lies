@@ -1,4 +1,4 @@
-import { Color, FogExp2, PerspectiveCamera, Scene } from 'three';
+import { Color, FogExp2, PerspectiveCamera, Scene, type WebGLRenderer } from 'three';
 import type { AppContext, CreateExperience, CreateLab, CreateWorld, DevFlags, Lab, World } from '../shared/api.ts';
 import { Emitter } from '../shared/events.ts';
 import { LIE_IDS } from '../shared/ids.ts';
@@ -25,7 +25,14 @@ const loadLab = (name: string): Promise<{ createLab: CreateLab }> => {
   return load();
 };
 
-const readMachine = (stage: HTMLElement): Machine => ({
+const cardName = (renderer: WebGLRenderer): string => {
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+};
+
+const readMachine = (stage: HTMLElement, renderer: WebGLRenderer): Machine => ({
+  software: /swiftshader|llvmpipe|software|basic render/i.test(cardName(renderer)),
   touch: matchMedia('(pointer: coarse)').matches,
   cores: navigator.hardwareConcurrency || 4,
   memory: (navigator as { deviceMemory?: number }).deviceMemory ?? 8,
@@ -34,8 +41,8 @@ const readMachine = (stage: HTMLElement): Machine => ({
 });
 
 export const startApp = async (stage: HTMLElement, dev: DevFlags): Promise<void> => {
-  const machine = readMachine(stage);
   const renderer = createRenderer(stage);
+  const machine = readMachine(stage, renderer);
   const scene = new Scene();
   scene.background = new Color(COLOR.skyTop);
   scene.fog = new FogExp2(COLOR.fog, 0.018);

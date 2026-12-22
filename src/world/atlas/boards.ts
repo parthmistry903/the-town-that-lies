@@ -9,13 +9,11 @@ const EAST = -Math.PI / 2;
 const WEST = Math.PI / 2;
 const SOUTH = Math.PI;
 
-/** Everything flat that carries words, except the sign at the gate and the sale board, which move or change by themselves. */
+/** Everything flat that carries words, except the sign at the gate, the sale board and the letter, which change as a whole. */
 export const townBoards = (): Board[] => [
   { word: 'loanTag', mode: 'truth', pos: [LOCK[0] - 0.1, LOCK[1] - 0.5, LOCK[2] + 0.02], yaw: WEST + 0.25, w: 0.44, h: 0.275, tilt: 0.06 },
   { word: 'bigLie', mode: 'lie', ...BOARDS.bigSheet, sway: 0.35 },
   { word: 'bigTruth', mode: 'truth', ...BOARDS.bigSheet, sway: 0.35 },
-  { word: 'letterLie', mode: 'lie', ...BOARDS.letter },
-  { word: 'letterTruth', mode: 'truth', ...BOARDS.letter },
   { word: 'nameplate', mode: 'neutral', ...BOARDS.nameplate },
   { word: 'tea', mode: 'neutral', pos: [-2.6 + 0.1, 2.58, -30.1], yaw: EAST, w: 1.56, h: 0.47 },
   { word: 'office', mode: 'neutral', pos: [-3.8 + 0.535, 3.18, -41.4], yaw: EAST, w: 2.46, h: 0.75 },

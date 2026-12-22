@@ -2,9 +2,11 @@
  * Fails when a download gets too big. Run after npm run build.
  * --write puts the measured numbers into src/content/townStats.json (step A4.6).
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import { decodeSection } from '../src/world/file.ts';
 
 const DIST = 'dist';
 const ASSETS = join(DIST, 'assets');
@@ -56,5 +58,18 @@ for (const [name, size, limit] of rows) {
   const ok = size <= limit;
   if (!ok) failed = true;
   console.log(`${ok ? 'ok  ' : 'OVER'}  ${name.padEnd(30)} ${(size / KB).toFixed(1).padStart(8)} KB of ${(limit / KB).toFixed(0)} KB`);
+}
+
+/** The numbers the moon's page tells. Counted from the files that were really built, nothing rounded up. */
+if (process.argv.includes('--write')) {
+  await MeshoptDecoder.ready;
+  let triangles = 0;
+  for (const f of town) {
+    const { chunks } = decodeSection(new Uint8Array(gunzipSync(readFileSync(join(DIST, 'town', f)))), MeshoptDecoder);
+    for (const c of chunks) triangles += c.index.length / 3;
+  }
+  const kb = Math.round((title + code3d + fontSize + sections) / KB);
+  writeFileSync('src/content/townStats.json', `${JSON.stringify({ triangles, kb }, null, 2)}\n`);
+  console.log(`townStats.json: ${triangles} triangles, ${kb} KB`);
 }
 process.exit(failed ? 1 : 0);

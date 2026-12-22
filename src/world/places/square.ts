@@ -258,7 +258,7 @@ export const postOffice = (b: MeshBuilder): void => {
     F.wall(b, { w, h, color, openings: [door, window], sides: l.depth, foot: 0.7 });
     F.otla(b, { w, door: door.x });
     b.at(door.x, door.y, 0, () => {
-      F.door(b, { w: door.w, h: door.h - 0.5, color: '#2F4B6E', frame: '#CFC3AE', plain: true });
+      F.door(b, { w: door.w, h: door.h - 0.5, color: '#35437A', frame: '#CFC3AE', plain: true });
       b.paint(MAT.glow, '#FFB45E', 0);
       b.plane([-door.w / 2, door.h - 0.5, -0.18], [door.w, 0, 0], [0, 0.5, 0], 0.3);
       b.paint(MAT.wood, '#CFC3AE', 0.05).grain('x');
@@ -274,7 +274,7 @@ export const postOffice = (b: MeshBuilder): void => {
     b.at(0, 0.72, 0.02, () => b.box(w, 0.09, 0.08, { bevel: 0.012, skip: ['back'] }));
     // The window with parcels and a scale behind the glass
     b.at(window.x, window.y, 0, () => {
-      F.shutters(b, { w: window.w, h: window.h, color: '#2F4B6E', open: 1.6, lit: true });
+      F.shutters(b, { w: window.w, h: window.h, color: '#35437A', open: 1.6, lit: true });
       b.at(-0.36, 0.01, -0.09, () => parcel(b, 0.34, 0.24, 0.14));
       b.at(-0.33, 0.255, -0.1, () => parcel(b, 0.24, 0.16, 0.12));
       b.at(0.02, 0.01, -0.09, () => parcel(b, 0.22, 0.32, 0.12));

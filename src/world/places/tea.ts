@@ -108,7 +108,7 @@ export const teaStall = (b: MeshBuilder): void => {
     const open = { x: x(-33.3), y: 0, w: 3.5, h: 2.5 };
     const side = { x: x(-30.0), y: 0.95, w: 0.8, h: 1.15 };
     F.wall(b, { w, h, color, openings: [open, side], sides: l.depth, foot: 0.5 });
-    b.at(side.x, side.y, 0, () => F.shutters(b, { w: side.w, h: side.h, color: '#2F4B6E', open: 0.45, lit: true }));
+    b.at(side.x, side.y, 0, () => F.shutters(b, { w: side.w, h: side.h, color: '#35437A', open: 0.45, lit: true }));
     signBack(b, x(-30.1), 2.58, 1.6, 0.5);
     const deep = 1.75;
     const [x0, x1] = [open.x - open.w / 2, open.x + open.w / 2];
@@ -143,7 +143,7 @@ export const teaStall = (b: MeshBuilder): void => {
         );
     }
     // The counter
-    b.paint(MAT.paint, '#2F4B6E', 0.06);
+    b.paint(MAT.paint, '#35437A', 0.06);
     b.at(x(-33.1), 0, 0.25, () => {
       b.box(2.0, 0.95, 0.56, { bevel: 0.012, skip: ['bottom'] });
       b.paint(MAT.paint, '#C98A2E', 0.08);

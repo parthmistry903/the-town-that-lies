@@ -6,7 +6,7 @@ import { type Lot, PLASTER } from '../lots.ts';
 import { MAT } from '../materials/ids.ts';
 import { OVERHANG, onFront } from './frame.ts';
 
-const SHUTTER = ['#6E3426', '#2F4B6E', '#7A5626', '#5B2A3C', '#4A5468'] as const;
+const SHUTTER = ['#6E3426', '#35437A', '#7A5626', '#5B2A3C', '#4A5468'] as const;
 const WOOD = [COLOR.woodMid, '#4A2E1E', '#62402A', '#3F2A20'] as const;
 
 const pick = <T>(b: MeshBuilder, list: readonly T[]): T => list[Math.floor(b.random() * list.length)] as T;

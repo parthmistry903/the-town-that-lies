@@ -29,11 +29,19 @@ const { values: arg } = parseArgs({
     query: { type: 'string', default: '' },
     /** Where the pictures go. */
     out: { type: 'string', default: '.shots' },
+    /** Fail when anything is green without the lantern. */
+    colour: { type: 'boolean', default: false },
     /** Use the last build again. */
     nobuild: { type: 'boolean', default: false },
   },
 });
 
+if (arg.colour) {
+  arg.states = 'down';
+  arg.stub = 'experience';
+  arg.query = 'nolantern';
+  arg.out = '.shots/colour';
+}
 const DIST = '.tmp/shots-dist';
 const OUT = arg.out;
 const SIZES = {
@@ -112,6 +120,33 @@ const take = async (ctx: BrowserContext, job: Job): Promise<void> => {
     await page.goto(`http://localhost:${port}/?${job.query}`);
     await Promise.race([page.waitForFunction(() => window.__town?.ready === true, undefined, { timeout: 20_000 }), broken]);
     await page.screenshot({ path: join(OUT, `${job.name}.png`) });
+    if (arg.colour) {
+      // Hue 65 to 170 degrees, clearly coloured, clearly visible
+      const png = (await page.screenshot()).toString('base64');
+      const green = await page.evaluate(async (data) => {
+        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const g = new OffscreenCanvas(image.width, image.height).getContext('2d') as OffscreenCanvasRenderingContext2D;
+        g.drawImage(image, 0, 0);
+        const d = g.getImageData(0, 0, image.width, image.height).data;
+        let n = 0;
+        let at = '';
+        for (let i = 0; i < d.length; i += 4) {
+          const [r, gr, b] = [d[i], d[i + 1], d[i + 2]] as [number, number, number];
+          const hi = Math.max(r, gr, b);
+          const lo = Math.min(r, gr, b);
+          if (hi < 51 || (hi - lo) / hi < 0.25) continue;
+          const c = hi - lo;
+          const hue = 60 * (hi === r ? (gr - b) / c : hi === gr ? 2 + (b - r) / c : 4 + (r - gr) / c);
+          if (hue < 65 || hue > 170) continue;
+          n++;
+          if (n === 200) at = `x ${(i / 4) % image.width}, y ${Math.floor(i / 4 / image.width)}`;
+        }
+        return { n, at };
+      }, png);
+      console.log(`${job.name.padEnd(18)} ${green.n} green pixels ${green.at}`);
+      if (green.n > 60) problems.push(`${job.name}: ${green.n} green pixels near ${green.at}`);
+      return;
+    }
     const s = await page.evaluate(() => window.__town?.stats?.());
     if (s) console.log(`${job.name.padEnd(18)} ${String(s.calls).padStart(4)} calls ${String(s.triangles).padStart(8)} triangles`);
   } catch (e) {
@@ -124,10 +159,11 @@ const take = async (ctx: BrowserContext, job: Job): Promise<void> => {
 try {
   const ctx = await browser.newContext(size);
   const queue = [...jobs];
+  // Chrome mixes up phone pictures when several pages are captured at once: they come out tiled
   const worker = async () => {
     for (let job = queue.shift(); job; job = queue.shift()) await take(ctx, job);
   };
-  await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker));
+  await Promise.all(Array.from({ length: arg.size === 'phone' ? 1 : Math.min(4, jobs.length) }, worker));
 } finally {
   await browser.close();
   server.close();

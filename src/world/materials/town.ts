@@ -165,7 +165,7 @@ void plainSurface(vec3 p, inout vec3 col) {
   float up = smoothstep(.45, .8, vWN.y);
   float stain = texture2D(tDetail, townPlane(p, vWN) * .137 + .31).a;
   tMetal = m == 5 ? 1. : 0.; tGlow = m == 8 ? .8 : 0.; tBump = 0.; tHeight = 0.;
-  tRough = m == 0 ? .85 : m == 5 ? .35 : m == 1 || m == 2 ? .5 : .75;
+  tRough = m == 0 ? .85 : m == 5 ? .35 : m == 1 || m == 2 ? .5 : m == 11 ? .28 : .75;
   col *= m == 8 ? 1. : m == 1 ? .85 * mix(.8, 1.1, stain) : m == 0 ? mix(.7, 1.05, stain) * mix(mix(.55, 1., vCare), 1., smoothstep(.1, 1., p.y)) : mix(.75, 1.05, stain);
   if (m == 3) { col *= mix(1., .62, up); tRough = mix(.7, .3, up); }
 }
@@ -233,7 +233,8 @@ void townSurface(vec3 p, inout vec3 col) {
       col *= mix(.5, 1.35, grain) * mix(.8, 1.1, stain) * mix(.55, 1., crack);
       tRough = mix(.62, .4, grain);
     } else {
-      float chip = smoothstep(.6, .68, mid * .55 + (1. - crack) * .2 + d.r * .3);
+      // Shoes and carts take the paint off near the ground. Higher up only a corner here and there
+      float chip = smoothstep(.66, .72, mid * .5 + (1. - crack) * .2 + d.r * .24 + smoothstep(.55, .08, p.y) * .16);
       col = mix(col * mix(.82, 1.08, grain), vec3(.055, .028, .015) * mix(.6, 1.6, grain), chip);
       tRough = mix(.4, .7, chip);
       tHeight = -chip * .004;
@@ -260,7 +261,10 @@ void townSurface(vec3 p, inout vec3 col) {
     vec2 w = q * 340.;
     float fade = 1. - smoothstep(.25, .9, max(fwidth(w.x), fwidth(w.y)));
     float weave = sin(w.x) * sin(w.y) * .5 * fade;
-    col *= mix(.78, 1.1, mid) * (1. + weave * .25);
+    // Coarser threads that still show from a few steps away
+    vec2 w2 = q * 95.;
+    float coarse = sin(w2.x + sin(w2.y * .13)) * sin(w2.y) * (1. - smoothstep(.3, 1.2, max(fwidth(w2.x), fwidth(w2.y))));
+    col *= mix(.78, 1.1, mid) * (1. + weave * .25 + coarse * .13) * mix(.86, 1.06, d.r);
     tRough = .95; tHeight = weave * .0009;
   } else if (m == 8) {
     // A curtain in front of a lit room: folds, brighter below, darker where they overlap
@@ -270,6 +274,9 @@ void townSurface(vec3 p, inout vec3 col) {
   } else if (m == 9) {
     col *= mix(.86, 1.04, mid) * mix(.95, 1.03, d.r);
     tRough = .92; tHeight = d.r * .0012 + mid * .004;
+  } else if (m == 11) {
+    col *= mix(.86, 1.05, stain);
+    tRough = mix(.2, .34, d.r); tBump = 0.;
   } else {
     col *= mix(.55, 1.25, d.r) * mix(.8, 1.1, mid);
     tRough = .9; tHeight = d.r * .004;

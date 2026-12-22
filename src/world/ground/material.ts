@@ -131,6 +131,8 @@ void groundSurface(vec3 p, inout vec3 col) {
   // Water fills the joints first, then the low slabs. So the edge of a puddle follows the stones, with a dark damp rim
   float depth = groundDepth(q.x, q.y);
   float level = depth + ((stone.w - .5) * -.62 + gJoint * .22 + (d.r - .5) * .1) * (1. - smoothstep(.45, .85, depth));
+  // Before the last door a few high slabs stay dry in the middle of the water
+  level -= step(.8, stone.w) * 1.4 * (1. - smoothstep(-90., -86., p.z));
   gWet = smoothstep(.2, .2 + .16 + px * 2., level);
   float damp = smoothstep(-.55, .12, level) * (1. - gWet);
   col *= mix(1., .55, damp);
@@ -210,7 +212,7 @@ export const GROUND_LIGHT = /* glsl */ `
   refl += streaks * .55 * (1. - gWet);
   // White walls make a pale sheet of it. Deeper tones, so that door and lamp stand out
   float still2 = (1. - smoothstep(-90., -86., vRevealPos.z)) * gWet;
-  refl = mix(refl, refl * refl * 2.6 / (refl + .55), still2);
+  refl = mix(refl, refl * refl * 1.9 + refl * .12, still2);
   } else {
   // No mirror on small machines, so the streaks have to do all of it
   refl += streaks;

@@ -259,13 +259,13 @@ export const postOffice = (b: MeshBuilder): void => {
     F.otla(b, { w, door: door.x });
     b.at(door.x, door.y, 0, () => {
       F.door(b, { w: door.w, h: door.h - 0.5, color: '#35437A', frame: '#CFC3AE', plain: true });
-      b.paint(MAT.glow, '#FFB45E', 0);
+      b.paint(MAT.glow, '#A5672C', 0);
       b.plane([-door.w / 2, door.h - 0.5, -0.18], [door.w, 0, 0], [0, 0.5, 0], 0.3);
-      b.paint(MAT.wood, '#CFC3AE', 0.05).grain('x');
+      b.paint(MAT.stone, '#CFC3AE', 0.05).grain('x');
       b.at(0, door.h - 0.62, -0.05, () => F.archPanel(b, { w: door.w + 0.02, h: 0.66, foils: 1, leg: 0.04, spring: 0.12 }));
     });
     // Pale brick bands and an arch, the way the railways built
-    b.paint(MAT.plaster, '#C9B79A', 0.04);
+    b.paint(MAT.stone, '#C9B79A', 0.1);
     for (const s of [-1, 1])
       for (let i = 0; i < 7; i++)
         b.at(door.x + s * (door.w / 2 + 0.13), 0.5 + i * 0.36, 0.03, () =>
@@ -274,7 +274,7 @@ export const postOffice = (b: MeshBuilder): void => {
     b.at(0, 0.72, 0.02, () => b.box(w, 0.09, 0.08, { bevel: 0.012, skip: ['back'] }));
     // The window with parcels and a scale behind the glass
     b.at(window.x, window.y, 0, () => {
-      F.shutters(b, { w: window.w, h: window.h, color: '#35437A', open: 1.6, lit: true });
+      F.shutters(b, { w: window.w, h: window.h, color: '#35437A', open: 1.6, lit: true, glow: '#A5672C' });
       b.at(-0.36, 0.01, -0.09, () => parcel(b, 0.34, 0.24, 0.14));
       b.at(-0.33, 0.255, -0.1, () => parcel(b, 0.24, 0.16, 0.12));
       b.at(0.02, 0.01, -0.09, () => parcel(b, 0.22, 0.32, 0.12));
@@ -361,7 +361,7 @@ export const postOffice = (b: MeshBuilder): void => {
       18,
       30,
     );
-    b.paint(MAT.paint, '#8E1F1A', 0.03);
+    b.paint(MAT.enamel, '#8E1F1A', 0.02);
     b.lathe(
       [
         [0.27, 0.1],

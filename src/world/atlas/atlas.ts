@@ -312,25 +312,36 @@ const letter =
     else for (const [i, part] of parts.entries()) put(part, h * (0.63 + i * 0.26), h * 0.27, '800');
   };
 
+/** A small old brass plate, letters cut by hand: dark in the groove, a light edge below. */
 const nameplate: Draw = (g, w, h, random) => {
-  g.fillStyle = '#caa050';
+  g.fillStyle = '#c0954a';
   g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 220; i++) {
-    g.globalAlpha = 0.05;
-    g.fillStyle = random() < 0.5 ? '#fff3c8' : '#4a2f0a';
-    g.fillRect(0, random() * h, w, 1);
+  for (let i = 0; i < 420; i++) {
+    g.globalAlpha = 0.06;
+    g.fillStyle = random() < 0.45 ? '#e6c680' : '#2e1d06';
+    g.fillRect(random() * w * 0.4, random() * h, w * (0.2 + random() * 0.6), 1);
   }
+  // Years of polishing: bright in the middle, dark in the corners
+  const worn = g.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, w * 0.6);
+  worn.addColorStop(0, 'rgba(236,200,120,.35)');
+  worn.addColorStop(1, 'rgba(30,18,4,.4)');
   g.globalAlpha = 1;
-  g.strokeStyle = '#6a4714';
-  g.lineWidth = h * 0.03;
-  g.strokeRect(h * 0.09, h * 0.09, w - h * 0.18, h - h * 0.18);
-  const s = fit(g, SIGNS.nameplate.en, SMALL, h * 0.5, w * 0.8);
+  g.fillStyle = worn;
+  g.fillRect(0, 0, w, h);
+  for (const x of [0.045, 0.955])
+    for (const y of [0.14, 0.86]) {
+      g.fillStyle = '#3a270a';
+      g.beginPath();
+      g.arc(x * w, y * h, h * 0.045, 0, 7);
+      g.fill();
+    }
+  const s = fit(g, SIGNS.nameplate.en, SMALL, h * 0.52, w * 0.78);
   g.font = `700 ${s}px ${SMALL}`;
   g.textAlign = 'center';
-  g.fillStyle = '#ffe9ad';
-  g.fillText(SIGNS.nameplate.en, w / 2 + 1.5, h * 0.66 + 1.5);
-  g.fillStyle = '#2b1a06';
-  g.fillText(SIGNS.nameplate.en, w / 2, h * 0.66);
+  g.fillStyle = '#f0d493';
+  g.fillText(SIGNS.nameplate.en, w / 2 + 0.8, h * 0.665 + 1.8);
+  g.fillStyle = '#140b02';
+  g.fillText(SIGNS.nameplate.en, w / 2, h * 0.665);
 };
 const tag: Draw = (g, w, h, random) => {
   g.fillStyle = '#11160b';

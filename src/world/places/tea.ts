@@ -35,7 +35,7 @@ const glass = (b: MeshBuilder, tea: boolean) => {
   );
 };
 const jar = (b: MeshBuilder, color: string) => {
-  b.paint(MAT.paint, color, 0.1);
+  b.paint(MAT.enamel, color, 0.1);
   b.lathe(
     [
       [0, 0],
@@ -113,7 +113,7 @@ export const teaStall = (b: MeshBuilder): void => {
     const deep = 1.75;
     const [x0, x1] = [open.x - open.w / 2, open.x + open.w / 2];
     // The room behind the counter: smoke has made it dark
-    b.paint(MAT.plaster, '#6b4a34', 0.05);
+    b.paint(MAT.plaster, '#3e2a1f', 0.05);
     b.plane([x0, 0, -deep], [open.w, 0, 0], [0, open.h, 0], 0.45);
     b.plane([x0, 0, -0.2], [0, 0, -deep + 0.2], [0, open.h, 0], 0.45);
     b.plane([x1, 0, -deep], [0, 0, deep - 0.2], [0, open.h, 0], 0.45);

@@ -12,5 +12,7 @@ export const MAT = {
   paper: 9,
   /** Foliage and rope: dull, soft edges */
   fibre: 10,
+  /** Smooth baked colour on iron or clay: letter box, jars. No grain, no chips */
+  enamel: 11,
 } as const;
 export type MatId = (typeof MAT)[keyof typeof MAT];

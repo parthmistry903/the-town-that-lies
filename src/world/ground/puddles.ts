@@ -22,7 +22,7 @@ const lamp = (id: string): V3 => {
 
 /** Every composed picture gets its reflection: these lights land in a puddle. */
 const SHOWS: Readonly<Record<PlaceId, readonly V3[]>> = {
-  gate: [lamp('gateL'), lamp('gateR'), lamp('e2'), lamp('w1')],
+  gate: [lamp('e2'), lamp('w1')],
   house: [lamp('house'), lamp('houseBalconyA'), lamp('teaCorner')],
   tea: [lamp('tea')],
   office: [lamp('e5'), lamp('bench'), [-3.8, 2.2, -41]],
@@ -40,6 +40,8 @@ for (const id of Object.keys(SHOWS) as PlaceId[])
   });
 // And some that are just there
 made.push(
+  // One large sheet in front of the gate, wide enough for the whole sign from every first picture
+  { x: 0, z: 1.45, rx: 2.15, rz: 2.2 },
   { x: 0, z: -92.7, rx: 1.45, rz: 1.35 },
   { x: 5.75, z: -66.75, rx: 1.35, rz: 0.72 },
   { x: 1.5, z: -22.35, rx: 0.95, rz: 0.75 },
@@ -79,8 +81,8 @@ export const wetPixels = (): Uint8Array => {
 };
 export const WET_GLSL = /* glsl */ `
 uniform sampler2D tWet;
-float groundWet(float x, float z) {
-  float w = texture2D(tWet, vec2((x + ${(-WET_MAP.minX).toFixed(1)}) / ${WET_MAP.width.toFixed(1)}, (z + ${(-WET_MAP.minZ).toFixed(1)}) / ${WET_MAP.length.toFixed(1)})).r * 2. - .5;
-  return smoothstep(.02, .62, w);
+// About 1 deep inside a puddle, 0 at its edge, below that dry
+float groundDepth(float x, float z) {
+  return texture2D(tWet, vec2((x + ${(-WET_MAP.minX).toFixed(1)}) / ${WET_MAP.width.toFixed(1)}, (z + ${(-WET_MAP.minZ).toFixed(1)}) / ${WET_MAP.length.toFixed(1)})).r * 2. - .5;
 }
 `;

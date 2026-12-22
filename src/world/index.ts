@@ -28,7 +28,7 @@ import { LAMP_GAIN, townMaterial, townUniforms } from './materials/town.ts';
 import { truthLine, truthText } from './materials/truth.ts';
 import { chunkMesh } from './mesh.ts';
 import { lastLeaf } from './places/door.ts';
-import { FAKE_WINDOW, gateProps, gateSignFrame, gateWindow, SIGN_HINGE } from './places/gate.ts';
+import { FAKE_WINDOW, gateBroken, gateSignFrame, gateWhole, gateWindow, SIGN_HINGE } from './places/gate.ts';
 import { firstLaneLife, OIL_LAMPS } from './places/life.ts';
 import { BALCONY_STRING } from './places/sale.ts';
 import { STRINGS } from './places/square.ts';
@@ -157,8 +157,9 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   firstLaneLife(extras);
   extras.mode('lie').surface('gate');
   gateWindow(extras);
+  gateWhole(extras);
   extras.mode('truth');
-  gateProps(extras);
+  gateBroken(extras);
   extras.mode('neutral').surface('town');
   town.add(
     signMesh(
@@ -375,7 +376,8 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
       wave(f.t);
       const calm = ctx.settings.get().calm ? 0.25 : 1;
       gateSign.rotation.x = Math.sin(f.t * 0.9) * 0.014 * calm;
-      gateSign.rotation.z = Math.sin(f.t * 0.63 + 1) * 0.004 * calm;
+      // Never quite level, and worse once the beam above it has snapped
+      gateSign.rotation.z = 0.017 - welcome.value * 0.05 + Math.sin(f.t * 0.63 + 1) * 0.004 * calm;
       townUniforms.uRattle.value = rattled < 0 || f.t - rattled > 1.2 ? -1 : f.t - rattled;
       drips.update(f.t, eye.x, eye.z - 4);
       streaks();

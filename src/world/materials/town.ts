@@ -219,7 +219,7 @@ void townSurface(vec3 p, inout vec3 col) {
     // Trowel marks
     float trowel = texture2D(tDetail, q * vec2(.21, .33) + mid * .05).r;
     col *= mix(.88, 1.06, trowel);
-    tHeight = mid * .016 + trowel * .012 + d.r * .003 - bare * (.012 + joint * .008);
+    tHeight = mid * mix(.03, .012, vCare) + trowel * mix(.045, .012, vCare) + d.r * .003 - bare * (.012 + joint * .008);
   } else if (m == 1 || m == 2) {
     vec2 g = townGrain(p);
     float grain = texture2D(tDetail, g * vec2(.9, 2.1)).g;

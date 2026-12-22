@@ -125,10 +125,15 @@ void groundSurface(vec3 p, inout vec3 col) {
   vec4 stone = pave(q);
   vec4 d = texture2D(tDetail, q * .9);
   float stain = texture2D(tDetail, q * .11).a;
-  gWet = groundWet(q.x, q.y);
   float px = max(fwidth(q.x), fwidth(q.y));
   gJoint = 1. - smoothstep(.002, .009 + px, stone.z + (d.r - .5) * .012);
   gJoint *= 1. - smoothstep(.02, .14, px) * .7;
+  // Water fills the joints first, then the low slabs. So the edge of a puddle follows the stones, with a dark damp rim
+  float depth = groundDepth(q.x, q.y);
+  float level = depth + ((stone.w - .5) * -.62 + gJoint * .22 + (d.r - .5) * .1) * (1. - smoothstep(.45, .85, depth));
+  gWet = smoothstep(.2, .2 + .16 + px * 2., level);
+  float damp = smoothstep(-.55, .12, level) * (1. - gWet);
+  col *= mix(1., .55, damp);
   // No two slabs from the same quarry: light, dark, reddish, bluish, a few much newer than the rest
   float quarry = gHash(vec2(stone.w * 57., 3.));
   col *= mix(.34, 1.62, stone.w) * mix(.6, 1.2, stain) * mix(.72, 1.14, d.r);
@@ -140,7 +145,7 @@ void groundSurface(vec3 p, inout vec3 col) {
   // Without a mirror the stones stay visible through the water
   if (uMirrorOn < .5) gWet = smoothstep(.2, .95, gWet) * .5;
   col *= mix(.62, mix(.5, .2, uMirrorOn), gWet);
-  gRough = mix(mix(.42, .26, stain) + stone.w * .1, .02, gWet) + gJoint * .25 * (1. - gWet);
+  gRough = mix(mix(.42, .26, stain) + stone.w * .1 - damp * .12, .02, gWet) + gJoint * .25 * (1. - gWet);
   float calm = 1. - smoothstep(.01, .05, px);
   vec2 slope = stone.xy * .11 * (1. - gWet);
   float bump = (d.r - .5) * .05 * (1. - gWet) * calm;

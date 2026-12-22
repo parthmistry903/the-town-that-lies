@@ -348,16 +348,22 @@ const engraved =
   };
 /** A window that is only paint: flat colours, a wrong shadow, brush marks, and brick where the wall shows through. */
 const fakeWindow: Draw = (g, w, h, random) => {
-  g.fillStyle = '#3a1d19';
+  const bricks = (alpha: number) => {
+    g.globalAlpha = alpha;
+    for (let row = 0; row < 19; row++)
+      for (let c = -1; c < 11; c++) {
+        g.fillStyle = ['#5c2c20', '#4c241b', '#68382a', '#552a22'][(row * 5 + c * 3 + 9) % 4] as string;
+        g.fillRect((c + (row % 2) * 0.5) * w * 0.1 + 1.5, (row * h) / 19 + 1.5, w * 0.1 - 3, h / 19 - 3);
+      }
+    g.globalAlpha = 1;
+  };
+  g.fillStyle = '#241612';
   g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 500; i++) {
-    g.globalAlpha = 0.05;
-    g.fillStyle = random() < 0.5 ? '#1c0c0a' : '#7d4640';
-    g.fillRect(random() * w, random() * h, 2 + random() * 26, 2 + random() * 5);
-  }
-  g.globalAlpha = 1;
-  const flat = (color: string, x: number, y: number, a: number, b: number) => {
+  bricks(1);
+  // Straight onto the bricks, thin and dry: every joint shows through the paint
+  const flat = (color: string, x: number, y: number, a: number, b: number, alpha = 0.86) => {
     g.fillStyle = color;
+    g.globalAlpha = alpha;
     g.beginPath();
     for (const [u, v] of [
       [x, y],
@@ -365,46 +371,42 @@ const fakeWindow: Draw = (g, w, h, random) => {
       [x + a, y + b],
       [x, y + b],
     ] as const)
-      g.lineTo((u + (random() - 0.5) * 0.012) * w, (v + (random() - 0.5) * 0.014) * h);
+      g.lineTo((u + (random() - 0.5) * 0.02) * w, (v + (random() - 0.5) * 0.02) * h);
     g.fill();
+    g.globalAlpha = 1;
   };
-  flat('#3a1d18', 0.27, 0.15, 0.53, 0.72);
-  flat('#e9c25a', 0.28, 0.17, 0.47, 0.64);
-  for (const x of [0.5]) flat('#3b2a1e', x, 0.17, 0.03, 0.64);
+  flat('#d8b04e', 0.28, 0.17, 0.47, 0.64);
+  flat('#3b2a1e', 0.5, 0.17, 0.03, 0.64);
   for (const y of [0.37, 0.58]) flat('#3b2a1e', 0.28, y, 0.47, 0.028);
-  flat('#4a5a94', 0.07, 0.15, 0.2, 0.68);
-  flat('#4a5a94', 0.76, 0.16, 0.2, 0.68);
+  flat('#46568e', 0.07, 0.15, 0.2, 0.68);
+  flat('#46568e', 0.76, 0.16, 0.2, 0.68);
   for (let i = 0; i < 8; i++) for (const x of [0.09, 0.78]) flat('#2c3768', x, 0.2 + i * 0.077, 0.16, 0.018);
   flat('#3b2a1e', 0.24, 0.83, 0.55, 0.045);
-  // Paint that ran, and paint that fell off
-  g.fillStyle = '#e9c25a';
+  // The joints again, on top of the paint
+  g.strokeStyle = '#1d100c';
+  g.globalAlpha = 0.5;
+  g.lineWidth = 2;
+  for (let row = 0; row <= 19; row++) {
+    g.beginPath();
+    g.moveTo(0, (row * h) / 19);
+    g.lineTo(w, (row * h) / 19 + (random() - 0.5) * 3);
+    g.stroke();
+    for (let c = 0; c < 11; c++) {
+      g.beginPath();
+      g.moveTo((c + (row % 2) * 0.5) * w * 0.1, (row * h) / 19);
+      g.lineTo((c + (row % 2) * 0.5) * w * 0.1, ((row + 1) * h) / 19);
+      g.stroke();
+    }
+  }
+  g.globalAlpha = 0.8;
+  g.fillStyle = '#d8b04e';
   for (const [x, l] of [
     [0.34, 0.12],
     [0.45, 0.07],
     [0.63, 0.15],
   ] as const)
     g.fillRect(x * w, h * 0.8, 3, h * l);
-  const hole = (x: number, y: number, r: number) => {
-    g.save();
-    g.beginPath();
-    for (let k = 0; k < 13; k++) {
-      const a = (k / 13) * Math.PI * 2;
-      const q = r * (0.65 + random() * 0.5);
-      g.lineTo((x + Math.cos(a) * q) * w, (y + Math.sin(a) * q * 0.9) * h);
-    }
-    g.clip();
-    g.fillStyle = '#4a2a20';
-    g.fillRect(0, 0, w, h);
-    for (let row = 0; row < 26; row++)
-      for (let c = -1; c < 14; c++) {
-        g.fillStyle = ['#8a4a34', '#7a3e2c', '#96553c'][(row * 5 + c * 3 + 9) % 3] as string;
-        g.fillRect((c + (row % 2) * 0.5) * w * 0.085, (row * h) / 26, w * 0.078, h / 26 - 3);
-      }
-    g.restore();
-  };
-  hole(0.66, 0.3, 0.13);
-  hole(0.31, 0.72, 0.09);
-  hole(0.9, 0.86, 0.1);
+  g.globalAlpha = 1;
 };
 
 /** What children once drew on the wall by the gate: a house, a kite on its string, a moon with a face, somebody with a lantern. */

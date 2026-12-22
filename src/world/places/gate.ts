@@ -8,72 +8,213 @@ import { MAT } from '../materials/ids.ts';
 import { alongFront, onFront } from './frame.ts';
 import { roof } from './house.ts';
 
+const WOOD = '#4A2D1C';
+/** Petals and size of each carved flower, left post then right post, from below. No two are alike, one has lost half of itself. */
+const FLOWERS = [
+  [8, 1.05, 8],
+  [6, 0.92, 6],
+  [9, 1.12, 9],
+  [7, 1.0, 7],
+  [10, 1.15, 4],
+  [5, 0.9, 5],
+] as const;
+
+/** One carved post without its stone. Bottom middle at the origin, s = -1 left, 1 right. */
+const gatePost = (b: MeshBuilder, s: -1 | 1): void => {
+  b.paint(MAT.wood, WOOD, 0.06);
+  b.box(0.42, 3.4, 0.5, { bevel: 0.03, grain: 'y' });
+  // Carved bands and flowers on the side you walk towards
+  for (const y of [0.07, 0.95, 1.83, 2.71]) {
+    b.paint(MAT.wood, '#5d3a24', 0.08);
+    b.crooked(0, y, 0, () => b.box(0.49, 0.1, 0.57, { bevel: 0.022 }), 0.008, 1);
+  }
+  [0.56, 1.44, 2.32].forEach((y, n) => {
+    const [petals, size, left] = FLOWERS[n + (s > 0 ? 3 : 0)] as (typeof FLOWERS)[number];
+    b.paint(MAT.wood, COLOR.woodRed, 0.12);
+    b.at(
+      s * 0.01,
+      y,
+      0.25,
+      () => {
+        b.at(
+          0,
+          0,
+          0,
+          () =>
+            b.lathe(
+              [
+                [0.15, 0],
+                [0.145, 0.022],
+                [0.11, 0.03],
+                [0.1, 0.014],
+                [0.05, 0.014],
+                [0.045, 0.04],
+                [0, 0.045],
+              ],
+              16,
+              40,
+            ),
+          { x: Math.PI / 2 },
+        );
+        for (let i = 0; i < left; i++) {
+          const a = (i / petals) * Math.PI * 2 + n;
+          b.at(
+            Math.cos(a) * 0.077,
+            Math.sin(a) * 0.077,
+            0.014,
+            () =>
+              b.lathe(
+                [
+                  [0.027, 0],
+                  [0.02, 0.016],
+                  [0, 0.022],
+                ],
+                6,
+                60,
+              ),
+            { x: Math.PI / 2 },
+          );
+        }
+      },
+      { s: size },
+    );
+  });
+  b.at(-s * 0.2, 2.55, 0, () => F.bracket(b, { out: 0.78, h: 1.02, t: 0.13, color: WOOD, fine: true }), { y: (-s * Math.PI) / 2 });
+};
+const FOOT = 0.55;
+
+/** The proud half of the gate: beam, fringe and right post. The bake keeps its shade, the browser draws it as a lie. */
+export const gateWhole = (b: MeshBuilder): void => {
+  b.at(0, 0, GATE_Z, () => {
+    b.at(2.38, FOOT, 0, () => gatePost(b, 1));
+    b.at(0, 4.2, 0, () => F.beam(b, { w: 5.5, h: 0.42, d: 0.56, color: WOOD }));
+    b.at(0, 4.13, 0.3, () => F.cornice(b, { w: 4.3, color: COLOR.woodRed, size: 0.7 }));
+  });
+};
+
+/** What it really is: the beam has snapped and sags, the right post leans and is split, two raw timbers carry the load. */
+export const gateBroken = (b: MeshBuilder): void => {
+  const splinters = (x: number, y: number, dir: 1 | -1) => {
+    for (let i = 0; i < 9; i++) {
+      b.paint(MAT.wood, i % 3 ? '#A9794A' : '#6a4428', 0.2);
+      const h = 0.05 + b.random() * 0.05;
+      b.at(
+        x,
+        y + 0.03 + i * 0.04,
+        -0.24 + ((i * 5) % 9) * 0.06,
+        () => b.at((dir * (0.1 + (i % 4) * 0.05)) / 2, 0, 0, () => b.box(0.16 + (i % 4) * 0.07, h, 0.06, { maxEdge: 9 })),
+        { z: (b.random() - 0.5) * 0.3 },
+      );
+    }
+  };
+  b.at(0, 0, GATE_Z, () => {
+    // Darkness behind the gap
+    b.paint(MAT.wood, '#080504', 0);
+    b.at(0, 4.3, -0.2, () => b.box(5.2, 0.42, 0.08, { skip: ['back'] }));
+    // Two halves, hanging down towards the break
+    const at = 0.42;
+    b.at(
+      -2.75,
+      4.2,
+      0,
+      () => {
+        b.at((at + 2.75) / 2, 0, 0, () => F.beam(b, { w: at + 2.75, h: 0.42, d: 0.56, color: WOOD }));
+        splinters(at + 2.75, 0, 1);
+        b.at(1.35, -0.07, 0.3, () => F.cornice(b, { w: 2.0, color: COLOR.woodRed, size: 0.7 }));
+      },
+      { z: -0.098 },
+    );
+    b.at(
+      2.75,
+      4.2,
+      0,
+      () => {
+        b.at(-(2.75 - at) / 2, 0, 0, () => F.beam(b, { w: 2.75 - at, h: 0.42, d: 0.56, color: WOOD }));
+        splinters(-(2.75 - at), 0, -1);
+      },
+      { z: 0.13 },
+    );
+    // A piece of the fringe hangs by one nail
+    b.at(2.2, 4.02, 0.33, () => b.at(-0.55, 0, 0, () => F.cornice(b, { w: 1.1, color: COLOR.woodRed, size: 0.7 })), { z: 0.62 });
+    // The post leans into the lane, open from top to bottom
+    b.at(
+      2.38,
+      FOOT,
+      0,
+      () => {
+        gatePost(b, 1);
+        b.paint(MAT.wood, '#050302', 0);
+        const jag = [0, 0.05, -0.03, 0.06, -0.02, 0.07, 0, 0.05, -0.05, 0.02, -0.04, 0.03];
+        const left: [number, number][] = [];
+        const right: [number, number][] = [];
+        jag.forEach((x, i) => {
+          const t = i / (jag.length - 1);
+          const wide = 0.012 + 0.046 * Math.sin(t * Math.PI) ** 0.7;
+          left.push([x - wide, 0.05 + t * 3.25]);
+          right.push([x + wide, 0.05 + t * 3.25 + 0.03]);
+        });
+        b.at(-0.02, 0, 0.289, () => b.extrude([...right, ...left.reverse()], 0.008, { back: false }));
+      },
+      { z: 0.062 },
+    );
+    // Two raw timbers meet right under the break
+    const prop = (x0: number, z0: number) => {
+      const [x1, y1, z1] = [at + Math.sign(x0) * 0.12, 3.72, -0.32];
+      const run = Math.hypot(x1 - x0, z1 - z0);
+      const turn = { y: Math.atan2(x1 - x0, z1 - z0), x: Math.atan2(run, y1) };
+      b.paint(MAT.wood, '#8C6A43', 0.12);
+      b.at(x0, 0, z0, () => b.box(0.17, Math.hypot(run, y1), 0.15, { bevel: 0.014, grain: 'y' }), turn);
+      // Mud splashed up, a flat stone, trodden earth
+      b.paint(MAT.fibre, '#241810', 0.1);
+      b.at(x0, 0.04, z0, () => b.box(0.182, 0.55, 0.162, { grain: 'y' }), turn);
+      b.paint(MAT.stone, '#5b534b', 0.1);
+      b.at(x0, 0, z0, () => b.box(0.42, 0.08, 0.36, { bevel: 0.015 }));
+      b.paint(MAT.fibre, '#1c130c', 0.1);
+      b.at(x0, 0.002, z0, () =>
+        b.lathe(
+          [
+            [0.5, 0],
+            [0.4, 0.016],
+            [0.24, 0.045],
+            [0, 0.06],
+          ],
+          13,
+          80,
+        ),
+      );
+    };
+    prop(-1.72, 0.5);
+    prop(1.72, 0.62);
+    b.paint(MAT.wood, '#76573A', 0.12);
+    b.at(at, 3.66, -0.3, () => b.box(1.25, 0.13, 0.34, { bevel: 0.012, grain: 'x' }), { z: 0.03 });
+    b.at(at - 0.02, 2.05, 0.2, () => b.box(1.75, 0.1, 0.08, { bevel: 0.01, grain: 'x' }), { z: -0.05 });
+    // Rope at the crossing and round the split post
+    b.paint(MAT.fibre, '#8F7850', 0.15);
+    const wound = (x: number, y: number, rx: number, rz: number, turns: number, z = 0) => {
+      for (let i = 0; i < turns; i++)
+        b.tube(
+          Array.from({ length: 17 }, (_, k): [number, number, number] => {
+            const a = (k / 16) * Math.PI * 2;
+            return [x + Math.cos(a) * rx, y + i * 0.042 + Math.sin(k * 2 + i) * 0.006, z + Math.sin(a) * rz];
+          }),
+          0.021,
+          5,
+        );
+    };
+    wound(at, 3.42, 0.3, 0.16, 4, -0.3);
+    wound(2.29, 1.95, 0.3, 0.33, 5);
+  });
+};
+
 /** The carved timber gate of the pol, with a small room above it. Opening 4.4 m wide, 4.2 m high. */
 export const gate = (b: MeshBuilder): void => {
-  const wood = '#4A2D1C';
+  const wood = WOOD;
   b.at(0, 0, GATE_Z, () => {
-    for (const s of [-1, 1]) {
-      b.at(s * 2.38, 0, 0, () => {
-        b.paint(MAT.stone, '#5d554d', 0.06);
-        b.box(0.6, 0.55, 0.72, { bevel: 0.035, skip: ['bottom'] });
-        b.paint(MAT.wood, wood, 0.06);
-        b.at(0, 0.55, 0, () => b.box(0.42, 3.4, 0.5, { bevel: 0.03, grain: 'y' }));
-        // Carved bands and flowers on the side you walk towards
-        for (const y of [0.62, 1.5, 2.38, 3.26])
-          b.at(0, y, 0, () => {
-            b.paint(MAT.wood, '#5d3a24', 0.08);
-            b.box(0.49, 0.1, 0.57, { bevel: 0.022 });
-          });
-        b.paint(MAT.wood, COLOR.woodRed, 0.1);
-        for (const y of [1.11, 1.99, 2.87]) {
-          b.at(0, y, 0.25, () => {
-            b.at(
-              0,
-              0,
-              0,
-              () =>
-                b.lathe(
-                  [
-                    [0.15, 0],
-                    [0.145, 0.022],
-                    [0.11, 0.03],
-                    [0.1, 0.014],
-                    [0.05, 0.014],
-                    [0.045, 0.04],
-                    [0, 0.045],
-                  ],
-                  16,
-                  40,
-                ),
-              { x: Math.PI / 2 },
-            );
-            const petals = 6 + Math.round(y + s);
-            for (let i = 0; i < petals; i++) {
-              const a = (i / petals) * Math.PI * 2;
-              b.at(
-                Math.cos(a) * 0.077,
-                Math.sin(a) * 0.077,
-                0.014,
-                () =>
-                  b.lathe(
-                    [
-                      [0.027, 0],
-                      [0.02, 0.016],
-                      [0, 0.022],
-                    ],
-                    6,
-                    60,
-                  ),
-                { x: Math.PI / 2 },
-              );
-            }
-          });
-        }
-        b.at(-s * 0.2, 3.1, 0, () => F.bracket(b, { out: 0.78, h: 1.02, t: 0.13, color: wood, fine: true }), { y: (-s * Math.PI) / 2 });
-      });
+    for (const s of [-1, 1] as const) {
+      b.paint(MAT.stone, '#5d554d', 0.06);
+      b.crooked(s * 2.38, 0, 0, () => b.box(0.6, FOOT, 0.72, { bevel: 0.035, skip: ['bottom'] }), 0.01, 1.2);
     }
-    b.at(0, 4.2, 0, () => F.beam(b, { w: 5.5, h: 0.42, d: 0.56, color: wood }));
-    b.at(0, 4.13, 0.3, () => F.cornice(b, { w: 4.3, color: COLOR.woodRed, size: 0.7 }));
+    b.at(-2.38, FOOT, 0, () => gatePost(b, -1));
     // The room over the gate
     b.at(0, 4.62, 0.12, () => {
       const windows = [-1.15, 1.15].map((x) => ({ x, y: 0.55, w: 0.8, h: 0.95 }));
@@ -92,71 +233,6 @@ export const gateWindow = (b: MeshBuilder): void => {
 };
 /** What it is: a window painted on a wall. The words canvas paints it. */
 export const FAKE_WINDOW = { pos: [-1.15, 5.65, GATE_Z + 0.19] as const, w: 1.62, h: 1.5 };
-
-/** What holds the proud right post: a crack from top to bottom, two raw props, rope, a wedge. */
-export const gateProps = (b: MeshBuilder): void => {
-  const front = GATE_Z + 0.29;
-  b.paint(MAT.wood, '#050302', 0);
-  const jag = [0, 0.05, -0.03, 0.06, -0.02, 0.07, 0.0, 0.05, -0.05, 0.02, -0.04, 0.03];
-  const left: [number, number][] = [];
-  const right: [number, number][] = [];
-  jag.forEach((x, i) => {
-    const t = i / (jag.length - 1);
-    const wide = 0.008 + 0.034 * Math.sin(t * Math.PI) ** 0.7;
-    left.push([x - wide, 0.6 + t * 3.2]);
-    right.push([x + wide, 0.6 + t * 3.2 + 0.03]);
-  });
-  b.at(2.36, 0, front - 0.005, () => b.extrude([...right, ...left.reverse()], 0.012, { back: false }));
-  // Splinters along it
-  b.paint(MAT.wood, '#B98C58', 0.2);
-  for (let i = 0; i < 9; i++)
-    b.at(2.3 + (i % 2) * 0.13, 0.85 + i * 0.32, front, () => b.box(0.02, 0.2, 0.05, { maxEdge: 9 }), {
-      z: (i % 2 ? -1 : 1) * 0.35,
-      x: 0.25,
-    });
-  // Raw new timber leaning against old carving
-  const prop = (x0: number, z0: number, x1: number, y1: number, z1: number) => {
-    const run = Math.hypot(x1 - x0, z1 - z0);
-    const len = Math.hypot(run, y1);
-    b.paint(MAT.wood, '#8C6A43', 0.12);
-    b.at(x0, 0, z0, () => b.box(0.15, len, 0.13, { bevel: 0.012, grain: 'y' }), {
-      y: Math.atan2(x1 - x0, z1 - z0),
-      x: Math.atan2(run, y1),
-    });
-    b.paint(MAT.stone, '#6d655c', 0.1);
-    b.at(x0, 0, z0, () => b.box(0.36, 0.09, 0.32, { bevel: 0.015 }));
-    // Mud splashed up the first half metre, and trodden earth that ties it to the ground
-    b.paint(MAT.fibre, '#241810', 0.1);
-    b.at(x0, 0.05, z0, () => b.box(0.162, 0.42, 0.142, { grain: 'y' }), { y: Math.atan2(x1 - x0, z1 - z0), x: Math.atan2(run, y1) });
-    b.at(x0, 0.002, z0, () =>
-      b.lathe(
-        [
-          [0.42, 0],
-          [0.33, 0.018],
-          [0.2, 0.05],
-          [0, 0.07],
-        ],
-        13,
-        80,
-      ),
-    );
-  };
-  prop(1.62, -3.55, 2.2, 3.35, front + 0.02);
-  prop(2.3, -3.3, 2.42, 2.45, front + 0.02);
-  b.paint(MAT.wood, '#76573A', 0.12);
-  b.crooked(2.38, 2.42, front + 0.05, () => b.box(0.72, 0.12, 0.07, { bevel: 0.01, grain: 'x' }), 0.01, 4);
-  // Rope, wound round and round
-  b.paint(MAT.fibre, '#8F7850', 0.15);
-  for (let i = 0; i < 5; i++)
-    b.tube(
-      Array.from({ length: 13 }, (_, k): [number, number, number] => {
-        const a = (k / 12) * Math.PI;
-        return [2.38 - Math.cos(a) * 0.31, 1.72 + i * 0.042 + Math.sin(k + i) * 0.006, front - 0.2 + Math.sin(a) * 0.3];
-      }),
-      0.02,
-      5,
-    );
-};
 
 /** Wooden frame and two chains. It hangs from the lintel and swings, so it is built on its own. */
 export const SIGN_HINGE = 4.2;

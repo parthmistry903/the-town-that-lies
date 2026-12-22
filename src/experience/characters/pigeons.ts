@@ -18,7 +18,7 @@ import { clamp, damp, mulberry32, smoothstep } from '../../shared/math.ts';
 import { applyReveal } from '../../shared/reveal.ts';
 
 /** The bird tower of the square (numbers from src/world/places/square.ts). Pigeons sit on the ledge under the arches and on the ground around it. */
-const TOWER = { x: -3.6, z: -61, rim: 0.97, height: 3.18 } as const;
+const TOWER = { x: -3.6, z: -61, rim: 0.8, height: 3.18 } as const;
 const COUNT = 12;
 const ON_GROUND = 4;
 const GREY = new Color('#6d7480');

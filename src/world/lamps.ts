@@ -13,19 +13,22 @@ export interface Lamp {
   power: number;
   /** For arms: the direction from the wall to the lamp, on the ground plane. */
   out?: readonly [x: number, z: number];
+  /** Length of the arm. */
+  reach?: number;
 }
 
-const WARM: V3 = [1, 0.451, 0.107]; // #FFB35C
-const DEEP: V3 = [1, 0.254, 0.042]; // #FF8A3A
-const PANE: V3 = [1, 0.565, 0.195]; // #FFC67A
+// Paler than the bulbs look, or turmeric, rose and wood would all turn into the same orange.
+const WARM: V3 = [1, 0.62, 0.3];
+const DEEP: V3 = [1, 0.42, 0.14];
+const PANE: V3 = [1, 0.68, 0.38];
 const E = [1, 0] as const;
 const W = [-1, 0] as const;
 const S = [0, 1] as const;
 
 /** Every light source of the street, once. The bake, the glow and lightAt() all read this list. */
 export const LAMPS: readonly Lamp[] = [
-  { id: 'gateL', pos: [-1.75, 3.3, -4.2], kind: 'arm', color: WARM, power: 7, out: S },
-  { id: 'gateR', pos: [1.75, 3.3, -4.2], kind: 'arm', color: WARM, power: 7, out: S },
+  { id: 'gateL', pos: [-2.0, 3.3, -4.2], kind: 'arm', color: WARM, power: 7, out: S, reach: 0.5 },
+  { id: 'gateR', pos: [2.0, 3.3, -4.2], kind: 'arm', color: WARM, power: 7, out: S, reach: 0.5 },
   { id: 'w1', pos: [-1.85, 3.3, -9.2], kind: 'arm', color: WARM, power: 7, out: E },
   { id: 'e2', pos: [1.85, 3.3, -15.8], kind: 'arm', color: WARM, power: 7, out: W },
   { id: 'house', pos: [3.35, 3.05, -24.5], kind: 'bulb', color: WARM, power: 9 },
@@ -45,7 +48,7 @@ export const LAMPS: readonly Lamp[] = [
   { id: 'cn', pos: [-5.4, 3.4, -69.1], kind: 'arm', color: WARM, power: 7, out: S },
   { id: 'post', pos: [6.0, 3.3, -69.1], kind: 'arm', color: WARM, power: 9, out: S },
   { id: 'last', pos: [-1.5, 3.1, -76.5], kind: 'arm', color: DEEP, power: 2, out: E },
-  { id: 'door', pos: [0, 3.35, -95.35], kind: 'arm', color: WARM, power: 9, out: S },
+  { id: 'door', pos: [0, 3.35, -95.35], kind: 'arm', color: WARM, power: 9, out: S, reach: 0.62 },
 ];
 
 export const LAMP_REACH = 10;

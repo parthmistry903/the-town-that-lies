@@ -1,0 +1,249 @@
+import {
+  DataTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  MeshStandardMaterial,
+  RepeatWrapping,
+  RGBAFormat,
+  type Texture,
+  UnsignedByteType,
+  Vector3,
+} from 'three';
+import type { Tier } from '../../shared/ids.ts';
+import { MOON_DIR } from '../../shared/layout.ts';
+import { applyReveal, type RevealMode } from '../../shared/reveal.ts';
+import { DETAIL_SIZE, detailPixels } from './detail.ts';
+
+let detail: Texture | null = null;
+export const detailTexture = (): Texture => {
+  if (detail) return detail;
+  const t = new DataTexture(detailPixels(), DETAIL_SIZE, DETAIL_SIZE, RGBAFormat, UnsignedByteType);
+  t.wrapS = t.wrapT = RepeatWrapping;
+  t.magFilter = LinearFilter;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  detail = t;
+  return t;
+};
+
+/** Shared by every town material. */
+export const townUniforms = {
+  tDetail: { value: null as Texture | null },
+  /** Lamps south of this z are on. */
+  uLampFront: { value: -200 },
+  uLampGain: { value: 1.9 },
+  uMoonDir: { value: new Vector3(...MOON_DIR) },
+  /** Extra warm light at the last house while its door opens. */
+  uDoorLight: { value: 0 },
+};
+
+/** Reads the packed vertex data. Everything arrives in the fragment shader under names that start with v. */
+export const TOWN_VERTEX_PARS = /* glsl */ `
+attribute float aDir;
+attribute float aExtra;
+attribute vec4 aColor;
+attribute vec4 aLight;
+uniform float uTime;
+uniform float uLampFront;
+varying vec3 vCol;
+varying vec4 vLit;
+varying vec3 vLampDir;
+varying vec3 vWN;
+flat varying float vMatId;
+flat varying float vAxis;
+vec3 townDir(float packed) {
+  float n = packed + 32768.;
+  float hi = floor(n / 256.);
+  vec2 e = vec2(hi, n - hi * 256.) / 255. * 2. - 1.;
+  float y = 1. - abs(e.x) - abs(e.y);
+  if (y < 0.) e = (1. - abs(e.yx)) * vec2(e.x < 0. ? -1. : 1., e.y < 0. ? -1. : 1.);
+  return normalize(vec3(e.x, y, e.y));
+}
+`;
+export const TOWN_VERTEX = /* glsl */ `
+{
+  float code = floor(aExtra * 127. + .5);
+  vAxis = mod(code, 3.);
+  float sway = floor(code / 3.) / 41.;
+  vec3 home = (modelMatrix * vec4(position, 1.)).xyz;
+  if (sway > 0.) {
+    float s = uTime * 1.1 + home.x * 1.7 + home.z * 2.3;
+    vec3 push = vec3(sin(s) + .5 * sin(s * 2.3 + 1.), .15 * sin(s * 1.9), cos(s * .8 + home.y * 2.)) * sway * .07;
+    transformed += push / modelMatrix[0][0];
+  }
+  vCol = aColor.rgb * aColor.rgb;
+  vMatId = floor(aColor.a * 255. / 20. + .5);
+  float on = clamp((home.z - uLampFront) / 4., 0., 1.);
+  vLit = vec4(aLight.rgb * aLight.rgb * 4. * on, aLight.a);
+  vLampDir = townDir(aDir);
+  vWN = normalize(mat3(modelMatrix) * normal);
+}
+`;
+
+export const TOWN_FRAGMENT_PARS = /* glsl */ `
+uniform sampler2D tDetail;
+uniform float uLampGain;
+uniform vec3 uMoonDir;
+varying vec3 vCol;
+varying vec4 vLit;
+varying vec3 vLampDir;
+varying vec3 vWN;
+flat varying float vMatId;
+flat varying float vAxis;
+float tRough, tMetal, tHeight, tGlow, tBump;
+
+vec2 townPlane(vec3 p, vec3 n) {
+  vec3 a = abs(n);
+  return a.y > .62 ? p.xz : (a.x > a.z ? p.zy : p.xy);
+}
+// Along the grain, and around it. Works on round columns because both other axes are used.
+vec2 townGrain(vec3 p) {
+  return vAxis < .5 ? vec2(p.x, p.y + p.z) : vAxis < 1.5 ? vec2(p.y, p.x + p.z) : vec2(p.z, p.x + p.y);
+}
+vec3 townBump(vec3 pos, vec3 n, float h, float amount) {
+  vec3 sx = normalize(dFdx(pos)), sy = normalize(dFdy(pos));
+  float px = max(length(dFdx(pos)), 1e-5), py = max(length(dFdy(pos)), 1e-5);
+  vec3 r1 = cross(sy, n), r2 = cross(n, sx);
+  float det = dot(sx, r1);
+  // Relief finer than a pixel turns into glitter, so it fades out first.
+  amount *= 1. - smoothstep(.006, .02, max(px, py));
+  vec2 dh = clamp(vec2(dFdx(h) / px, dFdy(h) / py) * amount, -.9, .9);
+  return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2));
+}
+void townSurface(vec3 p, inout vec3 col) {
+  int m = int(vMatId + .5);
+  vec2 q = townPlane(p, vWN);
+  vec4 d = texture2D(tDetail, q * .83);
+  float stain = texture2D(tDetail, q * .137 + .31).a;
+#if TOWN_DETAIL > 1
+  float mid = texture2D(tDetail, q * .37 + .17).a;
+#else
+  float mid = stain;
+#endif
+  float up = smoothstep(.45, .8, vWN.y);
+  tMetal = 0.; tGlow = 0.; tBump = 1.;
+  if (m == 0) {
+    // Lime plaster: washed out patches, dirt from below, old brick where it fell off
+    col *= mix(.62, 1.12, stain * .55 + mid * .45) * mix(.93, 1.05, d.r);
+#if TOWN_DETAIL > 2
+    float run = texture2D(tDetail, vec2(q.x * .9, q.y * .045 + .4)).r;
+    col *= mix(1., .74, smoothstep(.5, .85, run) * smoothstep(.5, 3.5, p.y) * .8);
+#endif
+    float worn = smoothstep(.95, .25, p.y + (mid - .5) * 1.5 + (d.r - .5) * .35);
+    float where = texture2D(tDetail, q * .061 + .7).a;
+    float chip = smoothstep(.8, .85, mid * .6 + d.b * .12 + where * .34 - smoothstep(1.2, 5., p.y) * .05) * .9;
+    float bare = max(worn * .85, chip);
+    vec2 brick = vec2(q.x / .23 + step(.5, fract(q.y / .15)) * .5, q.y / .075);
+    vec2 bf = abs(fract(brick) - .5);
+    float joint = max(smoothstep(.42, .47, bf.x), smoothstep(.36, .46, bf.y));
+    vec3 under = mix(vec3(.17, .075, .045) * mix(.7, 1.25, rvHash(vec3(floor(brick), 1.))), vec3(.1, .085, .07), joint);
+    col = mix(col, under, bare);
+    col *= mix(1., .55, smoothstep(.55, .0, p.y));
+    tRough = mix(.88, .5, smoothstep(.9, .1, p.y));
+    tHeight = mid * .012 + d.r * .003 - bare * (.012 + joint * .008);
+  } else if (m == 1 || m == 2) {
+    vec2 g = townGrain(p);
+    float grain = texture2D(tDetail, g * vec2(.9, 2.1)).g;
+    float crack = texture2D(tDetail, g * vec2(.25, 1.9) + .2).b;
+    if (m == 1) {
+      col *= mix(.5, 1.35, grain) * mix(.8, 1.1, stain) * mix(.55, 1., crack);
+      tRough = mix(.62, .4, grain);
+    } else {
+      float chip = smoothstep(.6, .68, mid * .55 + (1. - crack) * .2 + d.r * .3);
+      col = mix(col * mix(.82, 1.08, grain), vec3(.055, .028, .015) * mix(.6, 1.6, grain), chip);
+      tRough = mix(.4, .7, chip);
+      tHeight = -chip * .004;
+    }
+    tHeight += grain * .0045 + crack * .003;
+  } else if (m == 3) {
+    col *= mix(.6, 1.2, mid) * mix(.85, 1.1, d.r) * mix(.7, 1., d.b);
+    tRough = mix(.72, .24, max(up * .8, smoothstep(.4, .05, p.y)));
+    col *= mix(1., .62, up);
+    tHeight = d.r * .004 + d.b * .003 + mid * .006;
+  } else if (m == 4) {
+    col *= mix(.55, 1.2, mid) * mix(.85, 1.1, d.r);
+    tRough = mix(.75, .33, up);
+    tHeight = d.r * .004;
+  } else if (m == 5) {
+    float dirt = smoothstep(.35, .75, mid) * .5 + (1. - d.b) * .3;
+    col *= mix(1.1, .35, dirt);
+    tRough = mix(.24, .6, dirt); tMetal = 1.; tHeight = d.r * .001;
+  } else if (m == 6) {
+    float rust = smoothstep(.42, .66, mid * .6 + d.r * .4);
+    col = mix(col, vec3(.21, .075, .028) * mix(.6, 1.3, d.r), rust * .8);
+    tRough = mix(.42, .85, rust); tMetal = 1. - rust * .85; tHeight = d.r * .004 * rust;
+  } else if (m == 7) {
+    vec2 w = q * 340.;
+    float fade = 1. - smoothstep(.25, .9, max(fwidth(w.x), fwidth(w.y)));
+    float weave = sin(w.x) * sin(w.y) * .5 * fade;
+    col *= mix(.78, 1.1, mid) * (1. + weave * .25);
+    tRough = .95; tHeight = weave * .0009;
+  } else if (m == 8) {
+    tGlow = mix(.72, 1.12, d.r * .3 + stain * .7);
+    tRough = .4; tBump = 0.;
+  } else if (m == 9) {
+    col *= mix(.86, 1.04, mid) * mix(.95, 1.03, d.r);
+    tRough = .92; tHeight = d.r * .0012 + mid * .004;
+  } else {
+    col *= mix(.55, 1.25, d.r) * mix(.8, 1.1, mid);
+    tRough = .9; tHeight = d.r * .004;
+  }
+}
+`;
+
+/** Light from the bake, with relief and shine from the direction of the strongest lamp, and the moon as a cold edge. */
+export const TOWN_LIGHT = /* glsl */ `
+{
+  float shade = vLit.a;
+  vec3 lampV = normalize((viewMatrix * vec4(vLampDir, 0.)).xyz);
+  vec3 flatV = normalize((viewMatrix * vec4(vWN, 0.)).xyz);
+  float flatNL = max(dot(flatV, lampV), .12);
+  float relief = clamp(dot(normal, lampV) / flatNL, 0., 1.8);
+  vec3 lamp = vLit.rgb * uLampGain;
+  reflectedLight.indirectDiffuse *= shade * shade;
+  reflectedLight.indirectDiffuse += material.diffuseContribution * lamp * mix(1., relief, .75);
+  reflectedLight.indirectSpecular += lamp / flatNL * saturate(dot(normal, lampV)) * BRDF_GGX(lampV, geometryViewDir, normal, material) * 2.2;
+  // Metal has nothing around it to mirror here, so it gets a soft share of the light instead of black.
+  reflectedLight.indirectSpecular += diffuseColor.rgb * tMetal * (lamp * .45 + vec3(.012, .017, .03)) * shade;
+  vec3 moonV = normalize((viewMatrix * vec4(uMoonDir, 0.)).xyz);
+  float moonNL = saturate(dot(normal, moonV)) * shade * shade;
+  vec3 moon = vec3(.13, .2, .42) * moonNL;
+  reflectedLight.indirectDiffuse += material.diffuseContribution * moon * .35;
+  reflectedLight.indirectSpecular += moon * min(BRDF_GGX(moonV, geometryViewDir, normal, material), vec3(1.2));
+}
+`;
+
+const DETAIL: Readonly<Record<Tier, number>> = { low: 1, medium: 2, high: 3 };
+
+/** The one material of the street. One draw call per piece of street and mode. */
+export const townMaterial = (mode: RevealMode, tier: Tier): MeshStandardMaterial => {
+  townUniforms.tDetail.value = detailTexture();
+  const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 1, metalness: 0 });
+  m.defines = { ...m.defines, TOWN_DETAIL: DETAIL[tier] };
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, townUniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${TOWN_VERTEX_PARS}`)
+      .replace('#include <project_vertex>', `${TOWN_VERTEX}\n#include <project_vertex>`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>\n${TOWN_FRAGMENT_PARS}`)
+      .replace('#include <color_fragment>', 'vec3 tCol = vCol;\ntownSurface(vRevealPos, tCol);\ndiffuseColor.rgb = tCol;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = tRough;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = tMetal;')
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#if TOWN_DETAIL > 1
+          normal = townBump(-vViewPosition, normal, tHeight, tBump * (1. - smoothstep(5., 22., length(vViewPosition))));
+        #endif`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        'totalEmissiveRadiance += vCol * tGlow * step(7.5, vMatId) * step(vMatId, 8.5) * 1.5;\n#include <emissivemap_fragment>',
+      )
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${TOWN_LIGHT}`);
+  };
+  m.customProgramCacheKey = () => 'town';
+  return applyReveal(m, mode, mode === 'neutral' ? 0.25 : 4.5);
+};

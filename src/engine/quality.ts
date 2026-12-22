@@ -8,6 +8,8 @@ export interface Machine {
   /** GB, 8 when the browser does not say. */
   memory: number;
   devicePixelRatio: number;
+  /** No working graphics card: the processor draws every pixel. */
+  software?: boolean;
   /** Size of the picture in CSS pixels. */
   area: number;
 }
@@ -18,11 +20,12 @@ const BELOW: Readonly<Record<Tier, Tier | null>> = { low: null, medium: 'low', h
 const ABOVE: Readonly<Record<Tier, Tier | null>> = { low: 'medium', medium: 'high', high: null };
 
 export const startTier = (m: Machine): Tier => {
-  if (m.touch || m.cores <= 4 || m.memory <= 4) return 'low';
+  if (m.software || m.touch || m.cores <= 4 || m.memory <= 4) return 'low';
   return m.cores <= 6 ? 'medium' : 'high';
 };
 
 export const topRatio = (tier: Tier, m: Machine): number => {
+  if (m.software) return 0.4;
   const top = tier === 'high' && m.area * 4 > 2_500_000 ? 1.5 : TOP[tier];
   return Math.min(m.devicePixelRatio, top);
 };
@@ -74,7 +77,7 @@ export class Governor {
 
   private down(): Quality | null {
     const { tier, pixelRatio } = this.now;
-    const floor = Math.min(FLOOR[tier], this.machine.devicePixelRatio);
+    const floor = this.machine.software ? 0.25 : Math.min(FLOOR[tier], this.machine.devicePixelRatio);
     if (pixelRatio > floor + 0.001) return { tier, pixelRatio: Math.max(floor, pixelRatio - STEP) };
     const lower = BELOW[tier];
     if (!lower) return null;

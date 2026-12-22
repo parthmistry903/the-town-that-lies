@@ -16,7 +16,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 900,
     rolldownOptions: {
       input: { main: 'index.html', text: 'text/index.html' },
-      output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/](three|postprocessing|meshoptimizer)[\\/]/ }] } },
+      output: { codeSplitting: { groups: [{ name: 'three', test: /node_modules[\\/](three|meshoptimizer)[\\/]/ }] } },
     },
   },
   test: { include: ['tests/unit/**/*.test.ts'], environment: 'node' },

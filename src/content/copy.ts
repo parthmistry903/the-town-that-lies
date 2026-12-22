@@ -94,7 +94,8 @@ export const PAGES: Readonly<Record<LieId, Page>> = {
     title: 'The welcome sign',
     looked: 'Everything here is fine.',
     truth: 'Look again.',
-    built: 'I build software that looks again: at land records, at resumes, at email.',
+    built:
+      'This town and its people are invented. The problems are real. I build software that looks again: at land records, at resumes, at email.',
     links: [],
   },
   heir: {
@@ -189,7 +190,7 @@ export const moonText = (stats: { triangles: number | null; kb: number | null })
 /** The walk as a short story, for the text version. One scene per lie, then the door. */
 export const STORY = {
   heading: 'The Town That Lies, in words',
-  lead: 'This is the whole walk in words. In the 3D version you carry a lantern through the street. Where its light falls, you see what is really there.',
+  lead: 'This is the whole walk in words. In the 3D version you carry a lantern through the street. Where its light falls, you see what is really there. The town and its people are invented. The problems are real.',
   start:
     'Night, just after the rain. An old street in Gujarat, with carved wooden houses, warm lamps and wet stone. At the far end, one window is lit.',
   walk3d: 'Walk through it in 3D',

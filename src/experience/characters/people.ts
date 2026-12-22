@@ -1,4 +1,4 @@
-import { type BufferGeometry, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, TorusGeometry } from 'three';
+import { type BufferGeometry, CylinderGeometry, Float32BufferAttribute, PlaneGeometry, SphereGeometry, TorusGeometry } from 'three';
 import { TWINS } from '../../content/signs.ts';
 import { COLOR } from '../../shared/tokens.ts';
 import { ball, bodyGeometry, hand, headGeometry, limb, merge, type P3, type PersonParts, type Profile, plain } from './kit.ts';
@@ -57,22 +57,24 @@ const SELLER: Profile = [
   [1.18, 0.08],
 ];
 const SELLER_R = 0.168;
+/** Friendly first: round open brows, a warm smile. He is a salesman, not a villain. */
+const SELLER_SKIN = '#b98257';
 export const sellerFace = (kind: 'lie' | 'truth'): Face => ({
-  skin: COLOR.skinB,
+  skin: SELLER_SKIN,
   hair: '#17100d',
   mouth: kind === 'lie' ? 'smile' : 'flat',
   moustache: 'curled',
   hairline: 0.66,
   parting: true,
   eyes: kind === 'lie' ? 1.05 : 0.78,
-  brow: kind === 'lie' ? 0.28 : -0.05,
-  browWidth: 0.07,
+  brow: kind === 'lie' ? -0.16 : -0.02,
+  browWidth: 0.05,
   look: kind === 'lie' ? 0 : -1,
 });
 export const SELLER_SHOULDER: P3 = [0.205, 0.985, 0];
 export const seller = (face: 'lie' | 'truth', scale: number): Made & { arm: BufferGeometry } => {
   const p = new Painter(low(SELLER), top(SELLER), scale);
-  swatches(p, COLOR.skinB, CREAM, COLOR.lacquerMaroon, COLOR.lacquerBlack, GOLD, COLOR.lacquerOrange);
+  swatches(p, SELLER_SKIN, CREAM, COLOR.lacquerMaroon, COLOR.lacquerBlack, GOLD, COLOR.lacquerOrange);
   p.band(-1, 0.47, '#dccfb2');
   foldLines(p, 0, 0.45, 26, 'rgba(90,60,30,.35)', 5);
   p.band(0.045, 0.075, COLOR.lacquerOrange);
@@ -94,16 +96,8 @@ export const seller = (face: 'lie' | 'truth', scale: number): Made & { arm: Buff
       GOLD,
       9,
     );
-    for (let i = 0; i < 6; i++) for (let k = 0; k < 9; k++) p.dot(s * (0.62 + k * 0.3 + (i % 2) * 0.15), 0.63 + i * 0.082, 6, GOLD);
-    p.shape(
-      [
-        [s * 0.62, 0.82],
-        [s * 1.0, 0.82],
-      ],
-      null,
-      GOLD,
-      10,
-    );
+    // Small plain dots in even rows. No crossing lines, nothing that could be taken for a symbol.
+    for (let i = 0; i < 7; i++) for (let k = 0; k < 11; k++) p.dot(s * (0.6 + k * 0.25 + (i % 2) * 0.125), 0.62 + i * 0.07, 4.5, GOLD);
   }
   for (let i = 0; i < 5; i++) p.dot(0, 0.62 + i * 0.09, 8, GOLD);
   p.head(sellerFace(face));
@@ -184,7 +178,8 @@ export const heir = (scale: number): Made & { arms: BufferGeometry } => {
       line,
       6,
     );
-  p.head({ skin: '#000', hair: '#5c5c5c', mouth: 'calm', eyes: 1.12, brow: -0.3, browWidth: 0.045, hairline: 0.62, parting: true, line });
+  p.head({ skin: '#000', hair: '#5c5c5c', mouth: 'calm', eyes: 0.86, brow: -0.24, browWidth: 0.045, hairline: 0.62, parting: true, line });
+  paintDeed(p);
   // Only the lines stay: the red mouth and the whites would be too loud
   const body = bodyGeometry(HEIR, 0.82);
   const sleeve = 3;
@@ -202,30 +197,50 @@ export const heir = (scale: number): Made & { arms: BufferGeometry } => {
       ),
       ...hand([s * 0.06, 0.8, -0.27], sleeve, 0.9),
     ]),
-    foldedPaper(),
+    deed(),
   ]);
-  return { parts: { body, head: onNeck(HEIR_R, [headGeometry(HEIR_R)]), neck: [0, 1.16, 0] }, paint: p, arms };
+  return {
+    parts: { body, head: onNeck(HEIR_R, [headGeometry(HEIR_R, { ears: false }), ...veil(HEIR_R)]), neck: [0, 1.16, 0] },
+    paint: p,
+    arms,
+  };
 };
 
-/** Folded twice, a little open. White in the painted strip. */
-const foldedPaper = (): BufferGeometry => {
-  const parts: BufferGeometry[] = [];
-  for (let i = 0; i < 3; i++) {
-    const g = new PlaneGeometry(0.2, 0.075);
-    g.rotateX(i % 2 ? 0.55 : -0.55).translate(0, 0.79 + i * 0.066, -0.315);
-    parts.push(plain(g, 15));
-    const back = g.clone();
-    const idx = back.getIndex();
-    if (idx)
-      for (let k = 0; k < idx.count; k += 3) {
-        const a = idx.getX(k);
-        idx.setX(k, idx.getX(k + 1));
-        idx.setX(k + 1, a);
-      }
-    parts.push(back);
-  }
-  return merge(parts);
+/** The deed: one flat sheet with written lines and a seal, held out so it can be read. Drawn in the free strip. */
+const deed = (): BufferGeometry => {
+  const w = 0.25;
+  const h = 0.19;
+  const g = new PlaneGeometry(w, h).rotateY(Math.PI);
+  const at = g.getAttribute('position');
+  const uv: number[] = [];
+  for (let i = 0; i < at.count; i++) uv.push(...uvExtra((0.5 - at.getX(i) / w) * 0.3, at.getY(i) / h + 0.5));
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new Float32BufferAttribute(new Array(at.count * 3).fill(1), 3));
+  return g.rotateX(0.3).translate(0, 0.9, -0.335);
 };
+const paintDeed = (p: Painter): void => {
+  const { c } = p;
+  c.save();
+  c.translate(0, EXTRA.y);
+  c.fillStyle = '#d6d6d6';
+  c.fillRect(0, 0, 310, EXTRA.h);
+  c.fillStyle = '#151515';
+  c.fillRect(60, 26, 190, 20);
+  for (let i = 0; i < 5; i++) c.fillRect(28, 76 + i * 27, [252, 232, 248, 180, 150][i] as number, 10);
+  c.beginPath();
+  c.arc(256, 206, 27, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+};
+/** The end of a sari over the head: a shell around the back, open at the face. */
+const veil = (r: number): BufferGeometry[] => [
+  plain(
+    new SphereGeometry(1.13 * r, 26, 16, Math.PI * -0.2, Math.PI * 1.4, 0, Math.PI * 0.74)
+      .scale(1, 1.06, 1.05)
+      .translate(0, 0.02 * r, 0.06 * r),
+    3,
+  ),
+];
 
 // ---------------------------------------------------------------- the tea seller
 

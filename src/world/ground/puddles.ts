@@ -40,9 +40,11 @@ for (const id of Object.keys(SHOWS) as PlaceId[])
   });
 // And some that are just there
 made.push(
+  // In front of the bench
+  { x: 0.7, z: -44.2, rx: 0.85, rz: 1.15 },
   // One large sheet in front of the gate, wide enough for the whole sign from every first picture
   { x: 0, z: 1.45, rx: 2.15, rz: 2.2 },
-  { x: 0, z: -92.7, rx: 1.45, rz: 1.35 },
+  { x: 0, z: -91.2, rx: 1.6, rz: 2.2 },
   { x: 5.75, z: -66.75, rx: 1.35, rz: 0.72 },
   { x: 1.5, z: -22.35, rx: 0.95, rz: 0.75 },
   { x: -1.0, z: -17.6, rx: 0.6, rz: 1.1 },

@@ -39,6 +39,7 @@ export const LAMPS: readonly Lamp[] = [
   { id: 'houseBalconyB', pos: [3.1, 4.75, -26.3], kind: 'glow', color: PANE, power: 3.5 },
   { id: 'teaCorner', pos: [-1.85, 3.4, -29.7], kind: 'arm', color: WARM, power: 5, out: E },
   { id: 'tea', pos: [-2.35, 2.2, -33.1], kind: 'bulb', color: WARM, power: 3.8 },
+  { id: 'teaFace', pos: [-2.62, 1.72, -33.75], kind: 'glow', color: WARM, power: 0.9 },
   { id: 'stove', pos: [-2.9, 0.9, -34.6], kind: 'glow', color: DEEP, power: 2 },
   { id: 'e5', pos: [1.85, 3.4, -37.1], kind: 'arm', color: WARM, power: 6, out: W },
   { id: 'officeRoom', pos: [-4.6, 2.3, -41.0], kind: 'glow', color: PANE, power: 8 },

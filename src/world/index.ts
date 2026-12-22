@@ -1,4 +1,15 @@
-import { type BufferGeometry, Group, HemisphereLight, InstancedMesh, Matrix4, type Mesh, RingGeometry, type Sphere, Vector3 } from 'three';
+import {
+  type BufferGeometry,
+  Group,
+  HemisphereLight,
+  InstancedMesh,
+  Matrix4,
+  type Mesh,
+  PlaneGeometry,
+  RingGeometry,
+  type Sphere,
+  Vector3,
+} from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NO_MIRROR_LAYER } from '../engine/mirror.ts';
 import type { CreateWorld, World } from '../shared/api.ts';
@@ -139,11 +150,26 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   const page = new Vector3(...FOCUS.ink);
   // Forty-nine coins that were never there: thin rings of light
   // Broken outlines, each turned its own way
-  const ring = mergeGeometries([0, 1, 2].map((k) => new RingGeometry(0.0375, 0.0435, 9, 1, k * 2.1, 1.35))).rotateX(-Math.PI / 2);
-  const rings = new InstancedMesh(ring, truthLine(0.8), COINS.length - 1);
+  const ring = mergeGeometries([0, 1, 2].map((k) => new RingGeometry(0.0365, 0.0435, 9, 1, k * 2.1, 1.5))).rotateX(-Math.PI / 2);
+  const rings = new InstancedMesh(ring, truthLine(1.25), COINS.length - 1);
   COINS.filter((_, i) => i !== COIN.real).forEach(([x, y, z], i) => {
     rings.setMatrixAt(i, new Matrix4().makeRotationY(i * 2.4).setPosition(x, y + 0.004, z));
   });
+  // Forty-nine threads into the one that counts
+  const real = COINS[COIN.real] as V3;
+  const threads = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), truthLine(0.5), COINS.length - 1);
+  const way = new Vector3();
+  COINS.filter((_, i) => i !== COIN.real).forEach(([x, y, z], i) => {
+    way.set(real[0] - x, 0, real[2] - z);
+    const long = Math.max(0.01, way.length() - 0.044);
+    const middle = 0.5 + 0.022 / way.length();
+    const m = new Matrix4().makeRotationY(-Math.atan2(way.z, way.x));
+    threads.setMatrixAt(
+      i,
+      m.multiply(new Matrix4().makeScale(long, 1, 0.0032)).setPosition(x + way.x * middle, y + 0.003, z + way.z * middle),
+    );
+  });
+  town.add(threads);
   town.add(createGlint([COINS[COIN.real]?.[0] ?? 0, 1.17, COINS[COIN.real]?.[2] ?? 0]));
   town.add(rings, createSteam(KETTLE), createSteam([-2.33, 1.12, -32.3], 3, 0.07, 0.3));
 

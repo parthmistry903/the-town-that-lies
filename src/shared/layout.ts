@@ -149,7 +149,7 @@ export const BOARDS = {
   saleBoard: { pos: [4.1, 2.95, -22.6] as V3, yaw: Math.PI / 2, w: 1.9, h: 0.72 },
   bigSheet: { pos: [0.55, 2.25, -40.0] as V3, yaw: Math.PI, w: 0.9, h: 1.27 },
   letter: { pos: [4.76, 1.16, -68.35] as V3, yaw: Math.PI, w: 0.7, h: 0.494 },
-  nameplate: { pos: [1.25, 2.05, -95.86] as V3, yaw: Math.PI, w: 0.9, h: 0.3 },
+  nameplate: { pos: [1.36, 1.95, -95.86] as V3, yaw: Math.PI, w: 0.76, h: 0.253 },
 } as const;
 
 export interface Shot {
@@ -167,7 +167,7 @@ export const SHOTS: Readonly<Record<PlaceId, Shot>> = {
   bench: { pos: [-1.45, 1.9, -40.4], target: [1.62, 0.9, -44.5], fov: 44 },
   chowk: { pos: [0.4, 3.6, -49.9], target: [0.9, 0.35, -60.5], fov: 48 },
   post: { pos: [6.3, 1.9, -61.9], target: [4.95, 1.4, -68.8], fov: 36 },
-  door: { pos: [0, 2.1, -86.8], target: [0, 1.65, -96], fov: 42 },
+  door: { pos: [0, 2.25, -87.1], target: [0, 1.0, -96], fov: 45 },
 };
 
 /** The camera between places: behind the visitor, always looking north. */

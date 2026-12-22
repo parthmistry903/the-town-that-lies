@@ -246,6 +246,44 @@ const still = (): BufferGeometry => {
           ),
         );
         b.at(0, 0.02, 0.27, () => b.box(0.3, 0.2, 0.05, { bevel: 0.02 }));
+        // Bands with rivets, a soot-black collar, a small gauge
+        for (const [y, rad] of [
+          [-0.05, 0.305],
+          [0.3, 0.3],
+        ] as const) {
+          b.paint(MAT.brass, '#6e4a22', 0.05);
+          b.at(0, y, 0, () =>
+            b.lathe(
+              [
+                [rad, 0],
+                [rad + 0.012, 0.006],
+                [rad + 0.012, 0.04],
+                [rad, 0.046],
+              ],
+              18,
+              30,
+            ),
+          );
+          b.paint(MAT.brass, '#d9a65a', 0.05);
+          for (let i = 0; i < 12; i++) {
+            const a = ((i + 0.5) / 12) * Math.PI * 2;
+            b.at(Math.sin(a) * (rad + 0.012), y + 0.023, Math.cos(a) * (rad + 0.012), () => b.box(0.018, 0.018, 0.018, { maxEdge: 9 }), {
+              y: a,
+            });
+          }
+        }
+        b.paint(MAT.iron, '#14110e', 0.05);
+        b.at(0, 0.44, 0, () =>
+          b.lathe(
+            [
+              [0.292, 0],
+              [0.24, 0.09],
+              [0.15, 0.1],
+            ],
+            18,
+            60,
+          ),
+        );
         b.paint(MAT.iron, dark, 0.05);
         b.at(0, -0.12, 0.62, () =>
           b.lathe(
@@ -290,6 +328,42 @@ const still = (): BufferGeometry => {
     b.at(0, 0, -0.25, () => b.box(0.95, 0.5, 0.03));
     b.at(0, -3, 0, () => b.box(0.12, 3, 0.12, { maxEdge: 3 }));
   });
+  // Small warm lamps along the belt, over the ledger and on the posts: somebody works here
+  const bulb = (x: number, y: number, z: number) => {
+    b.paint(MAT.iron, dark, 0.05).tube(
+      [
+        [x, y + 0.2, z],
+        [x, y + 0.045, z],
+      ],
+      0.008,
+      4,
+    );
+    b.paint(MAT.glow, '#FFB05A', 0);
+    b.at(x, y - 0.03, z, () =>
+      b.lathe(
+        [
+          [0, 0],
+          [0.03, 0.02],
+          [0.032, 0.045],
+          [0, 0.08],
+        ],
+        8,
+        90,
+      ),
+    );
+  };
+  for (const i of [2, 6, 10]) {
+    belt(i, p);
+    bulb(p.x, p.y + 0.55, p.z - 0.3);
+  }
+  for (const i of [1, 5, 9, 13]) {
+    linkAt(i, p);
+    bulb(p.x, p.y + 0.62, p.z - 0.35);
+  }
+  for (let w = 0; w < WORKERS; w++) {
+    workerAt(w, p);
+    bulb(p.x + 0.6, p.y + 0.95, p.z - 0.2);
+  }
   // Pipes from the workers down to the ledger
   for (let w = 0; w < WORKERS; w++) {
     workerAt(w, p);
@@ -348,9 +422,9 @@ const labels = (atlas: Atlas): Mesh => {
     }
     index.push(n, n + 1, n + 2, n, n + 2, n + 3);
   };
-  put('queue', [-1.55, -0.42, -61.3], 1.5);
-  put('workers', [3.85, -0.4, -62.3], 1.8);
-  put('ledger', [3.7, -1.72, -58.9], 1.6);
+  put('queue', [-1.05, -0.34, -61.0], 1.9);
+  put('workers', [3.85, -0.3, -62.6], 2.4);
+  put('ledger', [3.8, -1.66, -58.95], 2.15);
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(position, 3));
   g.setAttribute('uv', new Float32BufferAttribute(uv, 2));

@@ -192,21 +192,45 @@ export const sack = (b: MeshBuilder, h = 0.62, r = 0.25, color = '#8A744E'): voi
   b.paint(MAT.cloth, color, 0.12);
   const lean = (b.random() - 0.5) * 0.12;
   const phase = b.random() * 6;
-  b.grid(17, 10, (u, v) => {
-    const a = u * Math.PI * 2;
-    const belly = v < 0.08 ? 0.75 + v * 3 : v < 0.75 ? 1 + 0.1 * Math.sin(v * 4) : Math.max(0.16, 1 - ((v - 0.75) / 0.17) ** 1.5 * 0.84);
-    const open = v > 0.93 ? (v - 0.93) * 2.2 : 0;
-    const k = r * (belly + open) * (1 + 0.05 * Math.sin(a * 5 + phase + v * 5));
-    return [Math.sin(a) * k + lean * v, v * h + Math.sin(a * 2 + phase) * 0.012 * v, Math.cos(a) * k * 0.85];
-  });
-  b.paint(MAT.fibre, '#5c4a30', 0.1);
-  b.at(lean * 0.9, h * 0.9, 0, () =>
-    b.tube(
-      circle(r * 0.24, 8).map(([x, y]) => [x, 0, y] as P3),
-      0.012,
-      4,
-      { closed: true },
+  const neck = 0.8;
+  b.grid(
+    26,
+    11,
+    (u, v) => {
+      const a = u * Math.PI * 2;
+      // Full below, drawn together by a string, a loose collar above it
+      const body = v < 0.08 ? 0.78 + v * 2.8 : v < 0.5 ? 1 + 0.09 * Math.sin(v * 5) : 1.05 - ((v - 0.5) / (neck - 0.5)) ** 1.8 * 0.77;
+      const k = v <= neck ? body : 0.28 + (v - neck) * 1.9;
+      // Pleats run down from the neck and get lost in the belly, heavy corners sag
+      const pleat = Math.sin(a * 8 + phase) * 0.13 * Math.min(1, Math.max(0, (v - 0.34) / 0.4)) * (v > neck ? 1.4 : 1);
+      const slump = Math.sin(a * 3 + phase * 2) * 0.06 * (1 - v) + Math.sin(a * 2 + v * 5) * 0.035;
+      const q = r * k * (1 + pleat + slump);
+      return [
+        Math.sin(a) * q + lean * v,
+        v * h + (v > neck ? Math.sin(a * 5 + phase) * 0.02 : 0) - 0.02 * v * Math.sin(a + phase),
+        Math.cos(a) * q * 0.86,
+      ];
+    },
+    true,
+  );
+  b.paint(MAT.fibre, '#4e3d26', 0.1);
+  for (let i = 0; i < 3; i++)
+    b.at(lean * neck, h * (neck - 0.02) + i * 0.013, 0, () =>
+      b.tube(
+        circle(r * 0.31, 9).map(([x, y]) => [x, Math.sin(x * 40) * 0.003, y * 0.9] as P3),
+        0.009,
+        4,
+        { closed: true },
+      ),
+    );
+  // Seam down the side
+  b.tube(
+    Array.from(
+      { length: 7 },
+      (_, i): P3 => [r * (1.03 - (i > 4 ? (i - 4) * 0.2 : 0)) + lean * i * 0.11, h * (0.06 + i * 0.105), 0.02 * Math.sin(i * 2)],
     ),
+    0.006,
+    3,
   );
 };
 

@@ -215,14 +215,14 @@ export class Painter {
         c.bezierCurveTo(0.12, 0.14 * open, -0.1, 0.15 * open, -0.23, 0.05);
       };
       almond();
-      c.fillStyle = '#f4ead4';
+      c.fillStyle = '#e0cfae';
       c.fill();
       c.save();
       c.clip();
       const look = (f.look ?? 0) * 0.1 * s;
       c.fillStyle = '#3a1c0e';
       c.beginPath();
-      c.arc(0.015 + look, -0.02, 0.118, 0, Math.PI * 2);
+      c.arc(0.015 + look, -0.015, 0.132, 0, Math.PI * 2);
       c.fill();
       c.fillStyle = '#0c0605';
       c.beginPath();

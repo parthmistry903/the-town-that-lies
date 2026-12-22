@@ -199,7 +199,7 @@ export class Cast {
         arm.rotation.set(-0.35 + up * 0.35, 0, 0);
         arm.position.y = TEA_SHOULDER[1] - 0.12 + up * 0.12;
         const flow = smoothstep(1.2, 1.5, c) * (1 - smoothstep(3.9, 4.2, c));
-        spout.set(-0.025, 0.27, -0.28).applyEuler(arm.rotation).add(arm.position);
+        spout.set(-0.025, 0.06, -0.28).applyEuler(arm.rotation).add(arm.position);
         tea.visible = flow > 0.02;
         tea.position.copy(spout);
         const fall = spout.y - 1.02;
@@ -232,17 +232,17 @@ export class Cast {
     const b = other('b', 'twinB', lampB, 3.1);
     const ta = sit(new Person(same.parts, map, lampA, 'neutral', 5, 'neutral', truth), 'twinA');
     const tb = sit(new Person(same.parts, map, lampB, 'neutral', 5, 'neutral', truth), 'twinB');
-    // One thread of light from heart to heart
+    // One thread of light from paper to paper
     const [ax, ay, az] = CAST.twinA.pos;
     const [bx, , bz] = CAST.twinB.pos;
     const thread = new Mesh(
       limb(
         [
-          [ax - 0.17, ay + 0.5, az],
-          [ax - 0.44, ay + 0.4, (az + bz) / 2],
-          [bx - 0.17, ay + 0.5, bz],
+          [ax - 0.37, ay + 0.42, az],
+          [ax - 0.4, ay + 0.36, (az + bz) / 2],
+          [bx - 0.37, ay + 0.42, bz],
         ],
-        [0.012, 0.009, 0.012],
+        [0.017, 0.015, 0.017],
         0,
         8,
       ),

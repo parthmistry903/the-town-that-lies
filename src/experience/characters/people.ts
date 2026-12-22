@@ -273,11 +273,13 @@ const turban = (r: number, layers: number): BufferGeometry[] => {
 };
 /** The pouring arm turns around its shoulder, so it is separate. Truth: the same arm, one finger up. */
 export const TEA_SHOULDER: P3 = [0.145, 1.07, 0];
+/** A warm, ordinary brown. No face on this street is darker because of what it stands for. */
+const TEA_SKIN = '#9a6542';
 export const teaSeller = (
   scale: number,
 ): Made & { pour: BufferGeometry; one: BufferGeometry; left: BufferGeometry; leftTruth: BufferGeometry } => {
   const p = new Painter(low(TEA), top(TEA), scale);
-  swatches(p, COLOR.skinC, '#c9b48c', COLOR.brass, COLOR.lacquerBlack, GOLD, COLOR.lacquerOrange, '#a83c14', '#cfe0e6');
+  swatches(p, TEA_SKIN, '#c9b48c', COLOR.brass, COLOR.lacquerBlack, GOLD, COLOR.lacquerOrange, '#a83c14', '#cfe0e6');
   // Checked lungi
   p.band(-1, 0.55, '#5b2420');
   for (let i = 0; i < 9; i++) p.band(0.03 + i * 0.058, 0.04 + i * 0.058, i % 3 ? '#c98a3a' : '#e9dcc0');
@@ -290,7 +292,7 @@ export const teaSeller = (
       [0, 1.07],
       [0.6, 1.26],
     ],
-    COLOR.skinC,
+    TEA_SKIN,
     '#7a6746',
     7,
   );
@@ -316,7 +318,7 @@ export const teaSeller = (
       5,
     );
   p.head({
-    skin: COLOR.skinC,
+    skin: TEA_SKIN,
     hair: '#4a4440',
     mouth: 'warm',
     moustache: 'thick',
@@ -356,33 +358,33 @@ export const teaSeller = (
     limb(
       [
         [0, 0, 0],
-        [0.17, 0.0, -0.05],
-        [0.27, 0.09, -0.16],
-        [0.215, 0.215, -0.26],
+        [0.15, -0.12, -0.04],
+        [0.24, -0.1, -0.16],
+        [0.215, 0.0, -0.26],
       ],
       [0.056, 0.048, 0.042, 0.032],
       1,
     ),
-    ...hand([0.2, 0.25, -0.28], 0, 0.95),
-    kettle.clone().rotateZ(0.7).translate(0.11, 0.255, -0.28),
+    ...hand([0.2, 0.04, -0.28], 0, 0.95),
+    kettle.clone().rotateZ(0.7).translate(0.11, 0.045, -0.28),
   ]);
   const one = merge([
     limb(
       [
         [sx, sy, sz],
-        [sx + 0.12, sy - 0.12, -0.05],
-        [sx + 0.13, sy - 0.02, -0.17],
-        [sx + 0.08, sy + 0.16, -0.21],
+        [sx + 0.15, sy - 0.12, -0.03],
+        [sx + 0.2, sy - 0.04, -0.12],
+        [sx + 0.2, sy + 0.12, -0.15],
       ],
       [0.056, 0.048, 0.042, 0.032],
       1,
     ),
-    ...hand([sx + 0.075, sy + 0.2, -0.215], 0, 1.05, [-0.035, 0.0, -0.01]),
+    ...hand([sx + 0.2, sy + 0.16, -0.155], 0, 1.05, [-0.035, 0.0, -0.01]),
     limb(
       [
-        [sx + 0.075, sy + 0.22, -0.215],
-        [sx + 0.072, sy + 0.27, -0.218],
-        [sx + 0.07, sy + 0.325, -0.216],
+        [sx + 0.2, sy + 0.18, -0.155],
+        [sx + 0.2, sy + 0.235, -0.157],
+        [sx + 0.2, sy + 0.29, -0.155],
       ],
       [0.0145, 0.013, 0.011],
       0,
@@ -516,13 +518,24 @@ export const twin = (who: Twin, scale: number): Made => {
       '#5b2015',
       9,
     );
-    p.head({ skin: COLOR.skinB, hair: '#1d1512', mouth: 'calm', moustache: 'thin', hairline: 0.6, brow: 0.14 });
-    // Boat cap
+    p.head({ skin: COLOR.skinB, hair: '#8a837a', mouth: 'calm', moustache: 'thin', hairline: 0.66, parting: true, brow: 0.08 });
+    // The disguise is only a pair of glasses and grey hair. Nothing that marks a faith, a community or a caste.
+    for (const x of [-1, 1]) {
+      head.push(plain(new TorusGeometry(0.27 * SEATED_R, 0.028 * SEATED_R, 6, 22).translate(x * 0.41 * SEATED_R, 0, -1.03 * SEATED_R), 5));
+      head.push(
+        plain(
+          new CylinderGeometry(0.022 * SEATED_R, 0.022 * SEATED_R, 0.95 * SEATED_R, 5)
+            .rotateX(Math.PI / 2)
+            .translate(x * 0.74 * SEATED_R, 0.02 * SEATED_R, -0.52 * SEATED_R),
+          5,
+        ),
+      );
+    }
     head.push(
       plain(
-        new CylinderGeometry(0.8 * SEATED_R, 0.97 * SEATED_R, 0.62 * SEATED_R, 24)
-          .scale(0.86, 1, 1.08)
-          .translate(0, 0.86 * SEATED_R, 0.02 * SEATED_R),
+        new CylinderGeometry(0.024 * SEATED_R, 0.024 * SEATED_R, 0.3 * SEATED_R, 5)
+          .rotateZ(Math.PI / 2)
+          .translate(0, 0.05 * SEATED_R, -1.07 * SEATED_R),
         5,
       ),
     );
@@ -655,7 +668,8 @@ export const postman = (scale: number): Made & { cap: BufferGeometry; empty: Buf
   const p = new Painter(low(POST), top(POST), scale);
   const khaki = '#a27a45';
   const dark = '#6d4c28';
-  swatches(p, COLOR.skinB, khaki, '#5a2f1a', '#1b1412', GOLD, '#8f6835', '#1b1412', dark);
+  // Red band on the cap: post, not police
+  swatches(p, COLOR.skinB, khaki, '#5a2f1a', '#1b1412', GOLD, '#8f6835', '#9c2318', dark);
   p.band(-1, 0.55, '#7f5c31');
   p.shape(
     [

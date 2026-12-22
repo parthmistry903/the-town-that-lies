@@ -198,7 +198,7 @@ const WOOL = {
       float edge = pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.6);
       vec3 upV = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
       vec3 lampV = normalize((viewMatrix * vec4(uLampDir, 0.)).xyz);
-      totalEmissiveRadiance += min(vec3(.5), edge * (vec3(.08, .12, .21) * (.45 + .55 * max(dot(normal, upV), 0.)) + uLampColor * 1.7 * max(dot(normal, lampV) + .5, 0.)));
+      totalEmissiveRadiance += min(vec3(.5), edge * (vec3(.08, .12, .21) * (.45 + .55 * max(dot(normal, upV), 0.)) + uLampColor * 1.0 * max(dot(normal, lampV) + .2, 0.)));
     }`,
 } as const;
 

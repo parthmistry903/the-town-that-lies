@@ -20,6 +20,8 @@ const showReady = (): void => {
 };
 
 export const title = {
+  /** 0 the name lies .. 1 it is true. The street behind the words follows it. */
+  truth: 0,
   /** 0..1 while the street loads. */
   progress(p: number): void {
     progress = Math.max(progress, p);
@@ -116,6 +118,7 @@ export const mountTitle = (): void => {
       const cycle = ((now - born) % 7000) / 7000;
       const full = pointer ? still > 0.35 && over : calm || (cycle > 0.24 && cycle < 0.7);
       grown += ((full ? 1 : 0) - grown) * (calm ? 1 : 1 - Math.exp(-(full ? 7 : 9) * dt));
+      title.truth = grown;
       const small = Math.min(200, Math.max(104, innerWidth * 0.13)) * (pointer ? 1 : 0);
       page.style.setProperty('--r', `${(small + grown * Math.hypot(box.width, box.height)).toFixed(0)}px`);
       const k = calm && !pointer ? 1 : 1 - Math.exp(-(pointer ? 13 : 5) * dt);

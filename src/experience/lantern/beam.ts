@@ -125,7 +125,7 @@ export class Beam {
     this.glow.position.copy(this.flame).addScaledVector(this.dir, 0.55 * pose.raise);
     this.glow.position.y = lerp(this.flame.y, this.lift + 1.15, pose.raise);
     // Inside the last house the room has its own warm light. The lantern is not needed any more.
-    this.glow.intensity = lerp(3.6, 6 + 13 * this.soft, pose.raise) * (1 - 0.85 * smoothstep(0.05, 0.45, this.lift));
+    this.glow.intensity = lerp(3.6, 7 + 24 * this.soft, pose.raise) * (1 - 0.85 * smoothstep(0.05, 0.45, this.lift));
   }
 
   setRaise(raise: number): void {

@@ -325,6 +325,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     if (progress.get().phase === 'intro' || progress.get().phase === 'play') return;
     setPhase('intro');
     rig.script.k = 0;
+    hold = null;
     rig.cut();
     intro.start(world, settings.get().calm || session?.getItem('town.seen') === '1', (z) => sound.lampFront(z));
     sound.start();
@@ -423,6 +424,8 @@ export const createExperience: CreateExperience = async (ctx, world) => {
         rig.script.pos.set(...shot.pos);
         rig.script.target.set(...shot.target);
         rig.script.fov = shot.fov;
+        // The words and the street change together: when the name turns true, the lantern goes up and the sign turns.
+        hold = { on: title.truth > 0.4, aim: 'sign' };
       }
       if (phase === 'intro' && intro.update(f.dt, world, rig)) takeControl();
 

@@ -15,7 +15,6 @@ import {
 import type { PlayerPose } from '../../shared/api.ts';
 import { angleDelta, clamp, damp, lerp, smoothstep } from '../../shared/math.ts';
 import { applyReveal } from '../../shared/reveal.ts';
-import { COLOR } from '../../shared/tokens.ts';
 import { blob } from './blob.ts';
 import { type LampUniforms, lampUniforms, lit, NOISE } from './lit.ts';
 
@@ -160,6 +159,9 @@ const WOOL = {
     }`,
 } as const;
 
+/** The staff bends over to the side, so the lantern hangs beside it and can be seen from behind. */
+const CROOK = 0.17;
+
 const a3 = new Vector3();
 const b3 = new Vector3();
 const UP = new Vector3(0, 1, 0);
@@ -187,7 +189,7 @@ export class Visitor {
       transformed += uDrag * low * low;
       // The raised arm lifts the cloth with it
       float pull = smoothstep(.1, .3, position.x) * smoothstep(.12, .7, position.y) * (1. - smoothstep(.82, .93, position.y));
-      transformed += vec3(.055, .12, -.05) * pull * uLift;
+      transformed += vec3(.035, .07, -.05) * pull * uLift;
       transformed.xz *= 1. + uBreath * smoothstep(.35, .75, position.y) * (1. - smoothstep(.8, .95, position.y));
       float ha = uHood * smoothstep(.84, 1., position.y);
       float hc = cos(ha), hs = sin(ha);
@@ -231,20 +233,22 @@ export class Visitor {
         [-0.014, 0.62, -0.008],
         [0.02, 0.95, 0.014],
         [0.006, 1.24, 0.03],
-        [0.004, 1.38, 0.022],
-        [0, 1.43, -0.028],
-        [0, 1.405, -0.07],
+        [0.012, 1.4, 0.022],
+        [0.075, 1.462, 0.004],
+        [0.135, 1.452, -0.012],
+        [CROOK, 1.405, -0.02],
       ].map(([x, y, z]) => new Vector3(x, y, z)),
     );
     this.staff = new Mesh(new TubeGeometry(curve, 40, 0.0155, 7), bare);
     this.staff.castShadow = true;
 
     const cuff = applyReveal(
-      lit(new MeshStandardMaterial({ color: '#a08c74', roughness: 0.96, side: DoubleSide }), this.lamp, {
+      lit(new MeshStandardMaterial({ color: '#b09a80', roughness: 0.96, side: DoubleSide }), this.lamp, {
         head: NOISE,
         color:
           'diffuseColor.rgb *= (.55 + .6 * ltNoise(vec2(vSkin.x * 16., vSkin.y * 3.))) * (gl_FrontFacing ? 1. : .12);\n          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .035, .024), smoothstep(.012, .008, abs(vObj.y - .93)) + smoothstep(.012, .008, abs(vObj.y - .87)));',
-        wrap: 0.1,
+        emissive: WOOL.rim,
+        wrap: 0.16,
       }),
       'neutral',
       0.1,
@@ -252,7 +256,7 @@ export class Visitor {
     // From the shoulder (origin) along +Y, one metre long; stretched to the hand every frame.
     this.sleeve = new Mesh(new CylinderGeometry(0.062, 0.135, 1, 18, 8, true).translate(0, 0.5, 0), cuff);
     this.sleeve.castShadow = true;
-    const skin = applyReveal(lit(new MeshStandardMaterial({ color: COLOR.skinB, roughness: 0.6 }), this.lamp), 'neutral', 0.1);
+    const skin = applyReveal(lit(new MeshStandardMaterial({ color: '#c08a60', roughness: 0.6 }), this.lamp, { wrap: 0.3 }), 'neutral', 0.1);
     this.hand = new Mesh(new SphereGeometry(0.041, 12, 10).scale(1, 1.3, 1), skin);
     // Heels under the hem
     for (const x of [-1, 1]) {
@@ -302,12 +306,12 @@ export class Visitor {
 
     // The staff ends right above the flame. Its foot trails behind when low and lifts when raised.
     const tip = this.tip.set(flame.x, flame.y + hang, flame.z);
-    const foot = a3.set(lerp(0.27, 0.31, pose.raise), 0, lerp(0.62, 0.12, pose.raise));
+    const foot = a3.set(lerp(0.17, 0.13, pose.raise), 0, lerp(0.6, 0.14, pose.raise));
     // Keep the length: find the height of the foot.
-    const flat = (tip.x - foot.x) ** 2 + (tip.z + 0.07 - foot.z) ** 2;
+    const flat = (tip.x - CROOK - foot.x) ** 2 + (tip.z + 0.02 - foot.z) ** 2;
     foot.y = tip.y - Math.sqrt(Math.max(0.2, 1.405 ** 2 - flat));
     this.staff.position.copy(foot);
-    b3.set(tip.x, tip.y, tip.z + 0.07)
+    b3.set(tip.x - CROOK, tip.y, tip.z + 0.02)
       .sub(foot)
       .normalize();
     this.staff.quaternion.setFromUnitVectors(UP, b3);

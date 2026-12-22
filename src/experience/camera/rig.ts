@@ -29,7 +29,7 @@ export const shotFor = (id: PlaceId, aspect: number): Shot => {
 /** Behind the title: the visitor whole and clear, the words beside or above. */
 export const TITLE_SHOT: Readonly<Record<'wide' | 'tall', Shot>> = {
   wide: { pos: [-1.6, 1.4, 5.5], target: [-1.62, 1.72, -5], fov: 44 },
-  tall: { pos: [0.1, 2.35, 8.4], target: [0, 2.15, -5], fov: 46 },
+  tall: { pos: [0.1, 2.35, 8.4], target: [0, 2.5, -5], fov: 46 },
 };
 
 /** Always looking north. Between places the camera follows, at a place it drifts into the composed picture. Returns the lens. */

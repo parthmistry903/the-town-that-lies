@@ -1,0 +1,92 @@
+import type { LampLight } from '../shared/api.ts';
+import type { V3 } from '../shared/layout.ts';
+
+/** arm = enamel shade on an iron arm, bulb = bare bulb on a wire, glow = light without a lamp to see (a window, a stove). */
+export type LampKind = 'arm' | 'bulb' | 'glow';
+export interface Lamp {
+  id: string;
+  pos: V3;
+  kind: LampKind;
+  /** Linear RGB. */
+  color: V3;
+  /** Light at one metre. */
+  power: number;
+  /** For arms: the direction from the wall to the lamp, on the ground plane. */
+  out?: readonly [x: number, z: number];
+}
+
+const WARM: V3 = [1, 0.451, 0.107]; // #FFB35C
+const DEEP: V3 = [1, 0.254, 0.042]; // #FF8A3A
+const PANE: V3 = [1, 0.565, 0.195]; // #FFC67A
+const E = [1, 0] as const;
+const W = [-1, 0] as const;
+const S = [0, 1] as const;
+
+/** Every light source of the street, once. The bake, the glow and lightAt() all read this list. */
+export const LAMPS: readonly Lamp[] = [
+  { id: 'gateL', pos: [-1.75, 3.3, -4.2], kind: 'arm', color: WARM, power: 7, out: S },
+  { id: 'gateR', pos: [1.75, 3.3, -4.2], kind: 'arm', color: WARM, power: 7, out: S },
+  { id: 'w1', pos: [-1.85, 3.3, -9.2], kind: 'arm', color: WARM, power: 7, out: E },
+  { id: 'e2', pos: [1.85, 3.3, -15.8], kind: 'arm', color: WARM, power: 7, out: W },
+  { id: 'house', pos: [3.35, 3.05, -24.5], kind: 'bulb', color: WARM, power: 9 },
+  { id: 'houseBalconyA', pos: [3.1, 4.75, -22.7], kind: 'glow', color: PANE, power: 3.5 },
+  { id: 'houseBalconyB', pos: [3.1, 4.75, -26.3], kind: 'glow', color: PANE, power: 3.5 },
+  { id: 'teaCorner', pos: [-1.85, 3.4, -29.7], kind: 'arm', color: WARM, power: 5, out: E },
+  { id: 'tea', pos: [-2.35, 2.2, -33.1], kind: 'bulb', color: WARM, power: 5 },
+  { id: 'stove', pos: [-2.9, 0.9, -34.6], kind: 'glow', color: DEEP, power: 2 },
+  { id: 'e5', pos: [1.85, 3.4, -38.2], kind: 'arm', color: WARM, power: 6, out: W },
+  { id: 'officeRoom', pos: [-4.6, 2.3, -41.0], kind: 'glow', color: PANE, power: 8 },
+  { id: 'bench', pos: [1.85, 3.2, -44.5], kind: 'arm', color: WARM, power: 7, out: W },
+  { id: 'w6', pos: [-1.85, 4.65, -49.6], kind: 'arm', color: WARM, power: 5, out: E },
+  { id: 'c1', pos: [-8.0, 3.5, -58.0], kind: 'arm', color: WARM, power: 9, out: E },
+  { id: 'c3', pos: [8.0, 3.5, -57.6], kind: 'arm', color: WARM, power: 9, out: W },
+  { id: 'c2', pos: [-8.0, 3.5, -65.6], kind: 'arm', color: WARM, power: 9, out: E },
+  { id: 'c4', pos: [8.0, 3.5, -64.2], kind: 'arm', color: WARM, power: 8, out: W },
+  { id: 'cn', pos: [-5.4, 3.4, -69.1], kind: 'arm', color: WARM, power: 7, out: S },
+  { id: 'post', pos: [6.0, 3.3, -69.1], kind: 'arm', color: WARM, power: 9, out: S },
+  { id: 'last', pos: [-1.5, 3.1, -76.5], kind: 'arm', color: DEEP, power: 2, out: E },
+  { id: 'door', pos: [0, 3.35, -95.35], kind: 'arm', color: WARM, power: 9, out: S },
+];
+
+export const LAMP_REACH = 10;
+
+/** Smooth light left over at a distance: 1 at one metre, 0 at LAMP_REACH. */
+export const lampFalloff = (d2: number): number => {
+  const window = Math.max(0, 1 - (d2 / (LAMP_REACH * LAMP_REACH)) ** 2);
+  return (window * window) / (d2 + 0.15);
+};
+
+/** Scratch objects, so that asking for light every frame leaves no garbage. Copy what you want to keep. */
+const color: [number, number, number] = [0, 0, 0];
+const dir: [number, number, number] = [0, 1, 0];
+const result: LampLight = { color, dir };
+
+/** Warm light at a point, from every lamp that is already lit. gain(z) is 0 for a dark lamp and 1 for a lit one. */
+export const lampLightAt = (x: number, y: number, z: number, gain: (lampZ: number) => number): LampLight => {
+  color[0] = color[1] = color[2] = 0;
+  dir[0] = dir[2] = 0;
+  dir[1] = 1;
+  let best = 0;
+  for (const lamp of LAMPS) {
+    const dx = lamp.pos[0] - x;
+    const dy = lamp.pos[1] - y;
+    const dz = lamp.pos[2] - z;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 >= LAMP_REACH * LAMP_REACH) continue;
+    const light = lamp.power * lampFalloff(d2) * gain(lamp.pos[2]);
+    color[0] += lamp.color[0] * light;
+    color[1] += lamp.color[1] * light;
+    color[2] += lamp.color[2] * light;
+    if (light > best) {
+      best = light;
+      const d = Math.sqrt(d2) || 1;
+      dir[0] = dx / d;
+      dir[1] = dy / d;
+      dir[2] = dz / d;
+    }
+  }
+  return result;
+};
+
+/** A lamp wakes up over four metres of the sweep. */
+export const lampGain = (lampZ: number, front: number): number => Math.min(1, Math.max(0, (lampZ - front) / 4));

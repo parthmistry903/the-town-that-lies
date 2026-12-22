@@ -1,4 +1,4 @@
-import { BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
+import { BufferGeometry, Float32BufferAttribute, type Material, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three';
 import type { V3 } from '../../shared/layout.ts';
 import { applyReveal, markMesh, type RevealMode } from '../../shared/reveal.ts';
 import { LAMP_REACH, LAMPS, lampFalloff } from '../lamps.ts';
@@ -82,7 +82,12 @@ export const signMaterial = (atlas: Atlas, mode: RevealMode, force?: { value: nu
 };
 
 /** Joins boards of one mode into one mesh. */
-export const signMesh = (atlas: Atlas, boards: readonly Board[], mode: RevealMode, material = signMaterial(atlas, mode)): Mesh => {
+export const signMesh = (
+  atlas: Atlas,
+  boards: readonly Board[],
+  mode: RevealMode,
+  material: Material = signMaterial(atlas, mode),
+): Mesh => {
   const position: number[] = [];
   const normal: number[] = [];
   const uv: number[] = [];

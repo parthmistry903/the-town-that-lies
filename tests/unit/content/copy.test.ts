@@ -32,7 +32,7 @@ describe('the words', () => {
     expect(holes(copy.ROOM.share)).toEqual(['n', 'total']);
   });
   it('have no unknown placeholder anywhere', () => {
-    const known = ['triangles', 'kb', 'domain', 'n', 'total', 'time', 'percent', 'place'];
+    const known = ['triangles', 'kb', 'domain', 'n', 'total', 'time', 'percent', 'place', 'places'];
     for (const text of strings(copy)) for (const hole of holes(text)) expect(known, text).toContain(hole);
   });
   it('stay calm: no exclamation marks, no long dashes', () => {

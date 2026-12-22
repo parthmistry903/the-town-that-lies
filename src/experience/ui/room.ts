@@ -1,6 +1,6 @@
-import { ROOM } from '../../content/copy.ts';
+import { MENU, PLACES, ROOM } from '../../content/copy.ts';
 import { FACTS, type FactId, LIMITS, LINKS } from '../../content/facts.ts';
-import { LIE_COUNT, type LieId } from '../../shared/ids.ts';
+import { LIE_COUNT, LIE_IDS, LIE_PLACE, type LieId } from '../../shared/ids.ts';
 import { el, fill, minutes } from './dom.ts';
 
 /** The last room: everything a recruiter needs, on one page. No three.js, so /#room works without the town. */
@@ -26,6 +26,14 @@ const links = (list: readonly (readonly [string, string])[]): HTMLElement =>
     {},
     ...list.map(([label, href]) => el('a', { href, ...(href.startsWith('http') ? { target: '_blank', rel: 'noopener' } : {}) }, label)),
   );
+
+/** Where something is still hidden, in walking order. */
+const hiding = (found: readonly LieId[]): string => {
+  const places = new Set(
+    LIE_IDS.filter((id) => !found.includes(id)).map((id) => (LIE_PLACE[id] ? PLACES[LIE_PLACE[id]] : MENU.moonHint).toLowerCase()),
+  );
+  return [...places].join(', ');
+};
 
 const others = async (): Promise<string | null> => {
   try {
@@ -98,6 +106,7 @@ export class Room {
         fill(ROOM.visit, { n, total: LIE_COUNT, time: minutes(seconds) }),
         n === LIE_COUNT && ` ${fill(ROOM.allFound, { total: LIE_COUNT })}`,
       ),
+      n < LIE_COUNT && el('p', {}, fill(ROOM.missing, { places: hiding(found) })),
       crowd,
       el('p.copy', {}, copyButton, said),
     );
@@ -160,6 +169,12 @@ export class Room {
       ),
     );
     this.root.addEventListener('keydown', (e) => e.key === 'Escape' && this.close());
+    // The hand is still scrolling from the walk through the door. The page must start at its beginning.
+    this.root.style.overflow = 'hidden';
+    const page = this.root;
+    setTimeout(() => {
+      page.style.overflow = '';
+    }, 900);
     document.body.append(this.root);
     title.focus({ preventScroll: true });
   }

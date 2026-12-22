@@ -17,8 +17,8 @@ import type { World } from '../../shared/api.ts';
 import { clamp, damp, mulberry32, smoothstep } from '../../shared/math.ts';
 import { applyReveal } from '../../shared/reveal.ts';
 
-/** The bird tower of the square. Pigeons sit on its rim and on the ground around it. */
-const TOWER = { x: -3.6, z: -61, rim: 1.12, height: 4.06 } as const;
+/** The bird tower of the square (numbers from src/world/places/square.ts). Pigeons sit on the ledge under the arches and on the ground around it. */
+const TOWER = { x: -3.6, z: -61, rim: 0.8, height: 3.18 } as const;
 const COUNT = 12;
 const ON_GROUND = 4;
 const GREY = new Color('#6d7480');
@@ -97,6 +97,16 @@ export class Pigeons {
             transformed.y += mix(-.02, out1 * sin(beat), aSpread);
             transformed.z = position.z * mix(1.35, 1., aSpread) + mix(.02, 0., aSpread);
           }`,
+        );
+    };
+    const vertexOnly = material.onBeforeCompile;
+    material.onBeforeCompile = (s, r) => {
+      vertexOnly.call(material, s, r);
+      s.fragmentShader = s.fragmentShader
+        // The street's lamps are baked, so this light arrives through the instance colour.
+        .replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (.3 + .5 * max(dot(normal, (viewMatrix * vec4(.35, .85, .4, 0.)).xyz), 0.));',
         );
     };
     material.customProgramCacheKey = () => 'pigeon';

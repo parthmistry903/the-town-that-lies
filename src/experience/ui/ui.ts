@@ -137,7 +137,8 @@ export class TownUi {
   }
 
   found(id: LieId): void {
-    this.captions.say(REVEALED[id], 'found');
+    // After the very first find, the hint how to walk must come soon.
+    this.captions.say(REVEALED[id], 'found', id === 'sign' ? 2.8 : undefined);
     this.recount(true);
     this.coming = { id, wait: NOTE_DELAY };
   }

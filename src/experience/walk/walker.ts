@@ -14,7 +14,7 @@ export const WALK_FEEL = {
   lead: 7,
   stopZone: 0.8,
   /** A stand with something hidden holds the walk this long after arriving. */
-  linger: 1.1,
+  linger: 0.85,
   rejoin: 1.1,
   strideWalk: 0.62,
   strideRun: 0.85,

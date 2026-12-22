@@ -48,23 +48,23 @@ describe('keys', () => {
 });
 
 describe('the wheel', () => {
-  it('walks 0.9 m for 100 pixels, softly', () => {
+  it('walks 1.15 m for 100 pixels, softly', () => {
     core.wheel(100, 0);
     const first = run(16);
-    expect(first).toBeLessThan(0.45);
-    expect(first + run(120)).toBeGreaterThan(0.85);
+    expect(first).toBeLessThan(0.6);
+    expect(first + run(120)).toBeGreaterThan(1.1);
     run(500);
     expect(run(100)).toBe(0);
   });
   it('understands lines and pages', () => {
     core.wheel(3, 1);
-    expect(run(600)).toBeCloseTo(99 * 0.009, 1);
+    expect(run(600)).toBeCloseTo(99 * INPUT.metresPerWheelPixel, 1);
     core.wheel(1, 2);
-    expect(run(600)).toBeCloseTo(INPUT.wheelMaxPerFrame * 0.009, 1);
+    expect(run(600)).toBeCloseTo(INPUT.wheelMaxPerFrame * INPUT.metresPerWheelPixel, 1);
   });
   it('never takes more than its limit in one frame', () => {
     core.wheel(-5000, 0);
-    expect(run(900)).toBeCloseTo(-INPUT.wheelMaxPerFrame * 0.009, 1);
+    expect(run(900)).toBeCloseTo(-INPUT.wheelMaxPerFrame * INPUT.metresPerWheelPixel, 1);
   });
 });
 

@@ -133,7 +133,7 @@ describe('arriving', () => {
       w.update(DT, want({ along: 0.08 }), 0, null);
       if (Math.hypot(w.pose.x - STAND.house[0], w.pose.z - STAND.house[1]) < 0.3) still++;
     }
-    expect(still / 60).toBeGreaterThan(1);
+    expect(still / 60).toBeGreaterThan(0.8);
     expect(still / 60).toBeLessThan(2);
     expect(w.pose.z).toBeLessThan(-32);
   });

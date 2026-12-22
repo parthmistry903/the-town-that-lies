@@ -14,6 +14,14 @@ export const BALCONY_STRING = Array.from({ length: 3 }, (_, i) => {
   return hang([3.28, 5.42, z], [3.28, 5.42, z - 1.633], 0.17, 6);
 });
 
+/** A wall somebody repaints every year. */
+export const kept = (b: MeshBuilder, o: F.WallOptions): void => {
+  b.sway(() => 1);
+  F.wall(b, { ...o, foot: 0 });
+  b.sway(null);
+  if (o.foot) F.foot(b, o);
+};
+
 /** The best-looking house in the street, and the only one that is cared for. */
 export const houseForSale = (b: MeshBuilder): void => {
   const l = lot('HOUSE');
@@ -24,7 +32,7 @@ export const houseForSale = (b: MeshBuilder): void => {
   const g = 3.52;
   onFront(b, l, () => {
     const windows = [-22.45, -26.55].map((z) => ({ x: x(z), y: 1.32, w: 1.0, h: 1.2 }));
-    F.wall(b, {
+    kept(b, {
       w,
       h: g,
       color: PLASTER.turmeric,
@@ -53,7 +61,7 @@ export const houseForSale = (b: MeshBuilder): void => {
     const f1 = 2.42;
     b.at(0, g + 0.04, 0, () => {
       const doors = [-22.9, -24.5, -26.1].map((z) => ({ x: x(z), y: 0.24, w: 0.95, h: 1.72 }));
-      F.wall(b, { w, h: f1, color: PLASTER.turmeric, openings: doors, foot: 0, sides: l.depth, bulge: 0.015 });
+      kept(b, { w, h: f1, color: PLASTER.turmeric, openings: doors, foot: 0, sides: l.depth, bulge: 0.015 });
       doors.forEach((o, i) => {
         b.at(o.x, o.y, 0, () => F.shutters(b, { w: o.w, h: o.h, color: red, open: i === 1 ? 1.6 : 0.95, lit: true, sill: false }));
       });
@@ -65,7 +73,7 @@ export const houseForSale = (b: MeshBuilder): void => {
     const f2 = l.height - y2;
     b.at(0, y2, 0, () => {
       const row = [-21.6, -23.5, -25.5, -27.4].map((z) => ({ x: x(z), y: 0.62, w: 0.85, h: 0.78 }));
-      F.wall(b, { w, h: f2, color: PLASTER.turmeric, openings: row, foot: 0, sides: l.depth, bulge: 0.01 });
+      kept(b, { w, h: f2, color: PLASTER.turmeric, openings: row, foot: 0, sides: l.depth, bulge: 0.01 });
       row.forEach((o, i) => {
         b.at(o.x, o.y, 0, () => {
           F.shutters(b, { w: o.w, h: o.h, color: red, open: 0.95, lit: i === 1, slats: 6 });

@@ -28,9 +28,10 @@ const holder = new Object3D();
 export const signMaterial = (atlas: Atlas, mode: RevealMode): MeshStandardMaterial => {
   const m = new MeshStandardMaterial({ map: atlas.texture, roughness: mode === 'truth' ? 0.5 : 0.72 });
   if (mode === 'truth') {
+    m.color.set('#555555');
     m.emissive.set('#ffffff');
     m.emissiveMap = atlas.texture;
-    m.emissiveIntensity = 0.95;
+    m.emissiveIntensity = 0.78;
   }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uLampFront: townUniforms.uLampFront, uLampGain: townUniforms.uLampGain });

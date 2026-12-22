@@ -11,7 +11,6 @@ import {
   ShaderMaterial,
   SphereGeometry,
 } from 'three';
-import { NO_MIRROR_LAYER } from '../../engine/mirror.ts';
 import type { V3 } from '../../shared/layout.ts';
 import { COLOR } from '../../shared/tokens.ts';
 import { LAMPS } from '../lamps.ts';
@@ -74,11 +73,11 @@ export const createGlow = (bulbs: readonly Bulb[]): Mesh[] => {
           float dist = -c.z;
           // A little towards the eye, so the wall behind the lamp does not cut the halo in half
           c.xyz *= 1. - min(.35, aAt.w * .3) / max(dist, .5);
-          float grow = 1. + aFar * dist * .02;
+          float grow = 1. + dist * mix(.012, .022, aFar);
           c.xy += position.xy * aAt.w * grow;
           vQ = position.xy;
           float on = clamp((aAt.z - uLampFront) / 4., 0., 1.);
-          float fog = exp(-pow(dist * .018, 2.));
+          float fog = exp(-pow(dist * .011, 2.));
           vPower = on * mix(fog, 1., aFar) * smoothstep(.4, 2., dist);
           gl_Position = projectionMatrix * c;
         }`,
@@ -92,7 +91,6 @@ export const createGlow = (bulbs: readonly Bulb[]): Mesh[] => {
     }),
   );
   halo.frustumCulled = false;
-  halo.layers.set(NO_MIRROR_LAYER);
   halo.renderOrder = 20;
   return [glass, halo];
 };

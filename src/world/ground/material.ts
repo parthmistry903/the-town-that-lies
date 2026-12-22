@@ -110,17 +110,18 @@ export const GROUND_LIGHT = /* glsl */ `
   float ndv = clamp(dot(gNormal, V), 0., 1.);
   float fresnel = mix(.045, 1., pow(1. - ndv, 5.));
   // Wet stone mirrors more than dry stone, and everything mirrors more at a flat angle
-  float strength = mix(fresnel * .75 + .075, fresnel * .9 + .13, gWet) * (1. - gJoint * .8 * (1. - gWet));
+  float strength = mix(fresnel * .95 + .11, fresnel * .95 + .14, gWet) * (1. - gJoint * .8 * (1. - gWet));
   vec3 refl = vec3(0.);
 #if TOWN_DETAIL > 1
   vec4 mp = uMirrorMat * vec4(vRevealPos.x, 0., vRevealPos.z, 1.);
   vec2 muv = mp.xy / mp.w;
   vec2 bend = gNormal.xz * mix(.16, .55, gWet) / max(1., mp.w * .16);
-  float lod = mix(4.6 * smoothstep(.05, .5, gRough) + 1.6, .2, gWet);
-  float reach = mix(.02, .001, gWet) * (1. + 4. * gRough);
+  float lod = mix(3.4 * smoothstep(.05, .5, gRough) + 1.4, .2, gWet);
+  // Rough wet stone draws every lamp out into a long streak towards you
+  float reach = mix(.034, .001, gWet) * (1. + 2.4 * gRough);
   float total = 0.;
   for (int i = -2; i <= 2; i++) {
-    float w = exp(-float(i * i) * .35);
+    float w = exp(-float(i * i) * .22);
     refl += textureLod(tMirror, clamp(muv + bend + vec2(0., float(i) * reach), .002, .998), lod).rgb * w;
     total += w;
   }

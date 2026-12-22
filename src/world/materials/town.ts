@@ -57,6 +57,7 @@ varying vec3 vLampDir;
 varying vec3 vWN;
 flat varying float vMatId;
 flat varying float vAxis;
+flat varying float vCare;
 vec3 townDir(float packed) {
   float n = packed + 32768.;
   float hi = floor(n / 256.);
@@ -72,6 +73,9 @@ export const TOWN_VERTEX = /* glsl */ `
   vAxis = mod(code, 3.);
   float sway = floor(code / 3.) / 41.;
   vec3 home = (modelMatrix * vec4(position, 1.)).xyz;
+  // Plaster does not move in the wind. There the same number says how well the house is kept.
+  vCare = sway;
+  if (aColor.a < .02) sway = 0.;
 #ifdef TOWN_RATTLE
   // One short jolt that runs along the chain
   float jolt = uRattle < 0. ? 0. : exp(-pow((uRattle - sway * .4) * 9., 2.));
@@ -102,6 +106,7 @@ varying vec3 vLampDir;
 varying vec3 vWN;
 flat varying float vMatId;
 flat varying float vAxis;
+flat varying float vCare;
 float tRough, tMetal, tHeight, tGlow, tBump;
 
 vec2 townPlane(vec3 p, vec3 n) {
@@ -142,12 +147,12 @@ void townSurface(vec3 p, inout vec3 col) {
     col *= mix(.62, 1.12, stain * .55 + mid * .45) * mix(.93, 1.05, d.r);
 #if TOWN_DETAIL > 2
     float run = texture2D(tDetail, vec2(q.x * .9, q.y * .045 + .4)).r;
-    col *= mix(1., .74, smoothstep(.5, .85, run) * smoothstep(.5, 3.5, p.y) * .8);
+    col *= mix(1., .74, smoothstep(.5, .85, run) * smoothstep(.5, 3.5, p.y) * mix(.8, .3, vCare));
 #endif
     float worn = smoothstep(.95, .25, p.y + (mid - .5) * 1.5 + (d.r - .5) * .35);
     float where = texture2D(tDetail, q * .061 + .7).a;
     float chip = smoothstep(.8, .85, mid * .6 + d.b * .12 + where * .34 - smoothstep(1.2, 5., p.y) * .05) * .9;
-    float bare = max(worn * .85, chip);
+    float bare = max(worn * .85, chip) * (1. - vCare);
     vec2 brick = vec2(q.x / .23 + step(.5, fract(q.y / .15)) * .5, q.y / .075);
     vec2 bf = abs(fract(brick) - .5);
     float joint = max(smoothstep(.42, .47, bf.x), smoothstep(.36, .46, bf.y));
@@ -194,7 +199,9 @@ void townSurface(vec3 p, inout vec3 col) {
     col *= mix(.78, 1.1, mid) * (1. + weave * .25);
     tRough = .95; tHeight = weave * .0009;
   } else if (m == 8) {
-    tGlow = mix(.72, 1.12, d.r * .3 + stain * .7);
+    // A curtain in front of a lit room: folds, brighter below, darker where they overlap
+    float fold = sin(q.x * 31. + sin(q.x * 9.) * 2. + sin(q.y * 3.) * .4);
+    tGlow = mix(.5, 1.1, stain) * (.8 + .2 * fold) * mix(.9, 1.06, d.r);
     tRough = .4; tBump = 0.;
   } else if (m == 9) {
     col *= mix(.86, 1.04, mid) * mix(.95, 1.03, d.r);
@@ -225,7 +232,7 @@ export const TOWN_LIGHT = /* glsl */ `
   reflectedLight.indirectSpecular += diffuseColor.rgb * tMetal * (lamp * .45 + vec3(.012, .017, .03)) * shade;
   vec3 moonV = normalize((viewMatrix * vec4(uMoonDir, 0.)).xyz);
   float moonNL = saturate(dot(flatV, moonV)) * shade * shade;
-  vec3 moon = vec3(.13, .2, .42) * moonNL;
+  vec3 moon = vec3(.15, .2, .34) * moonNL;
   reflectedLight.indirectDiffuse += material.diffuseContribution * moon * .35;
   reflectedLight.indirectSpecular += moon * min(BRDF_GGX(moonV, geometryViewDir, flatV, material), vec3(1.2));
 }
@@ -262,7 +269,7 @@ export const townMaterial = (mode: RevealMode, tier: Tier, rattle = false): Mesh
       )
       .replace(
         '#include <emissivemap_fragment>',
-        'totalEmissiveRadiance += vCol * tGlow * step(7.5, vMatId) * step(vMatId, 8.5) * 1.5;\n#include <emissivemap_fragment>',
+        'totalEmissiveRadiance += vCol * tGlow * step(7.5, vMatId) * step(vMatId, 8.5) * 1.25;\n#include <emissivemap_fragment>',
       )
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${TOWN_LIGHT}`)
       .replace('#include <opaque_fragment>', SAFE_OUT);

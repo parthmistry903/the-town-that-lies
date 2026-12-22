@@ -94,29 +94,35 @@ export const wall = (b: MeshBuilder, o: WallOptions): void => {
     b.plane([w / 2, y0, 0], [0, 0, -sides], [0, h, 0], 1.1);
     b.plane([-w / 2, y0, -sides], [0, 0, sides], [0, h, 0], 1.1);
   }
-  if (foot > 0) {
-    b.paint(MAT.stone, COLOR.stone, 0.12);
-    const doors = openings.filter((p) => p.y < y0 + foot).sort((p, q) => p.x - q.x);
-    let from = -w / 2;
-    for (const p of [...doors, { x: w / 2 + 1, w: 2 }]) {
-      const to = Math.min(w / 2, p.x - p.w / 2);
-      if (to - from > 0.05)
-        b.at((from + to) / 2, y0, 0, () => {
-          b.moulding(
-            [
-              [0.07, 0],
-              [0.07, foot - 0.09],
-              [0.1, foot - 0.07],
-              [0.1, foot - 0.02],
-              [0.02, foot + 0.02],
-            ],
-            to - from,
-          );
-        });
-      from = p.x + p.w / 2;
-    }
+  if (foot > 0) stoneFoot(b, o);
+};
+
+/** The stone band at the bottom of a wall, with gaps for the doors. */
+const stoneFoot = (b: MeshBuilder, o: WallOptions): void => {
+  const { w, openings = [], foot = 0.6, y0 = 0 } = o;
+  b.paint(MAT.stone, COLOR.stone, 0.12);
+  const doors = openings.filter((p) => p.y < y0 + foot).sort((p, q) => p.x - q.x);
+  let from = -w / 2;
+  for (const p of [...doors, { x: w / 2 + 1, w: 2 }]) {
+    const to = Math.min(w / 2, p.x - p.w / 2);
+    if (to - from > 0.05)
+      b.at((from + to) / 2, y0, 0, () => {
+        b.moulding(
+          [
+            [0.07, 0],
+            [0.07, foot - 0.09],
+            [0.1, foot - 0.07],
+            [0.1, foot - 0.02],
+            [0.02, foot + 0.02],
+          ],
+          to - from,
+        );
+      });
+    from = p.x + p.w / 2;
   }
 };
+
+export { stoneFoot as foot };
 
 /** The raised step in front of a house, with two smaller steps down to the lane. */
 export const otla = (b: MeshBuilder, o: { w: number; h?: number; d?: number; door?: number; color?: string }): void => {
@@ -456,7 +462,7 @@ export interface ShutterOptions {
 
 /** A window: frame, lit or dark pane set back, two slatted leaves. Bottom middle at the origin. */
 export const shutters = (b: MeshBuilder, o: ShutterOptions): void => {
-  const { w, h, color = COLOR.woodRed, open = 0.55, lit = true, glow = COLOR.window, slats = 9, sill = true } = o;
+  const { w, h, color = COLOR.woodRed, open = 0.55, lit = true, glow = '#FFB45E', slats = 9, sill = true } = o;
   const depth = -0.2;
   if (lit) {
     b.paint(MAT.glow, glow, 0.05);

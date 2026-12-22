@@ -247,6 +247,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     cast.update(dt, t, pose.x, pose.z, camera.position.x, camera.position.z);
     marks.update(t);
     pigeons.update(dt, t, pose.x, pose.z);
+    lantern.reach = lantern.reach + (beam.far - lantern.reach) * (dt > 0 ? 1 - Math.exp(-8 * dt) : 1);
     lantern.update(dt, t, hook, beam.flame, beam.dir, pose.raise, sense, settings.get().calm);
   };
 

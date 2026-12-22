@@ -65,7 +65,7 @@ export class Beam {
   private linear = 0;
   private alone = 0;
   /** How far away the lit thing is. Close to a face the light is softer. */
-  private far = 5;
+  far = 5;
   private soft = 1;
   private readonly wish = new Vector3(0, 0, -1);
   private readonly spot = new SpotLight(COLOR.lime, 0, BEAM.range * 1.3, BEAM.outer * 1.02, 1, 1.6);

@@ -167,6 +167,7 @@ void main() {
   vN = mat3(modelMatrix) * normalize(vec3(position.xy, uCone.y));
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
+const CONE_LENGTH = BEAM.range * 0.82;
 const CONE_FRAG = /* glsl */ `
 uniform float uRaise; uniform float uTime; uniform vec3 uLime;
 varying vec3 vW; varying vec3 vN; varying float vD;
@@ -202,6 +203,8 @@ export class Lantern {
   /** Put this at the hook of the staff, in the world. */
   readonly swing = new Group();
   readonly cone: Mesh;
+  /** How far away the lit thing is. The haze ends in front of it: where it cut into a wall, its outline showed. */
+  reach = 9;
   private readonly tint = new Color(COLOR.lime);
   private readonly pale = new Color(COLOR.limePale);
   private readonly lean = new Vector3();
@@ -216,7 +219,7 @@ export class Lantern {
     uSize: { value: 0.3 },
   };
   private readonly coneU = {
-    uCone: { value: new Vector2(BEAM.range * 0.82, Math.tan(BEAM.outer * 0.92)) },
+    uCone: { value: new Vector2(CONE_LENGTH, Math.tan(BEAM.outer * 0.92)) },
     uRaise: { value: 0 },
     uTime: { value: 0 },
     uLime: { value: this.tint },
@@ -324,6 +327,7 @@ export class Lantern {
     this.cone.visible = raise > 0.01;
     this.cone.position.copy(flame);
     this.cone.quaternion.setFromUnitVectors(ahead, dir);
+    c.uCone.value.x = clamp(this.reach * 0.82, 1.2, CONE_LENGTH);
     c.uCone.value.y = Math.tan(BEAM.outer * 0.92 * clamp(raise, 0.05, 1));
   }
 

@@ -237,7 +237,10 @@ export const lacquer = (
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .062, .034), smoothstep(.69, .76, worn) * .7);`,
       rough: 'roughnessFactor = mix(roughnessFactor, .75, smoothstep(.6, .76, worn)); roughnessFactor += (ring - .5) * .16;',
       normal: 'normal = normalize(normal + (viewMatrix * vec4(0., (ring - .5) * .05, 0., 0.)).xyz);',
-      emissive: 'if (uShow < .999) totalEmissiveRadiance += uTruth * smoothstep(uShow - .16, uShow, grain) * 2.5;',
+      // A thin edge of lamp light from above and behind keeps people clear of dark walls.
+      emissive: `if (uShow < .999) totalEmissiveRadiance += uTruth * smoothstep(uShow - .16, uShow, grain) * 2.5;
+        float rim = pow(clamp(1. - dot(normal, normalize(vViewPosition)), 0., 1.), 3.5) * smoothstep(-.3, .7, dot(normal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz));
+        totalEmissiveRadiance += uLampColor * rim * .5;`,
       wrap: 0.1,
     }),
     mode,

@@ -25,7 +25,7 @@ const n = new Vector3();
 const holder = new Object3D();
 
 /** Paint under the street lamps. The truth glows by itself, because lime light on dark letters is hard to read. */
-export const signMaterial = (atlas: Atlas, mode: RevealMode): MeshStandardMaterial => {
+export const signMaterial = (atlas: Atlas, mode: RevealMode, force?: { value: number }): MeshStandardMaterial => {
   const m = new MeshStandardMaterial({ map: atlas.texture, roughness: mode === 'truth' ? 0.5 : 0.72 });
   if (mode === 'truth') {
     m.color.set('#555555');
@@ -58,7 +58,22 @@ export const signMaterial = (atlas: Atlas, mode: RevealMode): MeshStandardMateri
       );
   };
   m.customProgramCacheKey = () => `sign:${mode}`;
-  return applyReveal(m, mode);
+  applyReveal(m, mode);
+  if (!force) return m;
+  // This board can also change without the beam on it: it belongs to a lie somewhere else
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (s, renderer) => {
+    before.call(m, s, renderer);
+    s.uniforms['uForce'] = force;
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uForce;')
+      .replace(
+        'float rvMask = revealMask(vRevealPos);',
+        'float rvMask = max(revealMask(vRevealPos), clamp(uForce * 1.6 - .3 + (rvNoise(vRevealPos * 5.) - .5) * .5 * step(uForce, .99), 0., 1.) * step(.01, uForce));',
+      );
+  };
+  m.customProgramCacheKey = () => `sign:${mode}:force`;
+  return m;
 };
 
 /** Joins boards of one mode into one mesh. */

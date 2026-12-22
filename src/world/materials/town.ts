@@ -29,12 +29,13 @@ export const detailTexture = (): Texture => {
   return t;
 };
 
+export const LAMP_GAIN = 1.35;
 /** Shared by every town material. */
 export const townUniforms = {
   tDetail: { value: null as Texture | null },
   /** Lamps south of this z are on. */
   uLampFront: { value: -200 },
-  uLampGain: { value: 1.35 },
+  uLampGain: { value: LAMP_GAIN },
   uMoonDir: { value: new Vector3(...MOON_DIR) },
   /** Seconds since the chain was found, below 0 = quiet. */
   uRattle: { value: -1 },
@@ -147,7 +148,7 @@ void townSurface(vec3 p, inout vec3 col) {
     col *= mix(.62, 1.12, stain * .55 + mid * .45) * mix(.93, 1.05, d.r);
 #if TOWN_DETAIL > 2
     float run = texture2D(tDetail, vec2(q.x * .9, q.y * .045 + .4)).r;
-    col *= mix(1., .74, smoothstep(.5, .85, run) * smoothstep(.5, 3.5, p.y) * mix(.8, .3, vCare));
+    col *= mix(1., .72, smoothstep(.55, .9, run) * smoothstep(.5, 3.5, p.y) * smoothstep(.35, .75, stain) * mix(.9, .3, vCare));
 #endif
     float worn = smoothstep(.95, .25, p.y + (mid - .5) * 1.5 + (d.r - .5) * .35);
     float where = texture2D(tDetail, q * .061 + .7).a;
@@ -160,7 +161,10 @@ void townSurface(vec3 p, inout vec3 col) {
     col = mix(col, under, bare);
     col *= mix(1., .55, smoothstep(.55, .0, p.y));
     tRough = mix(.88, .5, smoothstep(.9, .1, p.y));
-    tHeight = mid * .012 + d.r * .003 - bare * (.012 + joint * .008);
+    // Trowel marks
+    float trowel = texture2D(tDetail, q * vec2(.21, .33) + mid * .05).r;
+    col *= mix(.88, 1.06, trowel);
+    tHeight = mid * .016 + trowel * .012 + d.r * .003 - bare * (.012 + joint * .008);
   } else if (m == 1 || m == 2) {
     vec2 g = townGrain(p);
     float grain = texture2D(tDetail, g * vec2(.9, 2.1)).g;
@@ -275,5 +279,5 @@ export const townMaterial = (mode: RevealMode, tier: Tier, rattle = false): Mesh
       .replace('#include <opaque_fragment>', SAFE_OUT);
   };
   m.customProgramCacheKey = () => 'town';
-  return applyReveal(m, mode, mode === 'neutral' ? 0.25 : 4.5);
+  return applyReveal(m, mode, mode === 'neutral' ? 0.13 : 4.5);
 };

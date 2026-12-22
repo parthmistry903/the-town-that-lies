@@ -38,8 +38,8 @@ float gHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 3
 
 // Old paving: rows across the lane, stones of uneven width. xy = tilt, z = distance to the joint in metres, w = the stone's own number.
 vec4 pave(vec2 p) {
-  float bend = sin(p.x * 1.1) * .03 + (rvNoise(vec3(p * 1.9, 2.)) - .5) * .16;
-  p.x += (rvNoise(vec3(p.yx * 2.3, 5.)) - .5) * .2;
+  float bend = sin(p.x * 1.1) * .03 + (rvNoise(vec3(p * 1.9, 2.)) - .5) * .07;
+  p.x += (rvNoise(vec3(p.yx * 2.3, 5.)) - .5) * .09;
   float r = (p.y + bend) / .55;
   float row = floor(r);
   float wide = mix(.55, .95, gHash(vec2(row, 3.)));
@@ -81,16 +81,16 @@ void groundSurface(vec3 p, inout vec3 col) {
   float stain = texture2D(tDetail, q * .11).a;
   gWet = groundWet(q.x, q.y);
   float px = max(fwidth(q.x), fwidth(q.y));
-  gJoint = 1. - smoothstep(.003, .013 + px, stone.z + (d.r - .5) * .012);
+  gJoint = 1. - smoothstep(.002, .009 + px, stone.z + (d.r - .5) * .012);
   gJoint *= 1. - smoothstep(.02, .14, px) * .7;
-  col *= mix(.6, 1.35, stone.w) * mix(.7, 1.15, stain) * mix(.8, 1.1, d.r);
+  col *= mix(.5, 1.5, stone.w) * mix(.6, 1.2, stain) * mix(.8, 1.1, d.r);
   col *= mix(vec3(1.), vec3(1.07, 1., .9), gHash(vec2(stone.w * 91., 1.)));
-  col = mix(col, col * .38, gJoint);
+  col = mix(col, col * .5, gJoint);
   // Water makes stone darker
   col *= mix(.62, .2, gWet);
   gRough = mix(mix(.42, .26, stain) + stone.w * .1, .02, gWet) + gJoint * .25 * (1. - gWet);
   float calm = 1. - smoothstep(.01, .05, px);
-  vec2 slope = stone.xy * .075 * (1. - gWet);
+  vec2 slope = stone.xy * .11 * (1. - gWet);
   float bump = (d.r - .5) * .05 * (1. - gWet) * calm;
   gRipple = (vec2(rvNoise(vec3(q * 7., uTime * .8)), rvNoise(vec3(q.yx * 7. + 7., uTime * .8))) - .5) * .012 * gWet;
   if (gWet > .1) gRipple += rings(q) * .09 * gWet;
@@ -141,6 +141,10 @@ export const GROUND_LIGHT = /* glsl */ `
   }
   refl += mix(vec3(.004, .007, .016), vec3(.012, .02, .045), clamp(R.y, 0., 1.)) + lamp * .05;
 #endif
+  // Every stone is tilted a little differently and catches the lamp on its own
+  vec3 lampV = normalize((viewMatrix * vec4(vLampDir + vec3(0., .001, 0.), 0.)).xyz);
+  float nl = saturate(dot(normal, lampV));
+  reflectedLight.indirectSpecular += lamp / max(vLampDir.y, .2) * nl * min(BRDF_GGX(lampV, geometryViewDir, normal, material), vec3(3.)) * 1.7;
   reflectedLight.indirectDiffuse *= 1. - strength * .8;
   reflectedLight.indirectSpecular += refl * strength * 2.2;
 }

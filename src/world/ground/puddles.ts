@@ -63,7 +63,7 @@ float groundWet(float x, float z) {
   float ragged = ${RAGGED};
   float w = ${BROAD} * .55 + ragged * .12 - .12;
   ${PUDDLES.map((p) => `w = max(w, 1. - (pow((x - (${n(p.x)})) / ${n(p.rx)}, 2.) + pow((z - (${n(p.z)})) / ${n(p.rz)}, 2.)) * .55 + ragged * .16);`).join('\n  ')}
-  return smoothstep(.12, .42, w);
+  return smoothstep(.02, .62, w);
 }
 `;
 
@@ -71,6 +71,6 @@ export const wetness = (x: number, z: number): number => {
   const ragged = Math.sin(x * 2.1 + Math.sin(z * 1.7) * 1.3) * 0.5 + Math.sin(z * 2.9 + Math.sin(x * 2.3 + 1) * 1.1) * 0.5;
   let w = Math.sin(x * 0.83 + Math.sin(z * 0.41) * 1.9 + 2) * Math.sin(z * 0.57 + Math.sin(x * 0.61) * 1.4) * 0.55 + ragged * 0.12 - 0.12;
   for (const p of PUDDLES) w = Math.max(w, 1 - (((x - p.x) / p.rx) ** 2 + ((z - p.z) / p.rz) ** 2) * 0.55 + ragged * 0.16);
-  const t = Math.min(1, Math.max(0, (w - 0.12) / 0.3));
+  const t = Math.min(1, Math.max(0, (w - 0.02) / 0.6));
   return t * t * (3 - 2 * t);
 };

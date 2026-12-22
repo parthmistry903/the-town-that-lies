@@ -29,6 +29,8 @@ const S = [0, 1] as const;
 export const LAMPS: readonly Lamp[] = [
   { id: 'gateL', pos: [-1.95, 3.3, -4.2], kind: 'arm', color: WARM, power: 4.5, out: S, reach: 0.5 },
   { id: 'gateR', pos: [1.95, 3.3, -4.2], kind: 'arm', color: WARM, power: 4.5, out: S, reach: 0.5 },
+  { id: 'diyaW', pos: [-2.6, 1.5, -2.35], kind: 'glow', color: DEEP, power: 0.55 },
+  { id: 'diyaE', pos: [2.6, 1.5, -2.5], kind: 'glow', color: DEEP, power: 0.55 },
   { id: 'w1', pos: [-1.85, 3.3, -12.1], kind: 'arm', color: WARM, power: 7, out: E },
   { id: 'e2', pos: [1.85, 3.3, -14.2], kind: 'arm', color: WARM, power: 7, out: W },
   { id: 'house', pos: [3.35, 3.05, -24.5], kind: 'bulb', color: WARM, power: 9 },

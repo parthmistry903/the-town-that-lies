@@ -66,7 +66,7 @@ export const createGlow = (bulbs: readonly Bulb[]): Mesh[] => {
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
-      uniforms: { uLampFront: townUniforms.uLampFront, uColor: { value: new Color(1, 0.55, 0.22) } },
+      uniforms: { uLampFront: townUniforms.uLampFront, uLampGain: townUniforms.uLampGain, uColor: { value: new Color(1, 0.55, 0.22) } },
       vertexShader: `attribute vec4 aAt; attribute float aFar; uniform float uLampFront; varying vec2 vQ; varying float vPower;
         void main() {
           vec4 c = viewMatrix * vec4(aAt.xyz, 1.);
@@ -81,12 +81,12 @@ export const createGlow = (bulbs: readonly Bulb[]): Mesh[] => {
           vPower = on * mix(fog, 1., aFar) * smoothstep(.4, 2., dist);
           gl_Position = projectionMatrix * c;
         }`,
-      fragmentShader: `uniform vec3 uColor; varying vec2 vQ; varying float vPower;
+      fragmentShader: `uniform vec3 uColor; uniform float uLampGain; varying vec2 vQ; varying float vPower;
         void main() {
           float r = length(vQ);
           if (r > 1.) discard;
           float a = pow(1. - r, 3.) * .34 + pow(1. - r, 9.) * .5;
-          gl_FragColor = vec4(uColor * a * vPower, 1.);
+          gl_FragColor = vec4(uColor * a * vPower * uLampGain * .74, 1.);
         }`,
     }),
   );

@@ -1,14 +1,15 @@
 import { type BufferGeometry, Group, HemisphereLight, type Mesh, type Sphere, Vector3 } from 'three';
 import { NO_MIRROR_LAYER } from '../engine/mirror.ts';
 import type { CreateWorld, World } from '../shared/api.ts';
-import { BOARDS } from '../shared/layout.ts';
-import { mulberry32 } from '../shared/math.ts';
+import { BOARDS, FOCUS, type V3 } from '../shared/layout.ts';
+import { damp, mulberry32 } from '../shared/math.ts';
+import { revealAt, revealUniforms } from '../shared/reveal.ts';
 import { COLOR } from '../shared/tokens.ts';
 import { createDust } from './air/dust.ts';
 import { allBulbs, createGlow } from './air/glow.ts';
 import { createDrips } from './air/rain.ts';
 import { createAtlas } from './atlas/atlas.ts';
-import { type Board, signMesh } from './atlas/signs.ts';
+import { type Board, signMaterial, signMesh } from './atlas/signs.ts';
 import { groundMaterial, groundUniforms, STREAKS } from './ground/material.ts';
 import { wetness } from './ground/puddles.ts';
 import { MeshBuilder } from './kit/builder.ts';
@@ -16,7 +17,7 @@ import { type Chunk, cut, packLive, sectionOf } from './kit/pack.ts';
 import { LAMPS, lampGain, lampLightAt } from './lamps.ts';
 import { liveLight } from './live.ts';
 import { loadSection } from './load.ts';
-import { townMaterial, townUniforms } from './materials/town.ts';
+import { LAMP_GAIN, townMaterial, townUniforms } from './materials/town.ts';
 import { chunkMesh } from './mesh.ts';
 import { LOCK } from './places/chain.ts';
 import { gateSignFrame, SIGN_HINGE } from './places/gate.ts';
@@ -28,8 +29,6 @@ const TOWN_BYTES = 2_450_000;
 
 /** Everything flat that carries words, except the sign at the gate. */
 const townBoards = (): Board[] => [
-  { word: 'saleLie', mode: 'lie', ...BOARDS.saleBoard },
-  { word: 'saleTruth', mode: 'truth', ...BOARDS.saleBoard },
   {
     word: 'loanTag',
     mode: 'truth',
@@ -109,6 +108,13 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     const list = boards.filter((b) => b.mode === mode);
     if (list.length > 0) town.add(signMesh(atlas, list, mode));
   }
+  // The sale board tells the truth as soon as the heir does.
+  const board = { value: 0 };
+  town.add(
+    signMesh(atlas, [{ word: 'saleLie', mode: 'lie', ...BOARDS.saleBoard }], 'lie', signMaterial(atlas, 'lie', board)),
+    signMesh(atlas, [{ word: 'saleTruth', mode: 'truth', ...BOARDS.saleBoard }], 'truth', signMaterial(atlas, 'truth', board)),
+  );
+  const heir = new Vector3(...FOCUS.heir);
   const gateSign = new Group();
   gateSign.position.set(0, SIGN_HINGE, BOARDS.gateSign.pos[2]);
   const inner = new Group();
@@ -132,7 +138,8 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
 
   let dust = createDust(quality.get().tier);
   const drips = createDrips();
-  const strings = BALCONY_STRING.flatMap((line) => line.slice(1, -1).map((p) => [p[0], p[1] - 0.05, p[2]] as const));
+  const strings: V3[] = BALCONY_STRING.flatMap((line) => line.slice(1, -1).map((p) => [p[0], p[1] - 0.05, p[2]] as const));
+  strings.push([-2.55, 1.46, -2.35], [2.55, 1.46, -2.5]);
   scene.add(...createGlow(allBulbs(strings)), dust, drips.mesh, new HemisphereLight(COLOR.moonlight, '#1a120d', 0.5));
   events.on('step', ({ x, z, wet }) => {
     if (wet > 0.15) drips.ring(x, z, time, 1);
@@ -154,7 +161,9 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   let time = 0;
   const eye = new Vector3();
   const near = LAMPS.map((lamp) => ({ lamp, d: 0 }));
-  const gain = (lampZ: number) => lampGain(lampZ, front);
+  /** The street holds its breath while the lantern is up: its lamps go down to a little more than half. */
+  let hush = 1;
+  const gain = (lampZ: number) => lampGain(lampZ, front) * hush;
 
   /** The painted streaks of the low level need the nearest lamps ahead. */
   const streaks = () => {
@@ -186,6 +195,11 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
         if (away > (now ? 26 : 29)) mesh.geometry = far;
         else mesh.geometry = mesh.userData['near'] as BufferGeometry;
       }
+      hush = 1 - 0.42 * revealUniforms.uBeam.value.w;
+      townUniforms.uLampGain.value = LAMP_GAIN * hush;
+      const told = ctx.progress.get().found.includes('heir') ? 1 : revealAt(heir);
+      board.value = f.dt === 0 ? told : damp(board.value, told, 5, f.dt);
+      if (told === 1 && board.value > 0.985) board.value = 1;
       const calm = ctx.settings.get().calm ? 0.25 : 1;
       gateSign.rotation.x = Math.sin(f.t * 0.9) * 0.014 * calm;
       gateSign.rotation.z = Math.sin(f.t * 0.63 + 1) * 0.004 * calm;

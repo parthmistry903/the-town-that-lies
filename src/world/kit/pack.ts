@@ -160,7 +160,7 @@ export const pack = (raw: RawChunk, baked: Float32Array): Chunk => {
       hi[k] = Math.max(hi[k] as number, x);
     }
   const offset: [number, number, number] = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
-  const scale = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 0.01) / 2 / 9000;
+  const scale = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2], 0.01) / 2 / 6000;
   const position = new Int16Array(count * 4);
   const normal = new Int8Array(count * 4);
   const color = new Uint8Array(count * 4);
@@ -175,12 +175,12 @@ export const pack = (raw: RawChunk, baked: Float32Array): Chunk => {
       position[o + k] = Math.round((at(k) - (offset[k] as number)) / scale);
       normal[o + k] = Math.round(at(3 + k) * 127);
       color[o + k] = byte(Math.sqrt(Math.max(0, at(6 + k))) * 255);
-      light[o + k] = byte(Math.sqrt(Math.max(0, lit(k)) / 4) * 255);
+      light[o + k] = Math.min(254, Math.round(Math.sqrt(Math.max(0, lit(k)) / 4) * 127.5) * 2);
     }
     position[o + 3] = packDir(lit(4), lit(5), lit(6));
     normal[o + 3] = at(10) + 3 * Math.round(Math.min(1, Math.max(0, at(11))) * 41);
     color[o + 3] = at(9) * 20;
-    light[o + 3] = byte(lit(3) * 255);
+    light[o + 3] = Math.min(252, Math.round(lit(3) * 63.75) * 4);
   }
   return {
     slot: raw.slot,

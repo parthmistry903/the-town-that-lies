@@ -17,11 +17,13 @@ const euler = new Euler(0, 0, 0, 'YXZ');
 const TALL_HOUSE: Shot = { pos: [-1.95, 2.6, -17.6], target: [3.05, 2.0, -23.9], fov: 46 };
 /** From here the raised lantern stands beside the two people, not in front of one of them. */
 const BENCH: Shot = { pos: [-0.62, 1.95, -40.1], target: [1.45, 0.92, -45.0], fov: 42 };
-const TALL_POST: Shot = { pos: [6.0, 1.9, -62.1], target: [4.95, 1.4, -68.6], fov: 44 };
+/** Far enough to the right that the raised lantern does not cover the letter. */
+const POST: Shot = { pos: [7.35, 1.9, -62.6], target: [4.75, 1.36, -68.8], fov: 38 };
+const TALL_POST: Shot = { pos: [6.9, 1.9, -61.8], target: [4.85, 1.4, -68.6], fov: 44 };
 export const shotFor = (id: PlaceId, aspect: number): Shot => {
   const tall = aspect < 0.8;
   if (id === 'house' && tall) return TALL_HOUSE;
-  if (id === 'post' && tall) return TALL_POST;
+  if (id === 'post') return tall ? TALL_POST : POST;
   if (id === 'bench') return BENCH;
   return SHOTS[id];
 };

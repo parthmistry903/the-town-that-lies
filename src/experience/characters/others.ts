@@ -49,6 +49,11 @@ export class Others {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = aFade;');
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vFade;')
+        // The street's lamps are baked, so this light arrives through the instance colour.
+        .replace(
+          '#include <emissivemap_fragment>',
+          '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * (.3 + .5 * max(dot(normal, (viewMatrix * vec4(.35, .85, .4, 0.)).xyz), 0.));',
+        )
         // Grain instead of real transparency: no sorting, no extra pass
         .replace(
           '#include <clipping_planes_fragment>',

@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import type { CreateExperience } from '../shared/api.ts';
 import { LIE_COUNT, LIE_IDS, LIE_PLACE, type LieId, type Phase, type PlaceId } from '../shared/ids.ts';
-import { DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, STAND } from '../shared/layout.ts';
+import { BOARDS, DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, STAND, type V3 } from '../shared/layout.ts';
 import { smoothstep } from '../shared/math.ts';
 import { revealAt } from '../shared/reveal.ts';
 import { Sound } from './audio/sound.ts';
@@ -42,6 +42,8 @@ const SHOT_AIM: Readonly<Record<PlaceId | 'moon', Target>> = {
   door: 'door',
   moon: 'moon',
 };
+/** The board and the letter change in the light too. Whoever lights them has found the lie. */
+const ALSO: Partial<Record<LieId, V3>> = { heir: BOARDS.saleBoard.pos, face: BOARDS.letter.pos };
 /** A good spot to look up from. */
 const MOON_STAND = [0, -76] as const;
 const MOON = new Vector3(...MOON_DIR);
@@ -168,7 +170,16 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const open: Target[] = [];
   const wish: BeamWish = { raise: false, byKey: false, touch: false, aimMoved: 0, aim, open, cameraYaw: 0, forced: null };
   const view: View = { pose, aimX: 0, aimY: 0, touch: false, lookUp: 0, calm: false, aside: false };
-  const sight: Sight = { place: null, reveal: (id) => revealAt(p.set(...FOCUS[id])), moonAngle: Number.POSITIVE_INFINITY, door: 0 };
+  const sight: Sight = {
+    place: null,
+    reveal: (id) => {
+      const also = ALSO[id];
+      const direct = revealAt(p.set(...FOCUS[id]));
+      return also ? Math.max(direct, revealAt(p.set(...also))) : direct;
+    },
+    moonAngle: Number.POSITIVE_INFINITY,
+    door: 0,
+  };
   const sense: FlameSense = { x: 0, z: -1, pull: 0, still: 0 };
   const uiSense: UiSense = { time: 0, raised: 0, walked: 0, found: 0, pull: 0, atDoor: false, touch: false, keys: true };
   const flameHere = new Vector3();
@@ -453,7 +464,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       sight.place = walker.place;
       const up = pose.raise > 0.5;
       sight.moonAngle = up ? (Math.acos(Math.min(1, beam.dir.dot(MOON))) * 180) / Math.PI : Number.POSITIVE_INFINITY;
-      sight.door = revealAt(p.set(...DOOR_FOCUS));
+      sight.door = Math.max(revealAt(p.set(...DOOR_FOCUS)), revealAt(p.set(...BOARDS.nameplate.pos)));
       finder.update(f.dt, sight);
       // The last door has just begun: from here on it is quiet.
       if (progress.get().phase !== 'play') return;

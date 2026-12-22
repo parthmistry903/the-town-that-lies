@@ -243,6 +243,7 @@ export const ROOM = {
   visitHeading: 'Your visit',
   visit: 'You found {n} of {total} lies in {time}.',
   allFound: 'You found all {total}. You looked at everything twice.',
+  missing: 'Something is still hiding here: {places}.',
   others: '{percent}% of visitors found the moon.',
   contactHeading: 'Say hello',
   back: 'Go back outside',

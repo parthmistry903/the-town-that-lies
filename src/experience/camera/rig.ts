@@ -15,7 +15,10 @@ const euler = new Euler(0, 0, 0, 'YXZ');
 
 /** On tall screens the board of the house would be cut off, so the picture turns towards it. */
 const TALL_HOUSE: Shot = { pos: [-1.95, 2.6, -17.6], target: [3.05, 2.0, -23.9], fov: 46 };
-export const shotFor = (id: PlaceId, aspect: number): Shot => (id === 'house' && aspect < 0.8 ? TALL_HOUSE : SHOTS[id]);
+/** Nearer to the postman: an empty face must be seen. */
+const POST: Shot = { pos: [6.85, 1.82, -63.3], target: [5.0, 1.42, -68.6], fov: 42 };
+export const shotFor = (id: PlaceId, aspect: number): Shot =>
+  id === 'house' && aspect < 0.8 ? TALL_HOUSE : id === 'post' && aspect >= 0.8 ? POST : SHOTS[id];
 
 /** Always looking north. Between places the camera follows, at a place it drifts into the composed picture. Returns the lens. */
 export const wantedView = (x: number, z: number, outPos: Vector3, outTarget: Vector3, aspect = 1.6): number => {
@@ -137,12 +140,15 @@ export class Rig {
 
     // A finger only moves the camera while it holds the lantern.
     const live = !view.touch || pose.raise > 0.5;
-    this.px = damp(this.px, live ? view.aimX : 0, 4, dt);
-    this.py = damp(this.py, live ? view.aimY : 0, 4, dt);
+    // While the light is up the picture holds still, or things would slide away from under the pointer.
+    if (pose.raise < 0.4 || view.touch) {
+      this.px = damp(this.px, live ? view.aimX : 0, 4, dt);
+      this.py = damp(this.py, live ? view.aimY : 0, 4, dt);
+    }
     // At the top edge the camera looks up, and stays up while the pointer moves onto the moon.
     if (!live || view.aimY < 0.12) this.skyward = false;
-    else if (view.aimY > 0.9) this.skyward = true;
-    const up = Math.max(view.lookUp, this.skyward ? 1 : live ? smoothstep(0.62, 0.97, view.aimY) : 0);
+    else if (view.aimY > 0.94) this.skyward = true;
+    const up = Math.max(view.lookUp, this.skyward ? 1 : live ? smoothstep(0.84, 0.98, view.aimY) : 0);
     this.up = damp(this.up, up, 2.6 * slow, dt);
     this.near = calm ? 0 : damp(this.near, pose.raise, 1.5, dt);
     this.aside = damp(this.aside, view.aside ? 1 : 0, 3.2, dt);

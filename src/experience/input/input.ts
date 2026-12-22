@@ -18,7 +18,7 @@ export interface Intent {
 }
 
 export const INPUT = {
-  metresPerWheelPixel: 0.009,
+  metresPerWheelPixel: 0.0115,
   wheelMaxPerFrame: 140,
   /** 95 % of a wheel tick is walked after 120 ms. */
   wheelLambda: 25,

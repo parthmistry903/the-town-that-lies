@@ -113,7 +113,7 @@ export const mountTitle = (): void => {
       still = speed < 40 ? still + dt : 0;
       const over = Math.abs(ty - (box.top + box.height / 2)) < box.height;
       const cycle = (now % 6000) / 6000;
-      const full = pointer ? still > 0.35 && over : calm || cycle < 0.16 || (cycle > 0.42 && cycle < 0.58);
+      const full = pointer ? still > 0.35 && over : calm || cycle < 0.24 || (cycle > 0.42 && cycle < 0.72);
       grown += ((full ? 1 : 0) - grown) * (calm ? 1 : 1 - Math.exp(-(full ? 3.4 : 6) * dt));
       const small = Math.min(200, Math.max(104, innerWidth * 0.13));
       page.style.setProperty('--r', `${(small + grown * box.width * 1.15).toFixed(0)}px`);

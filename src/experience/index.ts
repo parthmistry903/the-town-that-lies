@@ -60,6 +60,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const { core } = bindInput(canvas);
   core.setActive(false);
 
+  let tested = 0;
   const finder = new Finder(
     {
       focus: (id, amount) => events.emit('focus', { id, progress: amount }),
@@ -73,7 +74,10 @@ export const createExperience: CreateExperience = async (ctx, world) => {
           events.emit('pulse', { x: p.x, y: p.y, z: p.z });
         }
       },
-      doorTested: () => events.emit('door', { stage: 'tested' }),
+      doorTested: () => {
+        tested++;
+        events.emit('door', { stage: 'tested' });
+      },
     },
     progress.get().found,
   );
@@ -157,6 +161,14 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       pose: () => ({ ...pose }),
       found: () => progress.get().found,
       go: stand,
+      /** Where a hidden thing is on the screen, in CSS pixels. For the browser tests. */
+      where: (id: Target) => {
+        if (id === 'moon') p.copy(MOON).multiplyScalar(60).add(camera.position);
+        else p.set(...(id === 'door' ? DOOR_FOCUS : FOCUS[id]));
+        p.project(camera);
+        return [((p.x + 1) / 2) * canvas.clientWidth, ((1 - p.y) / 2) * canvas.clientHeight] as const;
+      },
+      doorTested: () => tested,
       raise: (on: boolean, target?: LieId | 'door') => {
         hold = on || target ? { on, aim: target ?? null } : null;
       },

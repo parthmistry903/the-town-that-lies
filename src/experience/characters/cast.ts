@@ -28,6 +28,7 @@ interface Actor {
   update(dt: number, t: number, x: number, z: number): void;
 }
 
+const FRONT = new Vector3();
 const LOAN = new Vector3(...FOCUS.loan);
 
 /** Small turns of the body towards the composed picture. */
@@ -39,6 +40,8 @@ export class Cast {
   private readonly actors: Actor[] = [];
   private readonly world: Pick<World, 'lightAt'>;
   private readonly scale: number;
+  private eyeX = 0;
+  private eyeZ = 0;
   private frame = 0;
   private lifted = 0;
   private lift = 0;
@@ -73,6 +76,8 @@ export class Cast {
 
   /** x, z: the visitor. cx, cz: the camera. People look a little past the visitor, at you. */
   update(dt: number, t: number, vx: number, vz: number, cx = vx, cz = vz): void {
+    this.eyeX = cx;
+    this.eyeZ = cz;
     const x = lerp(vx, cx, 0.6);
     const z = lerp(vz, cz, 0.6);
     // Lamps change only while the intro lights them, so one person per frame is enough.
@@ -89,6 +94,10 @@ export class Cast {
   private light(a: Actor, ease: number): void {
     const [x, y, z] = CAST[a.id].pos;
     sampleLamps(a.lamp, this.world, x, y + 1, z, ease);
+    // Wet stone and pale walls throw light back. Faces must be read from where you stand, also with the lamp behind them.
+    const { value: dir } = a.lamp.uLampDir;
+    dir.lerp(FRONT.set(this.eyeX - x, 1.1, this.eyeZ - z).normalize(), a.id === 'postman' ? 0.62 : 0.3).normalize();
+    if (a.id === 'postman') a.lamp.uLampColor.value.multiplyScalar(1 + 0.55 * ease);
   }
   private place(o: Object3D, id: CastId): void {
     const { pos, yaw } = CAST[id];

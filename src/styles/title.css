@@ -94,6 +94,7 @@
 }
 .title-flame {
   position: absolute;
+  z-index: 1;
   left: 0;
   top: 0;
   width: 34px;
@@ -128,6 +129,8 @@
 .title-below {
   grid-row: 3;
   position: relative;
+  /* The flame passes behind the button, or it would hide the word you are about to press. */
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;

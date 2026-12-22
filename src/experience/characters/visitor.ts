@@ -19,7 +19,7 @@ import { blob } from './blob.ts';
 import { type LampUniforms, lampUniforms, lit, NOISE } from './lit.ts';
 
 /**
- * The visitor: short, broad, woollen. A shawl pulled over the head, a crooked staff, a brass lantern.
+ * The visitor: short, broad, woollen. An indigo shawl with a red end laid over the head, a crooked staff, a brass lantern.
  * Faces north (-Z), feet on y = 0. Only darkness inside the hood.
  */
 export const HEIGHT = 1.25;
@@ -45,7 +45,7 @@ const ROWS: readonly (readonly [y: number, w: number, d: number, back: number])[
   [1.25, 0.0004, 0.0004, 0.078],
 ];
 /** Dark on purpose, see DECISIONS.md. */
-export const WOOL_COLOR = '#4f2c1e';
+export const WOOL_COLOR = '#1f2c57';
 const SIDES = 48;
 
 const rowAt = (v: number, i: 0 | 1 | 2 | 3): number => {
@@ -57,6 +57,13 @@ const rowAt = (v: number, i: 0 | 1 | 2 | 3): number => {
   const [a, b, c, d] = [p(k - 1), p(k), p(k + 1), p(k + 2)];
   return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 };
+
+/**
+ * The end of the shawl, thrown over the left shoulder: 1 where it lies, 0 elsewhere. Its edge runs from the right hip
+ * up to the left shoulder. The shader below draws the same line in colour.
+ */
+const thrown = (u: number, y: number): number =>
+  smoothstep(-0.012, 0.012, y - 0.47 - (u - 0.5) * 0.95) * smoothstep(0.905, 0.88, y) * smoothstep(0.1, 0.16, u);
 
 /** One piece of cloth, open at the front: a dark oval for the face, edges that overlap a little further down. */
 export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
@@ -101,7 +108,7 @@ export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
       const rim = Math.exp(-((Math.min(u, 1 - u) / 0.035) ** 2)) * smoothstep(0.88, 0.98, y) * smoothstep(1.24, 1.1, y);
       // Below the chin one edge lies over the other.
       const over = 0.07 * smoothstep(0.86, 0.97, u) * smoothstep(0.97, 0.84, y);
-      const k = 1 + fold / w + rim * 0.12 + over;
+      const k = 1 + fold / w + rim * 0.12 + over + 0.075 * thrown(u, y);
       const lop = 0.02 * smoothstep(0.8, 1.2, y);
       // The hem hangs lower on the left.
       const hang = (0.022 * Math.sin(a + 0.4) + 0.012 * Math.sin(a * 3)) * smoothstep(0.35, 0.05, y);
@@ -138,6 +145,21 @@ const WOOL = {
     vec2 cloth = vec2(vSkin.x * girth, vObj.y);
     float thread = sin(cloth.x * 520.) * sin(cloth.y * 560.);
     float patchy = ltNoise(cloth * 5.) * .6 + ltNoise(cloth * 17.) * .4;
+    // Indigo, tied and dyed: small rings of undyed dots, as in Kutch
+    vec2 g = cloth * 15. + vec2(0., .5 * step(1., mod(floor(cloth.x * 15.), 2.)));
+    vec2 q = fract(g) - .5;
+    float ring = abs(length(q) - .27);
+    float knots = smoothstep(.075, .035, ring) * step(.0, sin(atan(q.y, q.x) * 7.)) + smoothstep(.09, .05, length(q));
+    // The other end of the cloth, madder red, over the left shoulder
+    float line = vObj.y - .47 - (vSkin.x - .5) * .95;
+    float over = step(0., line) * step(vObj.y, .895) * step(.13, vSkin.x);
+    float border = step(0., line) * step(line, .045) * step(vObj.y, .895) * step(.13, vSkin.x);
+    vec3 undyed = vec3(.66, .52, .33);
+    diffuseColor.rgb = mix(diffuseColor.rgb, undyed, clamp(knots, 0., 1.) * .8 * (1. - over));
+    vec3 madderRed = vec3(.33, .028, .02);
+    diffuseColor.rgb = mix(diffuseColor.rgb, madderRed, over);
+    float stripes = smoothstep(.0035, .0015, abs(fract(line * 9.) - .5) / 9.);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .33, .07), max(border * (.35 + .65 * step(.5, fract(cloth.x * 26.))), over * stripes * .7));
     diffuseColor.rgb *= .74 + patchy * .42 + thread * .05;
     // Two dark woven lines and, between them, a row of stitched triangles
     float band = step(.128, vObj.y) * step(vObj.y, .272);
@@ -238,6 +260,7 @@ export class Visitor {
         head: WOOL.head,
         color: WOOL.color,
         normal: WOOL.normal,
+        cap: 0.92,
         emissive: WOOL.rim,
         wrap: 0.2,
       }),
@@ -256,6 +279,7 @@ export class Visitor {
       lit(new MeshStandardMaterial({ color: '#6b4c33', roughness: 0.7 }), this.lamp, {
         head: NOISE,
         color: 'diffuseColor.rgb *= .6 + .7 * ltNoise(vec2(vSkin.x * 60., vSkin.y * 9.));',
+        cap: 0.85,
       }),
       'neutral',
       0.1,
@@ -278,11 +302,12 @@ export class Visitor {
     this.staff.castShadow = true;
 
     const cuff = applyReveal(
-      lit(new MeshStandardMaterial({ color: '#5c3524', roughness: 0.96, side: DoubleSide }), this.lamp, {
+      lit(new MeshStandardMaterial({ color: '#26356a', roughness: 0.96, side: DoubleSide }), this.lamp, {
         head: NOISE,
         color:
           'diffuseColor.rgb *= (.55 + .6 * ltNoise(vec2(vSkin.x * 16., vSkin.y * 3.))) * (gl_FrontFacing ? 1. : .12);\n          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .035, .024), smoothstep(.012, .008, abs(vObj.y - .93)) + smoothstep(.012, .008, abs(vObj.y - .87)));',
         emissive: WOOL.rim,
+        cap: 0.92,
         wrap: 0.16,
       }),
       'neutral',
@@ -293,7 +318,11 @@ export class Visitor {
     this.forearm = new Mesh(new CylinderGeometry(0.05, 0.1, 1, 18, 8, true).translate(0, 0.5, 0), cuff);
     this.joint = new Mesh(new SphereGeometry(0.103, 16, 12), cuff);
     this.sleeve.castShadow = this.forearm.castShadow = true;
-    const skin = applyReveal(lit(new MeshStandardMaterial({ color: '#c08a60', roughness: 0.6 }), this.lamp, { wrap: 0.3 }), 'neutral', 0.1);
+    const skin = applyReveal(
+      lit(new MeshStandardMaterial({ color: '#c08a60', roughness: 0.6 }), this.lamp, { wrap: 0.3, cap: 0.95 }),
+      'neutral',
+      0.1,
+    );
     this.hand = new Mesh(new SphereGeometry(0.041, 12, 10).scale(1, 1.3, 1), skin);
     // Heels under the hem
     for (const x of [-1, 1]) {

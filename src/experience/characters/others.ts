@@ -26,7 +26,7 @@ const q = new Quaternion();
 const p = new Vector3();
 const one = new Vector3(1, 1, 1);
 const color = new Color();
-const WOOL = new Color('#4f2c1e');
+const WOOL = new Color('#2a3a70');
 
 /** Other people in the street right now: a shape in a shawl and a light. Never invented. */
 export class Others {

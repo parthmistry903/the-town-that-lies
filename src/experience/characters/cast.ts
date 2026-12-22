@@ -142,7 +142,7 @@ export class Cast {
     head.scale.set(1.06, 1.16, 1.06);
     this.place(root, 'heir');
     // A step to the side, clear of the carved column.
-    root.position.z -= 0.13;
+    root.position.z -= 0.2;
     this.actors.push({
       id: 'heir',
       root,
@@ -150,7 +150,8 @@ export class Cast {
       update: (dt, t, x, z) => {
         const to = Math.atan2(-(x - root.position.x), -(z - root.position.z)) - root.rotation.y;
         head.rotation.y = Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(to), Math.cos(to))));
-        head.rotation.x = -0.06 + Math.sin(t * 0.8) * 0.015;
+        head.rotation.z = 0.09;
+        head.rotation.x = -0.1 + Math.sin(t * 0.8) * 0.015;
         this.lifted = damp(this.lifted, this.lift, 1.6, dt);
         arms.position.y = this.lifted * 0.055 + Math.sin(t * 1.1) * 0.004;
         arms.rotation.x = this.lifted * 0.05;

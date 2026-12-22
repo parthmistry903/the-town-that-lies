@@ -10,6 +10,7 @@ import { HANG, Lantern } from '../lantern/lantern.ts';
 
 /** The visitor from behind, close up. Address: &yaw=0..360, &near=2.5, &pull=0..1, &still=1 */
 export const createLab: CreateLab = ({ scene, camera, dev }) => {
+  document.querySelector('#title')?.remove();
   const q = new URLSearchParams(location.search);
   const num = (k: string, d: number) => Number(q.get(k) ?? d);
   const ground = new Mesh(

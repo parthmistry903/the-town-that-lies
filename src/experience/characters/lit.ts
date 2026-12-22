@@ -37,6 +37,8 @@ export interface LitOptions {
   emissive?: string;
   /** Light that comes through from the other side. 0 for wood, .4 for cloth. */
   wrap?: number;
+  /** Never brighter than this. Edges right beside the lantern would sparkle and bloom in dots. */
+  cap?: number;
 }
 
 /** Gives a MeshStandardMaterial the lamp of its place, plus small pieces of GLSL. Call applyReveal after this. */
@@ -57,6 +59,10 @@ export const lit = <T extends Material>(material: T, lamp: LampUniforms, o: LitO
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normal ?? ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${o.emissive ?? ''}`)
       .replace(
+        '#include <opaque_fragment>',
+        `outgoingLight = min(outgoingLight, vec3(${(o.cap ?? 4).toFixed(2)}));\n#include <opaque_fragment>`,
+      )
+      .replace(
         '#include <lights_fragment_end>',
         `{
           IncidentLight lamp;
@@ -71,7 +77,7 @@ export const lit = <T extends Material>(material: T, lamp: LampUniforms, o: LitO
         #include <lights_fragment_end>`,
       );
   };
-  const key = [o.vertexHead, o.vertex, o.head, o.color, o.rough, o.normal, o.emissive, wrap].join('|');
+  const key = [o.vertexHead, o.vertex, o.head, o.color, o.rough, o.normal, o.emissive, wrap, o.cap].join('|');
   material.customProgramCacheKey = () => `lit:${key}`;
   return material;
 };

@@ -8,6 +8,7 @@ import { Cast } from '../characters/cast.ts';
 
 /** Everyone in one row, facing you. &who=seller shows one person close up. &raise=1 for the truth. &turn=degrees */
 export const createLab: CreateLab = ({ scene, camera, dev }) => {
+  document.querySelector('#title')?.remove();
   const q = new URLSearchParams(location.search);
   const who = q.get('who') as CastId | null;
   const turn = (Number(q.get('turn') ?? 0) * Math.PI) / 180;
@@ -28,7 +29,7 @@ export const createLab: CreateLab = ({ scene, camera, dev }) => {
   const seated = (id: CastId) => id.startsWith('twin');
   for (const child of cast.group.children) {
     // Move everyone from the street into the row.
-    const id = ids.find((i) => child.position.distanceTo(new Vector3(...CAST[i].pos)) < 0.01);
+    const id = ids.find((i) => child.position.distanceTo(new Vector3(...CAST[i].pos)) < 0.45);
     if (!id) {
       child.visible = false;
       continue;

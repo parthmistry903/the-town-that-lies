@@ -24,8 +24,9 @@ describe('the shawl', () => {
     expect(width(top - 0.075, top - 0.03)).toBeGreaterThan(0.2);
   });
   it('is closed at the crown', () => expect(width(1.2495, 1.4)).toBeLessThan(0.03));
-  it('is dark wool, never white', () => {
-    const { l } = new Color(WOOL_COLOR).getHSL({ h: 0, s: 0, l: 0 });
+  it('is dark, clearly coloured cloth, never white', () => {
+    const { s, l } = new Color(WOOL_COLOR).getHSL({ h: 0, s: 0, l: 0 });
+    expect(s).toBeGreaterThan(0.4);
     expect(l).toBeLessThan(0.36);
   });
 });

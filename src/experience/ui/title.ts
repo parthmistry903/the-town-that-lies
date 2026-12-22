@@ -1,4 +1,5 @@
 import { TITLE } from '../../content/copy.ts';
+import { parseDevFlags } from '../../shared/dev.ts';
 
 /** Simple for now: one button. The real title comes in B2.5. It must never import three.js. */
 let onStart: (() => void) | null = null;
@@ -19,7 +20,7 @@ export const title = {
 
 export const mountTitle = (): void => {
   const ui = document.querySelector('#ui');
-  if (!ui) return;
+  if (!ui || parseDevFlags(location.search).shot) return;
   button = document.createElement('button');
   button.disabled = !ready;
   button.textContent = ready ? TITLE.start : TITLE.loading;

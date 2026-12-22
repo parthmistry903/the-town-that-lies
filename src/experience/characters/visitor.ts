@@ -1,0 +1,285 @@
+import {
+  BufferGeometry,
+  CatmullRomCurve3,
+  CylinderGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  SphereGeometry,
+  TubeGeometry,
+  Vector3,
+} from 'three';
+import type { PlayerPose } from '../../shared/api.ts';
+import { angleDelta, clamp, damp, lerp, smoothstep } from '../../shared/math.ts';
+import { applyReveal } from '../../shared/reveal.ts';
+import { COLOR } from '../../shared/tokens.ts';
+import { type LampUniforms, lampUniforms, lit, NOISE } from './lit.ts';
+
+/**
+ * The visitor: short, broad, woollen. A shawl pulled over the head, a crooked staff, a brass lantern.
+ * Faces north (-Z), feet on y = 0. Only darkness inside the hood.
+ */
+export const HEIGHT = 1.25;
+
+/** Shape of the shawl from the hem up: height, half width, half depth, how far the middle leans back. */
+const ROWS: readonly (readonly [y: number, w: number, d: number, back: number])[] = [
+  [0.03, 0.4, 0.37, 0.05],
+  [0.1, 0.39, 0.355, 0.045],
+  [0.24, 0.365, 0.33, 0.035],
+  [0.42, 0.345, 0.305, 0.025],
+  [0.6, 0.335, 0.285, 0.018],
+  [0.74, 0.322, 0.262, 0.012],
+  [0.83, 0.285, 0.235, 0.01],
+  [0.9, 0.225, 0.212, 0.012],
+  [0.96, 0.194, 0.206, 0.016],
+  [1.04, 0.19, 0.214, 0.024],
+  [1.12, 0.176, 0.206, 0.036],
+  [1.185, 0.14, 0.168, 0.052],
+  [1.23, 0.083, 0.105, 0.075],
+  [1.25, 0.012, 0.014, 0.1],
+];
+const SIDES = 48;
+
+const rowAt = (v: number, i: 0 | 1 | 2 | 3): number => {
+  const f = v * (ROWS.length - 1);
+  const k = Math.min(ROWS.length - 2, Math.floor(f));
+  const t = f - k;
+  const p = (n: number) => (ROWS[clamp(n, 0, ROWS.length - 1)] as readonly number[])[i] as number;
+  // Catmull-Rom, so the few rows become one soft line.
+  const [a, b, c, d] = [p(k - 1), p(k), p(k + 1), p(k + 2)];
+  return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+};
+
+/** One piece of cloth, open at the front: a dark oval for the face, edges that overlap a little further down. */
+export const shawlGeometry = (): BufferGeometry => {
+  const rows = 44;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const shade: number[] = [];
+  const index: number[] = [];
+  for (let r = 0; r <= rows; r++) {
+    const v = r / rows;
+    const y = rowAt(v, 0);
+    const w = rowAt(v, 1);
+    const d = rowAt(v, 2);
+    const back = rowAt(v, 3);
+    // Half of the opening, as an angle. Widest at the eyes.
+    const face = 0.92 * Math.exp(-(((y - 1.035) / 0.085) ** 2)) - 0.13 * smoothstep(0.98, 0.84, y);
+    const loose = smoothstep(0.9, 0.05, y);
+    for (let s = 0; s <= SIDES; s++) {
+      const u = s / SIDES;
+      // 0 is the front seam, PI the back.
+      const a = lerp(face, Math.PI * 2 - face, u);
+      const behind = 0.5 - 0.5 * Math.cos(a);
+      const fold =
+        (Math.sin(a * 7 + 0.6 + Math.sin(y * 4) * 0.5) * 0.034 + Math.sin(a * 11 + 2.1 + y * 2) * 0.017 + Math.sin(a * 4 - y * 3) * 0.02) *
+          loose *
+          (0.55 + behind * 0.8) +
+        Math.sin(a * 9 + y * 14) * 0.008 * smoothstep(0.7, 0.95, y);
+      // The rim of the hood is rolled outwards.
+      const rim = Math.exp(-((Math.min(u, 1 - u) / 0.035) ** 2)) * smoothstep(0.88, 0.98, y) * smoothstep(1.24, 1.1, y);
+      // Below the chin one edge lies over the other.
+      const over = 0.07 * smoothstep(0.86, 0.97, u) * smoothstep(0.97, 0.84, y);
+      const k = 1 + fold / w + rim * 0.12 + over;
+      const lop = 0.02 * smoothstep(0.8, 1.2, y);
+      pos.push(Math.sin(a) * w * k + lop, y + fold * 0.35 * loose, -Math.cos(a) * d * k + back);
+      uv.push(u, v);
+      // Deep folds keep the dark.
+      const deep = clamp(1 + fold * 13, 0.32, 1.25) * lerp(0.75, 1, smoothstep(0.86, 0.95, Math.abs(y - 0.9) + 0.86));
+      shade.push(deep, deep, deep);
+    }
+  }
+  const n = SIDES + 1;
+  for (let r = 0; r < rows; r++)
+    for (let s = 0; s < SIDES; s++) {
+      const a = r * n + s;
+      index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+    }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new Float32BufferAttribute(shade, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+};
+
+const WOOL = {
+  head: `${NOISE}`,
+  color: /* glsl */ `
+    float girth = 2.35;
+    vec2 cloth = vec2(vSkin.x * girth, vObj.y);
+    float thread = sin(cloth.x * 520.) * sin(cloth.y * 560.);
+    float patchy = ltNoise(cloth * 5.) * .6 + ltNoise(cloth * 17.) * .4;
+    diffuseColor.rgb *= .74 + patchy * .42 + thread * .05;
+    // Two dark woven lines and, between them, a row of stitched triangles
+    float band = step(.095, vObj.y) * step(vObj.y, .21);
+    vec2 cell = vec2(fract(cloth.x * 15.) - .5, (vObj.y - .1) / .1);
+    float tri = band * (1. - smoothstep(.0, .07, abs(cell.x) - (1. - cell.y) * .46)) * step(cell.y, 1.);
+    float hollow = 1. - smoothstep(.0, .07, abs(cell.x) - (1. - cell.y) * .46 + .2);
+    float stitched = .75 + .25 * step(.35, fract(vObj.y * 95.));
+    float lines = smoothstep(.006, .003, abs(vObj.y - .086)) + smoothstep(.006, .003, abs(vObj.y - .222));
+    vec3 maroon = vec3(.27, .022, .02);
+    diffuseColor.rgb = mix(diffuseColor.rgb, maroon * stitched, clamp(tri * (1. - hollow * .8) + lines, 0., 1.) * .92);
+    // Wet and dusty at the hem, dark in the folds
+    diffuseColor.rgb *= mix(.55, 1., smoothstep(.02, .3, vObj.y));
+    if (!gl_FrontFacing) diffuseColor.rgb *= .1;`,
+  normal: /* glsl */ `
+    {
+      vec2 w = vec2(vSkin.x * 2.35, vObj.y);
+      float e = .004;
+      float h = ltNoise(w * 60.) + ltNoise(w * 150.) * .5;
+      float hx = ltNoise((w + vec2(e, 0.)) * 60.) + ltNoise((w + vec2(e, 0.)) * 150.) * .5;
+      float hy = ltNoise((w + vec2(0., e)) * 60.) + ltNoise((w + vec2(0., e)) * 150.) * .5;
+      normal = normalize(normal + (vec3(hx - h, hy - h, 0.)) * .28);
+    }`,
+} as const;
+
+const a3 = new Vector3();
+const b3 = new Vector3();
+const UP = new Vector3(0, 1, 0);
+
+export class Visitor {
+  readonly group = new Group();
+  readonly lamp: LampUniforms = lampUniforms();
+  /** Tip of the staff in the visitor's own space. The lantern hangs below it. */
+  readonly tip = new Vector3();
+  private readonly body = new Group();
+  private readonly staff: Mesh;
+  private readonly sleeve: Mesh;
+  private readonly hand: Mesh;
+  private readonly move = { uDrag: { value: new Vector3() }, uHood: { value: 0 }, uBreath: { value: 0 } };
+  private lastYaw = 0;
+  private hood = 0;
+  private walked = 0;
+  private idle = 0;
+  private glance = 0;
+
+  constructor() {
+    const sway = /* glsl */ `
+      float low = 1. - smoothstep(0., .8, position.y);
+      transformed += uDrag * low * low;
+      transformed.xz *= 1. + uBreath * smoothstep(.35, .75, position.y) * (1. - smoothstep(.8, .95, position.y));
+      float ha = uHood * smoothstep(.84, 1., position.y);
+      float hc = cos(ha), hs = sin(ha);
+      transformed.xz = vec2(hc * transformed.x + hs * transformed.z, -hs * transformed.x + hc * transformed.z);`;
+    const vertexHead = 'uniform vec3 uDrag; uniform float uHood; uniform float uBreath;';
+    const wool = applyReveal(
+      lit(new MeshStandardMaterial({ color: '#8C7B66', roughness: 0.96, side: DoubleSide, vertexColors: true }), this.lamp, {
+        uniforms: this.move,
+        vertexHead,
+        vertex: sway,
+        head: WOOL.head,
+        color: WOOL.color,
+        normal: WOOL.normal,
+        wrap: 0.1,
+      }),
+      'neutral',
+      0.1,
+    );
+    const shawl = new Mesh(shawlGeometry(), wool);
+    shawl.castShadow = true;
+    // Darkness under the hood. It hides the inside of the cloth completely.
+    const dark = new Mesh(new SphereGeometry(1, 20, 16), new MeshBasicMaterial({ color: '#020203' }));
+    dark.position.set(0.012, 1.035, 0.005);
+    dark.scale.set(0.168, 0.165, 0.175);
+    this.body.add(shawl, dark);
+
+    const bare = applyReveal(
+      lit(new MeshStandardMaterial({ color: '#6b4c33', roughness: 0.7 }), this.lamp, {
+        head: NOISE,
+        color: 'diffuseColor.rgb *= .6 + .7 * ltNoise(vec2(vSkin.x * 60., vSkin.y * 9.));',
+      }),
+      'neutral',
+      0.1,
+    );
+    // Straight up from the origin, 1.45 m, crooked like a branch. The top bends over to hold the lantern.
+    const curve = new CatmullRomCurve3(
+      [
+        [0, 0, 0],
+        [0.018, 0.3, 0.012],
+        [-0.014, 0.62, -0.008],
+        [0.02, 0.95, 0.014],
+        [0.006, 1.24, 0.03],
+        [0.004, 1.38, 0.022],
+        [0, 1.43, -0.028],
+        [0, 1.405, -0.07],
+      ].map(([x, y, z]) => new Vector3(x, y, z)),
+    );
+    this.staff = new Mesh(new TubeGeometry(curve, 40, 0.0155, 7), bare);
+    this.staff.castShadow = true;
+
+    const cuff = applyReveal(
+      lit(new MeshStandardMaterial({ color: '#83725e', roughness: 0.96, side: DoubleSide }), this.lamp, {
+        head: NOISE,
+        color: 'diffuseColor.rgb *= (.7 + .45 * ltNoise(vec2(vSkin.x * 14., vSkin.y * 9.))) * (gl_FrontFacing ? 1. : .12);',
+        wrap: 0.1,
+      }),
+      'neutral',
+      0.1,
+    );
+    // From the shoulder (origin) along +Y, one metre long; stretched to the hand every frame.
+    this.sleeve = new Mesh(new CylinderGeometry(0.068, 0.1, 1, 16, 6, true).translate(0, 0.5, 0), cuff);
+    this.sleeve.castShadow = true;
+    const skin = applyReveal(lit(new MeshStandardMaterial({ color: COLOR.skinA, roughness: 0.6 }), this.lamp), 'neutral', 0.1);
+    this.hand = new Mesh(new SphereGeometry(0.036, 12, 10).scale(1, 1.25, 1), skin);
+    this.group.add(this.body, this.staff, this.sleeve, this.hand);
+  }
+
+  /** @param flame where the lantern's flame hangs, in the visitor's own space */
+  update(dt: number, t: number, pose: Readonly<PlayerPose>, flame: Vector3, hang: number): void {
+    const { group, body, move } = this;
+    group.position.set(pose.x, 0, pose.z);
+    group.rotation.y = pose.yaw;
+
+    const turned = angleDelta(this.lastYaw, pose.yaw);
+    this.lastYaw = pose.yaw;
+    if (dt > 0) {
+      // The hood follows a moment later, the hem hangs back.
+      this.hood = clamp(damp(this.hood - turned, 0, 7, dt), -0.7, 0.7);
+      this.walked += pose.speed * dt;
+      this.idle = pose.speed > 0.1 || pose.raise > 0.05 ? 0 : this.idle + dt;
+      // After standing still for a while: a look over the shoulder.
+      const look = this.idle > 12 && (this.idle - 12) % 14 < 3.2 ? 1 : 0;
+      this.glance = damp(this.glance, look, 2.5, dt);
+      const drag = clamp(pose.speed / 5, 0, 1);
+      const v = move.uDrag.value;
+      v.x = damp(v.x, clamp((turned / dt) * 0.035, -0.12, 0.12), 6, dt);
+      v.z = damp(v.z, drag * 0.17, 5, dt);
+    }
+    const stride = Math.PI / 0.62;
+    const amount = smoothstep(0.2, 2.2, pose.speed);
+    const beat = this.walked * stride;
+    body.position.y = Math.abs(Math.sin(beat)) * 0.022 * amount;
+    body.rotation.z = Math.sin(beat) * 0.028 * amount;
+    body.rotation.x = -0.05 * amount;
+    move.uHood.value = this.hood + this.glance * 1.25;
+    move.uBreath.value = Math.sin(t * 1.7) * 0.012;
+
+    // The staff ends right above the flame. Its foot trails behind when low and lifts when raised.
+    const tip = this.tip.set(flame.x, flame.y + hang, flame.z);
+    const foot = a3.set(lerp(0.27, 0.31, pose.raise), 0, lerp(0.62, 0.12, pose.raise));
+    // Keep the length: find the height of the foot.
+    const flat = (tip.x - foot.x) ** 2 + (tip.z + 0.07 - foot.z) ** 2;
+    foot.y = tip.y - Math.sqrt(Math.max(0.2, 1.405 ** 2 - flat));
+    this.staff.position.copy(foot);
+    b3.set(tip.x, tip.y, tip.z + 0.07)
+      .sub(foot)
+      .normalize();
+    this.staff.quaternion.setFromUnitVectors(UP, b3);
+
+    const grip = lerp(0.98, 0.74, pose.raise);
+    this.hand.position.copy(foot).addScaledVector(b3, grip);
+    this.hand.quaternion.copy(this.staff.quaternion);
+    // Shoulder to hand
+    const s = this.sleeve;
+    s.position.set(0.2, 0.755 + body.position.y, 0);
+    b3.copy(this.hand.position).sub(s.position);
+    const long = b3.length();
+    s.scale.set(1, Math.max(0.05, long - 0.02), 1);
+    s.quaternion.setFromUnitVectors(UP, b3.divideScalar(long || 1));
+  }
+}

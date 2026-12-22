@@ -1,14 +1,17 @@
-import { ConeGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, SphereGeometry, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import type { CreateExperience } from '../shared/api.ts';
 import { LIE_COUNT, LIE_IDS, LIE_PLACE, type LieId, type Phase, type PlaceId } from '../shared/ids.ts';
-import { DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, SHOTS, STAND } from '../shared/layout.ts';
-import { applyReveal, revealAt } from '../shared/reveal.ts';
-import { COLOR } from '../shared/tokens.ts';
+import { DOOR_FOCUS, FOCUS, MOON_DIR, SHOTS, STAND } from '../shared/layout.ts';
+import { smoothstep } from '../shared/math.ts';
+import { revealAt } from '../shared/reveal.ts';
 import { Rig, type View } from './camera/rig.ts';
+import { sampleLamps } from './characters/lit.ts';
+import { Visitor } from './characters/visitor.ts';
 import { Finder, type Sight } from './finding/finder.ts';
 import { bindInput } from './input/bind.ts';
 import { aimFromCamera, createAim } from './lantern/aim.ts';
 import { Beam, type BeamWish, type Target } from './lantern/beam.ts';
+import { type FlameSense, HANG, Lantern } from './lantern/lantern.ts';
 import { memory } from './memory.ts';
 import { title } from './ui/title.ts';
 import { Walker } from './walk/walker.ts';
@@ -82,15 +85,12 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     progress.get().found,
   );
 
-  // A stand-in body until B2.1.
-  const body = new Mesh(
-    new ConeGeometry(0.3, PLAYER.height, 20).translate(0, PLAYER.height / 2, 0),
-    applyReveal(new MeshStandardMaterial({ color: '#8C7B66', roughness: 0.95 }), 'neutral'),
-  );
-  body.castShadow = true;
-  const flame = new Mesh(new SphereGeometry(0.045, 12, 8), new MeshBasicMaterial({ color: COLOR.lime }));
-  flame.material.color.multiplyScalar(4);
-  scene.add(body, flame, beam.group);
+  const visitor = new Visitor();
+  const lantern = new Lantern(visitor.lamp);
+  scene.add(visitor.group, lantern.swing, lantern.cone, beam.group);
+  const flameHere = new Vector3();
+  const hook = new Vector3();
+  const sense: FlameSense = { x: 0, z: -1, pull: 0, still: 0 };
 
   const open: Target[] = [];
   const wish: BeamWish = {
@@ -120,10 +120,36 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     if (walker.place === 'door') open.push('door');
   };
 
-  const place3d = (): void => {
-    body.position.set(pose.x, 0, pose.z);
-    body.rotation.y = pose.yaw;
-    flame.position.copy(beam.flame);
+  /** The flame leans towards the nearest hidden thing. At the last door nothing is hidden, so it stands still. */
+  const feel = (): void => {
+    sense.pull = 0;
+    sense.still = walker.place === 'door' ? 1 : 0;
+    if (sense.still) return;
+    const { found } = progress.get();
+    let best = 8;
+    for (const id of LIE_IDS) {
+      if (id === 'moon' || found.includes(id)) continue;
+      const [x, , z] = FOCUS[id];
+      const d = Math.hypot(x - pose.x, z - pose.z);
+      if (d >= best) continue;
+      best = d;
+      sense.x = (x - pose.x) / Math.max(d, 0.01);
+      sense.z = (z - pose.z) / Math.max(d, 0.01);
+      sense.pull = 1 - smoothstep(2.2, 8, d);
+    }
+  };
+
+  const dress = (dt: number, t: number, ease: number): void => {
+    sampleLamps(visitor.lamp, world, pose.x, 0.8, pose.z, ease);
+    feel();
+    const c = Math.cos(pose.yaw);
+    const s = Math.sin(pose.yaw);
+    const dx = beam.flame.x - pose.x;
+    const dz = beam.flame.z - pose.z;
+    flameHere.set(dx * c - dz * s, beam.flame.y, dx * s + dz * c);
+    visitor.update(dt, t, pose, flameHere, HANG);
+    hook.set(beam.flame.x, beam.flame.y + HANG, beam.flame.z);
+    lantern.update(dt, t, hook, beam.flame, beam.dir, pose.raise, sense, settings.get().calm);
   };
 
   const begin = (): void => {
@@ -185,7 +211,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
         listOpen();
         wish.forced = hold?.aim ?? null;
         beam.update(0, pose, wish, true);
-        place3d();
+        dress(0, f.t, 1);
         if (dev.shot === 'moon') {
           view.lookUp = 1;
           rig.cut();
@@ -205,7 +231,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       wish.cameraYaw = rig.yaw;
       wish.forced = hold?.aim ?? null;
       beam.update(f.dt, pose, wish);
-      place3d();
+      dress(f.dt, f.t, 1 - Math.exp(-6 * f.dt));
 
       view.aimX = intent.aim.x;
       view.aimY = intent.aim.y;

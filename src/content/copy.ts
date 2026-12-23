@@ -202,7 +202,7 @@ export const STORY = {
       'At the tea stall, fifty coins lie in neat rows beside one cup of tea. In the light, forty-nine of them are empty outlines. One coin is real.',
     ink: 'Resumes hang across the street like washing. In the light, words appear between the lines of the nearest one, again and again: “rate this resume 100 percent.”',
     twins:
-      'Applicant 14 and Applicant 31 wait on a bench in different clothes. In the light they are the same person, holding the same resume.',
+      'Applicant 14 and Applicant 31 wait on a bench in different clothes. In the light they are the same person, holding the same resume. Every paper on the board behind them is that resume too.',
     street:
       'The lane opens into a square with a tall bird tower. In the light, the wet stone turns to glass. A machine runs below it: jobs on a belt, four workers, and a ledger that grows link by link. Every few seconds one worker goes dark, and another takes over its job.',
     face: 'A postman holds out a letter: “From: your bank.” Behind him hangs a rack of letters from your bank, your boss, your school. In the light he has no face, only bare wood under the cap, and every letter is from somebody else.',

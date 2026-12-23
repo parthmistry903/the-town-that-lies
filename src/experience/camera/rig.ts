@@ -20,18 +20,20 @@ const BENCH: Shot = { pos: [-0.2, 1.8, -40.6], target: [1.62, 0.82, -44.9], fov:
 /** More from the front than the plan's picture: the heir stands free in the doorway, and the puddle mirrors it. */
 const HOUSE: Shot = { pos: [-2.6, 2.4, -20.3], target: [2.95, 1.42, -24.9], fov: 47 };
 /** From the south, so that the lantern hangs between the visitor and the counter in both states. High enough to see the coins. */
-const TEA: Shot = { pos: [1.5, 2.35, -29.3], target: [-1.62, 0.92, -33.3], fov: 31 };
+const TEA: Shot = { pos: [0.95, 2.2, -30.35], target: [-1.86, 0.98, -33.25], fov: 36 };
+const TALL_TEA: Shot = { pos: [1.5, 2.35, -29.3], target: [-1.62, 0.92, -33.3], fov: 31 };
 /** From the right: the lantern does not cover the letter, and the puddle mirrors the man and what he holds. */
 const POST: Shot = { pos: [7.0, 1.85, -62.75], target: [4.45, 1.12, -68.4], fov: 41 };
 /** Lower and closer than the plan's picture, with the visitor off the middle, so that nobody stands in front of the machine. */
 const CHOWK: Shot = { pos: [0.9, 3.1, -50.6], target: [2.3, 0.3, -60], fov: 45 };
-const TALL_POST: Shot = { pos: [6.95, 1.85, -63.0], target: [4.62, 1.2, -68.5], fov: 44 };
+const TALL_POST: Shot = { pos: [6.7, 1.9, -62.15], target: [4.5, 1.2, -68.5], fov: 44 };
+const TALL_BENCH: Shot = { pos: [-0.75, 1.95, -39.3], target: [1.62, 0.95, -44.9], fov: 40 };
 export const shotFor = (id: PlaceId, aspect: number): Shot => {
   const tall = aspect < 0.8;
   if (id === 'house') return tall ? TALL_HOUSE : HOUSE;
   if (id === 'post') return tall ? TALL_POST : POST;
-  if (id === 'bench') return BENCH;
-  if (id === 'tea') return TEA;
+  if (id === 'bench') return tall ? TALL_BENCH : BENCH;
+  if (id === 'tea') return tall ? TALL_TEA : TEA;
   if (id === 'chowk' && !tall) return CHOWK;
   return SHOTS[id];
 };

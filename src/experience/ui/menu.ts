@@ -18,16 +18,19 @@ export class Menu {
   readonly root: HTMLDialogElement;
   private readonly hooks: MenuHooks;
   private sure = false;
+  private shown = false;
 
   constructor(hooks: MenuHooks) {
     this.hooks = hooks;
     this.root = el('dialog.menu', { 'aria-label': MENU.open });
-    this.root.addEventListener('close', () => {
-      this.sure = false;
-      hooks.held(false);
+    // Escape. The browser's own "close" event comes later, when somebody may already be back on the menu button.
+    this.root.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      this.close();
     });
+    this.root.addEventListener('close', () => this.gone());
     // A click on the dark around it closes it too.
-    this.root.addEventListener('click', (e) => e.target === this.root && this.root.close());
+    this.root.addEventListener('click', (e) => e.target === this.root && this.close());
   }
 
   get isOpen(): boolean {
@@ -35,12 +38,23 @@ export class Menu {
   }
 
   open(): void {
+    if (this.root.open) return;
     this.draw();
     this.root.showModal();
+    this.shown = true;
     this.hooks.held(true);
   }
   close(): void {
     if (this.root.open) this.root.close();
+    this.gone();
+  }
+
+  /** Once per closing, whoever closed it. A late event must not touch a menu that is open again. */
+  private gone(): void {
+    if (!this.shown || this.root.open) return;
+    this.shown = false;
+    this.sure = false;
+    this.hooks.held(false);
   }
 
   private draw(): void {

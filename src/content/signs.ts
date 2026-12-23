@@ -34,3 +34,7 @@ export const SHEET = {
 
 /** The two people on the bench. Numbers, not names: no real surname belongs next to a fake identity. */
 export const TWINS = { a: 'Applicant 14', b: 'Applicant 31', truth: 'The same resume' } as const;
+
+/** The rack behind the postman: everyone people trust by name, and who really wrote all of it. */
+export const SENDERS = ['Your bank', 'Tax office', 'The courier', 'Your boss', 'Your school', 'Landlord'] as const;
+export const FORGER = 'Somebody else';

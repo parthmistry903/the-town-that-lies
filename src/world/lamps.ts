@@ -56,6 +56,7 @@ export const LAMPS: readonly Lamp[] = [
   { id: 'cn', pos: [-3.3, 3.4, -69.1], kind: 'arm', color: WARM, power: 7, out: S },
   { id: 'post', pos: [6.15, 3.85, -69.05], kind: 'arm', color: WARM, power: 3, out: S, reach: 0.62 },
   { id: 'postFront', pos: [5.3, 3.35, -67.55], kind: 'arm', color: WARM, power: 10, out: S, reach: 2.1 },
+  { id: 'postRack', pos: [5.35, 2.36, -70.1], kind: 'glow', color: PANE, power: 2.6 },
   { id: 'last', pos: [-1.5, 3.1, -76.5], kind: 'arm', color: DEEP, power: 2, out: E },
   { id: 'oil0', pos: [1.62, 0.62, -74.2], kind: 'glow', color: DEEP, power: 0.5 },
   { id: 'oil1', pos: [-1.62, 0.62, -78.4], kind: 'glow', color: DEEP, power: 0.5 },

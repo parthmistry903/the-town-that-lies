@@ -5,12 +5,10 @@ import {
   InstancedMesh,
   Matrix4,
   type Mesh,
-  PlaneGeometry,
   RingGeometry,
   type Sphere,
   Vector3,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NO_MIRROR_LAYER } from '../engine/mirror.ts';
 import type { CreateWorld, World } from '../shared/api.ts';
 import { BOARDS, DOOR, FOCUS, type V3 } from '../shared/layout.ts';
@@ -25,7 +23,7 @@ import { createMoths } from './air/moths.ts';
 import { createDrips } from './air/rain.ts';
 import { createSteam } from './air/steam.ts';
 import { createAtlas } from './atlas/atlas.ts';
-import { CHALK, smallSheets, townBoards } from './atlas/boards.ts';
+import { CHALK, rackLetters, smallSheets, townBoards } from './atlas/boards.ts';
 import { signMaterial, signMesh } from './atlas/signs.ts';
 import { groundMaterial, groundUniforms, STREAKS } from './ground/material.ts';
 import { wetness } from './ground/puddles.ts';
@@ -43,7 +41,7 @@ import { FAKE_WINDOW, gateBroken, gateSignFrame, gateWhole, gateWindow, SIGN_HIN
 import { firstLaneLife, OIL_LAMPS } from './places/life.ts';
 import { BALCONY_STRING } from './places/sale.ts';
 import { STRINGS } from './places/square.ts';
-import { COIN, COINS, KETTLE } from './places/tea.ts';
+import { COIN, COINS, KETTLE, teaCoins, teaLane } from './places/tea.ts';
 import { createSky } from './sky/sky.ts';
 import { createUnderground } from './underground/scene.ts';
 
@@ -148,28 +146,12 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   const ink = { value: 0 };
   for (const mode of ['lie', 'truth'] as const) town.add(signMesh(atlas, smallSheets(mode), mode, signMaterial(atlas, mode, ink, true)));
   const page = new Vector3(...FOCUS.ink);
-  // Forty-nine coins that were never there: thin rings of light
-  // Broken outlines, each turned its own way
-  const ring = mergeGeometries([0, 1, 2].map((k) => new RingGeometry(0.0365, 0.0435, 9, 1, k * 2.1, 1.5))).rotateX(-Math.PI / 2);
-  const rings = new InstancedMesh(ring, truthLine(1.25), COINS.length - 1);
+  // Forty-nine coins that were never there: thin empty outlines, in the same heap and the same stacks
+  const ring = new RingGeometry(COIN.r - 0.0055, COIN.r + 0.001, 26, 1).rotateX(-Math.PI / 2);
+  const rings = new InstancedMesh(ring, truthLine(1.1), COINS.length - 1);
   COINS.filter((_, i) => i !== COIN.real).forEach(([x, y, z], i) => {
-    rings.setMatrixAt(i, new Matrix4().makeRotationY(i * 2.4).setPosition(x, y + 0.004, z));
+    rings.setMatrixAt(i, new Matrix4().setPosition(x, y + 0.006, z));
   });
-  // Forty-nine threads into the one that counts
-  const real = COINS[COIN.real] as V3;
-  const threads = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), truthLine(0.5), COINS.length - 1);
-  const way = new Vector3();
-  COINS.filter((_, i) => i !== COIN.real).forEach(([x, y, z], i) => {
-    way.set(real[0] - x, 0, real[2] - z);
-    const long = Math.max(0.01, way.length() - 0.044);
-    const middle = 0.5 + 0.022 / way.length();
-    const m = new Matrix4().makeRotationY(-Math.atan2(way.z, way.x));
-    threads.setMatrixAt(
-      i,
-      m.multiply(new Matrix4().makeScale(long, 1, 0.0032)).setPosition(x + way.x * middle, y + 0.003, z + way.z * middle),
-    );
-  });
-  town.add(threads);
   town.add(createGlint([COINS[COIN.real]?.[0] ?? 0, 1.17, COINS[COIN.real]?.[2] ?? 0]));
   town.add(rings, createSteam(KETTLE), createSteam([-2.33, 1.12, -32.3], 3, 0.07, 0.3));
 
@@ -181,6 +163,8 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
 
   const extras = new MeshBuilder(mulberry32(33));
   firstLaneLife(extras);
+  teaCoins(extras);
+  teaLane(extras);
   extras.mode('lie').surface('gate');
   gateWindow(extras);
   gateWhole(extras);
@@ -252,6 +236,9 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     signMesh(atlas, [{ word: 'letterLie', mode: 'lie', ...BOARDS.letter }], 'lie', signMaterial(atlas, 'lie', forged)),
     signMesh(atlas, [{ word: 'letterTruth', mode: 'truth', ...BOARDS.letter }], 'truth', signMaterial(atlas, 'truth', forged)),
   );
+  // Behind him a whole rack of trusted senders, and all of them are the same one
+  const rack = { value: 0 };
+  for (const mode of ['lie', 'truth'] as const) town.add(signMesh(atlas, rackLetters(mode), mode, signMaterial(atlas, mode, rack, true)));
   const face = new Vector3(...FOCUS.face);
   const heir = new Vector3(...FOCUS.heir);
   const sign = new Vector3(...FOCUS.sign);
@@ -387,6 +374,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
       turn(forged, revealAt(face) > 0.8 ? 1 : 0, f.dt);
       if (told === 1 && board.value > 0.985) board.value = 1;
       // Seconds of ink, running back faster than it came
+      rack.value = revealAt(face) > 0.8 ? Math.min(2.4, rack.value + (f.dt || 9)) : Math.max(0, rack.value - f.dt * 4);
       ink.value = revealAt(page) > 0.6 ? Math.min(1.4, ink.value + (f.dt || 9)) : Math.max(0, ink.value - f.dt * 3);
       // The light rests on the stone, and the stone gives way, further and further
       const raised = revealUniforms.uBeam.value.w;

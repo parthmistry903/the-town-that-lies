@@ -183,8 +183,9 @@
 }
 .keys-card {
   position: absolute;
+  /* Under the name. The lower edge belongs to the captions, and they move left when the notebook opens. */
   left: var(--edge);
-  bottom: 26px;
+  top: 72px;
   width: 292px;
   padding: 16px 18px 16px 12px;
   border-radius: 4px;
@@ -206,15 +207,9 @@
   transform: none;
   transition-delay: 0s;
 }
-/* In small or flat windows the caption needs the whole lower edge, so the card goes up under the name. */
-@media (max-width: 1080px), (max-height: 600px) {
-  .keys-card {
-    bottom: auto;
-    top: 64px;
-  }
-}
 @media (max-height: 600px) {
   .keys-card {
+    top: 64px;
     padding-block: 11px;
     font-size: 14.5px;
   }
@@ -224,7 +219,6 @@
 }
 @media (max-width: 720px) {
   .keys-card {
-    bottom: auto;
     top: 76px;
     width: min(290px, calc(100vw - 2 * var(--edge)));
     padding: 11px 14px 11px 8px;

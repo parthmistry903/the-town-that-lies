@@ -54,6 +54,7 @@ small{color:#a99c86;font-size:1rem}
 `.trim();
 
 const contact = [
+  [ROOM.portfolio, LINKS.portfolio],
   [ROOM.resume, LINKS.resume],
   [ROOM.github, LINKS.github],
   [ROOM.linkedin, LINKS.linkedin],
@@ -96,16 +97,16 @@ ${links(contact)}
 ${p(ROOM.pramaan)}
 ${results(['titleDefects', 'onePayment'])}
 ${links([
-  [ROOM.demo, LINKS.pramaanDemo],
   [ROOM.story, LINKS.pramaanStory],
+  [ROOM.demo, LINKS.pramaanDemo],
   [ROOM.code, LINKS.pramaanCode],
 ])}
 <h3>Inference</h3>
 ${p(ROOM.inference)}
 ${results(['hiddenWords', 'falseAlarms', 'copies'])}
 ${links([
-  [ROOM.demo, LINKS.inferenceDemo],
   [ROOM.story, LINKS.inferenceStory],
+  [ROOM.demo, LINKS.inferenceDemo],
   [ROOM.code, LINKS.inferenceCode],
 ])}
 </section>

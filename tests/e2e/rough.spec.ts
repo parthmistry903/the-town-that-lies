@@ -57,7 +57,7 @@ test('blocked storage, less motion, no sound, and a window that changes during t
 test('the room opens directly, with everything a recruiter needs', async ({ page }) => {
   await page.goto('/#room');
   await expect(page.getByRole('heading', { name: ROOM.title })).toBeVisible();
-  for (const name of [ROOM.resume, ROOM.github, ROOM.linkedin, ROOM.email])
+  for (const name of [ROOM.portfolio, ROOM.resume, ROOM.github, ROOM.linkedin, ROOM.email])
     await expect(page.getByRole('link', { name }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: ROOM.visitHeading })).toBeHidden();
   await page.getByRole('button', { name: ROOM.back }).click();

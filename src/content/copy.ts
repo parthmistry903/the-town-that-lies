@@ -94,11 +94,11 @@ export interface Page {
 }
 
 const PRAMAAN: readonly PageLink[] = [
-  { label: 'Open the demo', href: LINKS.pramaanDemo },
+  { label: 'See the showcase', href: LINKS.pramaanStory },
   { label: 'See the code', href: LINKS.pramaanCode },
 ];
 const INFERENCE: readonly PageLink[] = [
-  { label: 'Open the demo', href: LINKS.inferenceDemo },
+  { label: 'See the showcase', href: LINKS.inferenceStory },
   { label: 'See the code', href: LINKS.inferenceCode },
 ];
 
@@ -273,8 +273,9 @@ export const ROOM = {
   copied: 'Copied',
   resultCopyFailed: 'Copying was blocked. Here it is:',
   demo: 'Open the demo',
-  story: 'See how it works',
+  story: 'See the showcase',
   code: 'See the code',
+  portfolio: 'Portfolio',
   resume: 'Resume',
   github: 'GitHub',
   linkedin: 'LinkedIn',

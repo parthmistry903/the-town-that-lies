@@ -2,7 +2,7 @@ import { FOCUS, type V3 } from '../../shared/layout.ts';
 import { COLOR } from '../../shared/tokens.ts';
 import type { MeshBuilder } from '../kit/builder.ts';
 import * as F from '../kit/facade.ts';
-import { awning, crate, pot, sack } from '../kit/street.ts';
+import { awning, bicycle, crate, pot, sack } from '../kit/street.ts';
 import { lot } from '../lots.ts';
 import { MAT } from '../materials/ids.ts';
 import { alongFront } from './frame.ts';
@@ -11,13 +11,49 @@ import { signBack } from './office.ts';
 
 /** Where the steam rises. */
 export const KETTLE: V3 = [-2.72, 1.36, -34.55];
-export const COIN = { across: 5, along: 10, step: 0.098, r: 0.042, real: 27 } as const;
-/** Middle of every coin, on the counter. */
-export const COINS: readonly V3[] = Array.from({ length: COIN.across * COIN.along }, (_, i) => [
-  FOCUS.coins[0] + ((i % COIN.across) - (COIN.across - 1) / 2) * COIN.step,
-  FOCUS.coins[1] - 0.012,
-  FOCUS.coins[2] + (Math.floor(i / COIN.across) - (COIN.along - 1) / 2) * COIN.step,
-]);
+/** r and thick in metres. real = the one that counts, in the middle of the heap. */
+export const COIN = { r: 0.061, thick: 0.017, real: 0 } as const;
+/** Stacks, counted by somebody careful: where from the middle, along the counter and across, and how many. */
+export const STACKS: readonly (readonly [across: number, along: number, many: number])[] = [
+  [-0.13, -0.43, 9],
+  [-0.15, -0.27, 5],
+  [-0.13, 0.3, 8],
+  [-0.11, 0.45, 6],
+  [0.07, 0.42, 4],
+];
+/** And a heap that somebody just poured out: across, along, layer, tilt. */
+const HEAP: readonly (readonly [number, number, number, number])[] = [
+  [0, 0, 0, 0],
+  [0.13, 0.03, 0, 0],
+  [0.05, 0.135, 0, 0],
+  [-0.09, 0.105, 0, 0],
+  [-0.14, -0.03, 0, 0],
+  [-0.05, -0.135, 0, 0],
+  [0.09, -0.11, 0, 0],
+  [0.18, -0.2, 0, 0],
+  [0.03, -0.26, 0, 0],
+  [0.17, 0.17, 0, 0],
+  [-0.02, 0.255, 0, 0],
+  [0.2, -0.04, 0, 0],
+  [0.13, -0.33, 0, 0],
+  [0.075, -0.02, 1, 0.12],
+  [-0.03, 0.1, 1, -0.14],
+  [-0.075, -0.07, 1, 0.1],
+  [0.1, 0.1, 1, -0.1],
+  [0.04, -0.18, 1, 0.16],
+];
+const at = (across: number, along: number, up: number): V3 => [
+  FOCUS.coins[0] + across,
+  FOCUS.coins[1] - 0.012 + up,
+  FOCUS.coins[2] + along,
+];
+/** Underside of all fifty coins: the heap first, then the stacks. */
+export const COINS: readonly V3[] = [
+  ...HEAP.map(([x, z, layer]) => at(x, z, layer * (COIN.thick + 0.004))),
+  ...STACKS.flatMap(([x, z, many], s) =>
+    Array.from({ length: many }, (_, i) => at(x + Math.sin(i * 2.3 + s) * 0.005, z + Math.cos(i * 3.1 + s) * 0.005, i * COIN.thick)),
+  ),
+];
 
 const glass = (b: MeshBuilder, tea: boolean) => {
   b.paint(tea ? MAT.paint : MAT.brass, tea ? '#8E4A1E' : '#c9c4b4', 0.08);
@@ -150,7 +186,41 @@ export const teaStall = (b: MeshBuilder): void => {
     b.at(x(-33.1), 0, 0.25, () => {
       b.box(2.0, 0.95, 0.56, { bevel: 0.012, skip: ['bottom'] });
       b.paint(MAT.paint, '#C98A2E', 0.08);
-      for (let i = 0; i < 4; i++) b.at(-0.735 + i * 0.49, 0.2, 0.285, () => b.box(0.4, 0.58, 0.016, { bevel: 0.006, skip: ['back'] }));
+      // Four panels, each a frame around a darker field with a diamond, as on old trunks
+      for (let i = 0; i < 4; i++)
+        b.at(-0.735 + i * 0.49, 0.2, 0.285, () => {
+          b.paint(MAT.paint, '#9A6826', 0.1);
+          for (const y of [0, 0.52]) b.at(0, y, 0, () => b.box(0.4, 0.06, 0.02, { bevel: 0.005, skip: ['back'] }));
+          for (const k of [-1, 1]) b.at(k * 0.17, 0.06, 0, () => b.box(0.06, 0.46, 0.02, { skip: ['back', 'top', 'bottom'] }));
+          b.paint(MAT.paint, i % 2 ? '#5E2A1F' : '#26403D', 0.08);
+          b.at(0, 0.06, -0.004, () => b.box(0.28, 0.46, 0.008, { skip: ['back', 'top', 'bottom', 'left', 'right'] }));
+          b.paint(MAT.paint, '#A9823F', 0.1);
+          b.at(0, 0.29, 0.004, () =>
+            b.extrude(
+              [
+                [0.1, 0],
+                [0, 0.17],
+                [-0.1, 0],
+                [0, -0.17],
+              ],
+              0.012,
+              { back: false },
+            ),
+          );
+          b.paint(MAT.paint, i % 2 ? '#26403D' : '#5E2A1F', 0.08);
+          b.at(0, 0.29, 0.016, () =>
+            b.extrude(
+              [
+                [0.05, 0],
+                [0, 0.085],
+                [-0.05, 0],
+                [0, -0.085],
+              ],
+              0.008,
+              { back: false },
+            ),
+          );
+        });
       b.paint(MAT.stone, '#6f675e', 0.05);
       b.at(0, 0.95, 0, () => b.box(2.1, 0.045, 0.64, { bevel: 0.012, maxEdge: 0.22 }));
     });
@@ -224,31 +294,83 @@ export const teaStall = (b: MeshBuilder): void => {
         );
     });
   });
-  coins(b);
 };
 
 /** One coin, lying at the origin. */
-const coin = (b: MeshBuilder, k = 1) =>
+const coin = (b: MeshBuilder, face: boolean) => {
+  const { r, thick } = COIN;
   b.lathe(
-    [
-      [0.042 * k, 0],
-      [0.042 * k, 0.013 * k],
-      [0.036 * k, 0.015 * k],
-      [0.033 * k, 0.0115 * k],
-      [0.016 * k, 0.011 * k],
-      [0, 0.016 * k],
-    ],
-    k > 1 ? 26 : 14,
+    face
+      ? [
+          [r, 0],
+          [r, thick * 0.9],
+          [r * 0.88, thick],
+          [r * 0.8, thick * 0.72],
+          [0, thick * 0.72],
+        ]
+      : [
+          [r * 0.97, 0],
+          [r, thick * 0.2],
+          [r, thick * 0.85],
+          [r * 0.94, thick],
+        ],
+    16,
     30,
   );
+  if (!face) return;
+  // Struck: a lamp with its flame, too small to read, large enough to see
+  b.at(
+    0,
+    thick * 0.7,
+    0.008,
+    () =>
+      b.extrude(
+        [
+          [-0.028, 0],
+          [-0.018, -0.014],
+          [0.018, -0.014],
+          [0.028, 0],
+        ],
+        0.004,
+        { back: false },
+      ),
+    { x: -Math.PI / 2 },
+  );
+  b.at(
+    0,
+    thick * 0.7,
+    0.004,
+    () =>
+      b.extrude(
+        [
+          [0, 0.03],
+          [-0.009, 0.012],
+          [0, 0.003],
+          [0.009, 0.012],
+        ],
+        0.004,
+        { back: false },
+      ),
+    { x: -Math.PI / 2 },
+  );
+};
 
-/** Fifty of brass in the lie. In the light forty-nine are only broken outlines, and the real one stands up. */
-const coins = (b: MeshBuilder) => {
+/** Fifty of brass in the lie. In the light forty-nine are only outlines, and the real one stands up. Built in the browser: the files are full. */
+export const teaCoins = (b: MeshBuilder): void => {
+  const tops = new Set<number>();
+  let n = HEAP.length;
+  for (const [, , many] of STACKS) {
+    n += many;
+    tops.add(n - 1);
+  }
   COINS.forEach(([cx, cy, cz], i) => {
     b.sway(() => i / 50);
-    b.paint(MAT.brass, '#D3A24C', 0.12);
+    b.paint(MAT.brass, i % 4 === 1 ? '#B98A3A' : '#D9A850', 0.1);
     b.mode('lie').surface('chain');
-    b.crooked(cx, cy, cz, () => coin(b), 0.003, 1.5);
+    b.at(cx, cy + (i < HEAP.length && (HEAP[i]?.[2] ?? 0) > 0 ? 0.006 : 0), cz, () => coin(b, i < HEAP.length || tops.has(i)), {
+      y: i * 2.4,
+      x: HEAP[i]?.[3] ?? 0,
+    });
   });
   const [x, y, z] = COINS[COIN.real] as V3;
   b.sway(null);
@@ -330,4 +452,31 @@ const coins = (b: MeshBuilder) => {
     { y: 0.95 },
   );
   b.mode('neutral').surface('town').sway(null);
+};
+
+/** The lane beside the stall. Somebody came by bicycle for a glass of tea and left the milk standing. */
+export const teaLane = (b: MeshBuilder): void => {
+  b.at(-2.12, 0, -37.35, () => bicycle(b), { y: Math.PI / 2, x: 0.02 });
+  for (const [z, k] of [
+    [-36.5, 1],
+    [-36.2, 0.8],
+  ] as const)
+    b.at(-2.0, 0, z, () => {
+      b.paint(MAT.enamel, '#A9A79E', 0.06);
+      b.lathe(
+        [
+          [0, 0],
+          [0.13 * k, 0],
+          [0.14 * k, 0.03],
+          [0.14 * k, 0.34 * k],
+          [0.075 * k, 0.43 * k],
+          [0.075 * k, 0.5 * k],
+          [0.095 * k, 0.51 * k],
+          [0.095 * k, 0.55 * k],
+          [0, 0.57 * k],
+        ],
+        14,
+        35,
+      );
+    });
 };

@@ -56,7 +56,7 @@ export interface LitOptions {
   emissive?: string;
   /** Light that comes through from the other side. 0 for wood, .4 for cloth. */
   wrap?: number;
-  /** Never brighter than this. Edges right beside the lantern would sparkle and bloom in dots. */
+  /** Never brighter than this, and the colour stays. Edges right beside the lantern would sparkle and bloom in dots. */
   cap?: number;
 }
 
@@ -79,7 +79,7 @@ export const lit = <T extends Material>(material: T, lamp: LampUniforms, o: LitO
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${o.emissive ?? ''}`)
       .replace(
         '#include <opaque_fragment>',
-        `outgoingLight = min(outgoingLight, vec3(${(o.cap ?? 4).toFixed(2)}));\n#include <opaque_fragment>`,
+        `outgoingLight *= min(1., ${(o.cap ?? 4).toFixed(2)} / max(max(outgoingLight.r, outgoingLight.g), max(outgoingLight.b, 1e-4)));\n#include <opaque_fragment>`,
       )
       .replace(
         '#include <lights_fragment_end>',

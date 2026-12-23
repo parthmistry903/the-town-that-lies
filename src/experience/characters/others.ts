@@ -17,7 +17,7 @@ import { PLAYER } from '../../shared/layout.ts';
 import { clamp, lerp, smoothstep } from '../../shared/math.ts';
 import { applyReveal, revealUniforms } from '../../shared/reveal.ts';
 import type { Other } from '../net/feed.ts';
-import { shawlGeometry } from './visitor.ts';
+import { figureGeometry } from './visitor.ts';
 
 const MOST = 24;
 const UP = new Vector3(0, 1, 0);
@@ -26,9 +26,9 @@ const q = new Quaternion();
 const p = new Vector3();
 const one = new Vector3(1, 1, 1);
 const color = new Color();
-const WOOL = new Color('#2a3a70');
+const WOOL = new Color('#24315f');
 
-/** Other people in the street right now: a shape in a shawl and a light. Never invented. */
+/** Other people in the street right now: a shape in a hoodie and a light. Never invented. */
 export class Others {
   readonly group = new Group();
   private readonly bodies: InstancedMesh;
@@ -40,7 +40,7 @@ export class Others {
 
   constructor(world: Pick<World, 'lightAt'>) {
     this.world = world;
-    const shape = shawlGeometry(14, 18);
+    const shape = figureGeometry();
     shape.setAttribute('aFade', this.fade);
     const wool = new MeshStandardMaterial({ roughness: 0.96, side: DoubleSide, vertexColors: true });
     wool.onBeforeCompile = (s) => {

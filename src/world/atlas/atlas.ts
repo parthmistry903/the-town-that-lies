@@ -16,11 +16,12 @@ interface Item {
 const SIGN = '"Shrikhand", Georgia, serif';
 const SMALL = '"Atkinson Hyperlegible Next Variable", "Helvetica Neue", Arial, sans-serif';
 
-const fit = (g: G, text: string, font: string, size: number, max: number): number => {
-  g.font = `${size}px ${font}`;
+/** weight must be the one it is drawn with: bold letters are wider. */
+const fit = (g: G, text: string, font: string, size: number, max: number, weight = 400): number => {
+  g.font = `${weight} ${size}px ${font}`;
   const w = g.measureText(text).width;
   const s = w > max ? (size * max) / w : size;
-  g.font = `${s}px ${font}`;
+  g.font = `${weight} ${s}px ${font}`;
   return s;
 };
 
@@ -280,7 +281,7 @@ const notice =
 const noticeTruth: Draw = (g, w, h, random) => {
   dark(g, w, h, random);
   TWINS.truth.split(' ').forEach((word, i) => {
-    const s = fit(g, word, SMALL, h * 0.2, w * 0.68);
+    const s = fit(g, word, SMALL, h * 0.2, w * 0.78, 800);
     g.font = `800 ${s}px ${SMALL}`;
     g.textAlign = 'left';
     g.fillStyle = COLOR.limePale;
@@ -345,7 +346,7 @@ const envelope =
     g.textAlign = 'left';
     const words = (truth ? FORGER : (SENDERS[kind] as string)).split(' ');
     words.forEach((word, i) => {
-      const s = fit(g, word, SMALL, h * 0.4, w * (i ? 0.88 : 0.72));
+      const s = fit(g, word, SMALL, h * 0.4, w * (i ? 0.84 : 0.72), 800);
       g.font = `800 ${s}px ${SMALL}`;
       g.fillStyle = truth ? COLOR.limePale : '#1d150e';
       if (truth) {

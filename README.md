@@ -56,7 +56,7 @@ On a MacBook with an M3 chip and 8 GB of memory, in Chrome, 23 December 2026:
 | --- | --- |
 | Title page, compressed | 14.5 KB |
 | Everything on a first visit | 2,756 KB |
-| One frame at best quality | three out of four take less than 7.0 to 10.3 ms, depending on the place. I aimed for 8 ms and reach it in 3 of 16 test pictures |
+| One frame at best quality | three out of four take less than 8.2 to 12.3 ms, depending on the place, with other programs running. I aimed for 8 ms and missed it |
 | Script memory after two rounds of the street | 10.3 MB, the same as after one |
 | Tests | 313 unit and 21 browser tests: keyboard, mouse, touch, screen reader rules, no WebGL, no storage, no server |
 

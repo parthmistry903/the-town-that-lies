@@ -14,6 +14,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PlayerPose } from '../../shared/api.ts';
 import { angleDelta, clamp, damp, lerp, smoothstep } from '../../shared/math.ts';
 import { applyReveal } from '../../shared/reveal.ts';
@@ -380,7 +381,7 @@ export class Visitor {
   private readonly staff: Mesh;
   private readonly left = new Sleeve();
   private readonly right = new Sleeve();
-  private readonly hands: Group[] = [];
+  private readonly hands: Mesh[] = [];
   private readonly move = { uDrag: { value: new Vector3() }, uHood: { value: 0 }, uBreath: { value: 0 }, uLift: { value: 0 } };
   private lastYaw = 0;
   private hood = 0;
@@ -493,25 +494,24 @@ export class Visitor {
       'neutral',
       0,
     );
-    const palm = new SphereGeometry(1, 14, 10);
     for (const x of [-1, 1]) {
-      const hand = new Group();
-      const part = (px: number, py: number, pz: number, sx: number, sy: number, sz: number) => {
-        const p = new Mesh(palm, skin);
-        p.position.set(px, py, pz);
-        p.scale.set(sx, sy, sz);
-        hand.add(p);
-      };
-      if (x > 0) {
-        // A fist around the pole, which runs along its own Y: four fingers and a thumb across them
-        part(0, 0, 0, 0.034, 0.045, 0.034);
-        for (let i = 0; i < 4; i++) part(0.006, 0.03 - i * 0.019, -0.012, 0.031, 0.0115, 0.031);
-        part(-0.02, 0.02, 0.018, 0.014, 0.026, 0.017);
-      } else {
-        part(0, -0.02, 0, 0.026, 0.042, 0.034);
-        part(0.012, -0.05, -0.004, 0.018, 0.03, 0.029);
-        part(0.016, -0.018, -0.03, 0.012, 0.026, 0.012);
-      }
+      const part = (px: number, py: number, pz: number, sx: number, sy: number, sz: number) =>
+        new SphereGeometry(1, 14, 10).scale(sx, sy, sz).translate(px, py, pz);
+      const parts =
+        x > 0
+          ? [
+              // A fist around the pole, which runs along its own Y: four fingers and a thumb across them
+              part(0, 0, 0, 0.034, 0.045, 0.034),
+              ...[0, 1, 2, 3].map((k) => part(0.006, 0.03 - k * 0.019, -0.012, 0.031, 0.0115, 0.031)),
+              part(-0.02, 0.02, 0.018, 0.014, 0.026, 0.017),
+            ]
+          : [
+              part(0, -0.02, 0, 0.026, 0.042, 0.034),
+              part(0.012, -0.05, -0.004, 0.018, 0.03, 0.029),
+              part(0.016, -0.018, -0.03, 0.012, 0.026, 0.012),
+            ];
+      // One piece per hand: every separate finger would be drawn again in the mirror.
+      const hand = new Mesh(mergeGeometries(parts), skin);
       this.hands.push(hand);
       this.group.add(hand);
     }
@@ -575,7 +575,7 @@ export class Visitor {
       .normalize();
     this.staff.quaternion.setFromUnitVectors(UP, b3);
 
-    const [left, right] = this.hands as [Group, Group];
+    const [left, right] = this.hands as [Mesh, Mesh];
     right.position.copy(foot).addScaledVector(b3, lerp(0.64, 0.42, pose.raise));
     right.quaternion.copy(this.staff.quaternion);
     left.position.set(REST.left[0], REST.left[1] - sink, REST.left[2] - swing * 0.3);

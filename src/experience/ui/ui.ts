@@ -4,6 +4,7 @@ import { LIE_COUNT, type LieId, type PlaceId } from '../../shared/ids.ts';
 import { prefs } from '../prefs.ts';
 import { Captions, type HintSense, Hints } from './captions.ts';
 import { el, fill, ICON, icon } from './dom.ts';
+import { KeysCard } from './keys.ts';
 import { Menu } from './menu.ts';
 import { Notebook } from './notebook.ts';
 
@@ -34,6 +35,7 @@ export class TownUi {
   readonly menu: Menu;
   readonly captions = new Captions();
   private readonly hints: Hints;
+  private readonly keys: KeysCard;
   private readonly hooks: UiHooks;
   private readonly root: HTMLElement;
   private readonly line = el('p.caption-text', { role: 'status', 'aria-live': 'polite' });
@@ -49,11 +51,13 @@ export class TownUi {
   private coming: { id: LieId; wait: number } | null = null;
   private noteAt = 0;
   private walked = 0;
+  private told = false;
 
   constructor(parent: HTMLElement, canvas: HTMLCanvasElement, doneHints: readonly string[], hooks: UiHooks) {
     this.hooks = hooks;
     this.canvas = canvas;
     this.hints = new Hints(doneHints);
+    this.keys = new KeysCard(doneHints.includes('keys'));
     const held = () => hooks.street(!this.menu.isOpen && !this.notebook.byHand);
     this.notebook = new Notebook({ found: hooks.found, go: hooks.go, held, ...(hooks.extra ? { extra: hooks.extra } : {}) });
     this.menu = new Menu({
@@ -103,6 +107,7 @@ export class TownUi {
       el('nav.hud-name', {}, el('a', { href: LINKS.portfolio }, 'Parth Mistry')),
       el('div.hud-buttons', {}, this.bookButton, this.soundButton, menuButton),
       this.ringNode,
+      this.keys.root,
       el('div.caption', {}, this.hint, this.line),
       this.notebook.root,
     );
@@ -169,6 +174,7 @@ export class TownUi {
   /** Start again: nothing found, nothing learned. */
   reset(): void {
     this.hints.done.clear();
+    this.keys.again();
     this.captions.clear();
     this.coming = null;
     this.notebook.close();
@@ -178,7 +184,9 @@ export class TownUi {
   update(dt: number, s: Readonly<UiSense>): void {
     this.walked = s.walked;
     this.captions.update(dt);
-    if (this.hints.update(dt, s)) this.hooks.remember([...this.hints.done]);
+    if (this.keys.update(dt, s)) this.hints.done.add('keys');
+    if (this.hints.update(dt, s) || (this.keys.over && !this.told)) this.hooks.remember([...this.hints.done]);
+    this.told = this.keys.over;
 
     if (this.coming) {
       this.coming.wait -= dt;
@@ -199,7 +207,9 @@ export class TownUi {
     this.write();
     // The two hints that teach a move may stand under a line. The others wait.
     const must = this.hints.now === 'raise' || this.hints.now === 'walk';
-    const hint = this.captions.text && !must ? null : this.hintText(s);
+    // While the card with the keys is there, it says the same.
+    const twice = must && !this.keys.over;
+    const hint = twice || (this.captions.text && !must) ? null : this.hintText(s);
     if (hint !== this.shownHint) {
       this.shownHint = hint;
       if (hint) this.hint.textContent = hint;
@@ -215,6 +225,7 @@ export class TownUi {
 
   /** Nothing but the picture and one line: for the last door. */
   quiet(): void {
+    this.keys.hide();
     this.root.classList.add('quiet');
     this.notebook.close();
     this.coming = null;

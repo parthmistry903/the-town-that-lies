@@ -36,7 +36,16 @@ describe('captions', () => {
 });
 
 describe('hints', () => {
-  const s = (o: Partial<HintSense> = {}): HintSense => ({ time: 1, raised: 0, walked: 0, found: 0, pull: 0, atDoor: false, ...o });
+  const s = (o: Partial<HintSense> = {}): HintSense => ({
+    time: 1,
+    raised: 0,
+    walked: 0,
+    looked: 0,
+    found: 0,
+    pull: 0,
+    atDoor: false,
+    ...o,
+  });
   it('teach raising, then walking, then the flame, each once', () => {
     const h = new Hints([]);
     h.update(0.1, s());

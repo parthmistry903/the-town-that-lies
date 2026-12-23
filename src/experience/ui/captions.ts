@@ -55,6 +55,8 @@ export interface HintSense {
   /** Seconds the lantern has been up, in all. */
   raised: number;
   walked: number;
+  /** Seconds the camera keys were used. */
+  looked: number;
   found: number;
   /** 0..1, how strongly the flame leans. */
   pull: number;

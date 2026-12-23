@@ -23,7 +23,7 @@ beforeEach(() => {
 
 describe('keys', () => {
   it('walk, run and raise', () => {
-    core.keyDown('KeyW');
+    core.keyDown('ArrowUp');
     core.keyDown('ArrowRight');
     core.keyDown('ShiftLeft');
     core.keyDown('Space');
@@ -32,13 +32,31 @@ describe('keys', () => {
     expect(i.move.z).toBeCloseTo(-Math.SQRT1_2);
     expect(i.run && i.raise).toBe(true);
   });
-  it('W and the arrow together are not faster', () => {
-    core.keyDown('KeyW');
-    core.keyDown('ArrowUp');
-    expect(intent().move.z).toBe(-1);
+  it('W A S D look around and never walk', () => {
+    for (const [key, x, y] of [
+      ['KeyW', 0, 1],
+      ['KeyS', 0, -1],
+      ['KeyA', -1, 0],
+      ['KeyD', 1, 0],
+    ] as const) {
+      core.keyDown(key);
+      const i = intent();
+      expect([i.look.x, i.look.y], key).toEqual([x, y]);
+      expect([i.move.x, i.move.z], key).toEqual([0, 0]);
+      core.keyUp(key);
+    }
+  });
+  it('look, walk and raise at the same time', () => {
+    core.keyDown('KeyD');
+    core.keyDown('ArrowDown');
+    core.keyDown('Space');
+    const i = intent();
+    expect(i.look.x).toBe(1);
+    expect(i.move.z).toBe(1);
+    expect(i.raise).toBe(true);
   });
   it('are all released when the window loses focus', () => {
-    core.keyDown('KeyW');
+    core.keyDown('ArrowUp');
     core.keyDown('Space');
     core.releaseAll();
     expect(intent().move.z).toBe(0);
@@ -156,11 +174,32 @@ describe('one finger', () => {
 it('hears nothing while a panel is open', () => {
   core.keyDown('Space');
   core.setActive(false);
-  core.keyDown('KeyW');
+  core.keyDown('ArrowUp');
   core.wheel(100, 0);
   core.pointerDown(1, 5, 5, now, false, 0);
   const i = intent();
   expect(i.raise || i.move.z !== 0 || run(200) !== 0).toBe(false);
   core.setActive(true);
   expect(intent().raise).toBe(false);
+});
+
+describe('a finger that swipes', () => {
+  const swipe = (dx: number, dy: number) => {
+    const c = new InputCore();
+    c.setActive(true);
+    c.resize(400, 800);
+    c.pointerDown(1, 200, 400, 0, true);
+    for (let i = 1; i <= 10; i++) c.pointerMove(1, 200 + (dx * i) / 10, 400 + (dy * i) / 10, i * 10, true);
+    return c.update(1 / 60, 101);
+  };
+  it('sideways turns the view and does not walk', () => {
+    const i = swipe(-120, 10);
+    expect(i.lookBy).toBeGreaterThan(0.5);
+    expect(i.along).toBe(0);
+  });
+  it('up walks and does not turn', () => {
+    const i = swipe(20, -150);
+    expect(i.along).toBeGreaterThan(1);
+    expect(i.lookBy).toBe(0);
+  });
 });

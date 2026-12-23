@@ -19,10 +19,24 @@ export const HINTS = {
   raiseMouse: 'Hold the mouse button to raise the lantern',
   raiseTouch: 'Press and hold to raise the lantern',
   raiseKey: 'Hold Space to raise the lantern',
-  walkMouse: 'Scroll to walk, or use W A S D',
+  walkMouse: 'Scroll to walk, or use the arrow keys',
   walkTouch: 'Swipe up to walk',
   lean: 'The flame leans toward what is hidden',
   still: 'The flame is standing still',
+} as const;
+
+/** The lesson at the start, and the same list in the menu. */
+export const KEYS = {
+  keyboard: {
+    walk: { caps: ['↑', '←', '↓', '→'], name: 'Arrow keys', does: 'Walk, or scroll' },
+    look: { caps: ['W', 'A', 'S', 'D'], name: 'W A S D', does: 'Look around' },
+    raise: { caps: ['Space'], name: 'Space', does: 'Hold to raise the lantern, or hold the mouse button' },
+  },
+  touch: {
+    walk: { caps: ['↕'], name: 'Swipe up or down', does: 'Swipe up to walk' },
+    look: { caps: ['↔'], name: 'Swipe sideways', does: 'Swipe sideways to look around' },
+    raise: { caps: ['●'], name: 'Press and hold', does: 'Press and hold to raise the lantern' },
+  },
 } as const;
 
 /** The names of the places, for the menu and for screen readers. */
@@ -271,6 +285,7 @@ export const ROOM = {
 export const MENU = {
   open: 'Menu',
   map: 'Places',
+  keys: 'How to move',
   notebook: 'Notebook',
   notFound: 'Not found yet',
   notFoundAt: 'Still hidden at {place}',
@@ -291,7 +306,8 @@ export const MENU = {
 
 /** Only for people who cannot see the picture. */
 export const SPOKEN = {
-  street: 'A 3D street at night. Walk with W A S D or the arrow keys, hold Space to raise the lantern. The menu lists every place.',
+  street:
+    'A 3D street at night. Walk with the arrow keys, look around with W A S D, hold Space to raise the lantern. The menu lists every place.',
   at: 'You are at: {place}.',
   count: 'Notebook, {n} of {total} found',
 } as const;

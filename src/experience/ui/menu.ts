@@ -4,6 +4,7 @@ import type { Settings } from '../../shared/api.ts';
 import { LIE_IDS, LIE_PLACE, type LieId, PLACE_IDS, type PlaceId } from '../../shared/ids.ts';
 import { prefs } from '../prefs.ts';
 import { el, ICON, icon } from './dom.ts';
+import { keyList } from './keys.ts';
 import { privacy } from './notebook.ts';
 
 export interface MenuHooks {
@@ -112,6 +113,8 @@ export class Menu {
         el('h2', {}, MENU.map),
         el('ul.places', {}, ...PLACE_IDS.filter((id) => id !== 'door').map(place)),
         last,
+        el('h2', {}, MENU.keys),
+        keyList(matchMedia('(pointer: coarse)').matches).root,
         el('h2', {}, MENU.settings),
         toggle('sound', MENU.sound),
         toggle('calm', MENU.calm),

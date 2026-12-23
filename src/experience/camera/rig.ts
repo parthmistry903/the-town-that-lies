@@ -88,6 +88,31 @@ export const keepInside = (p: Vector3): void => {
   p.x = clamp(p.x, inSquare ? -7.5 : -1.95, inSquare ? 7.5 : 1.95);
 };
 
+/**
+ * The widest look around. The town is built for eyes that look north, so these are the angles that were checked in
+ * pictures at every place: no hole, no missing wall. Looking down also rises and pulls back, to show the ground behind.
+ */
+export const WIDE = { turn: 34 * RAD, side: 0.55, up: 20 * RAD, down: 24 * RAD, rise: 1.5, back: 1.7 } as const;
+
+const between = (z: number, from: number, to: number, soft = 1.2): number =>
+  smoothstep(from - soft, from, z) * (1 - smoothstep(to, to + soft, z));
+
+/**
+ * How much of the widest view there is room for, 0..1. Under the gate sign and among the hanging resumes the camera may
+ * not rise. Behind the garden wall there is no ground, and beside the house for sale there is a gap to the sky.
+ * @param z the visitor, @param camZ the camera before the look
+ */
+export const roomFor = (z: number, camZ: number): { left: number; right: number; low: number } => {
+  const sign = between(z, -12.6, -5.2);
+  const sheets = between(camZ, -48.5, -33);
+  const garden = between(camZ, -31, -14.5);
+  return {
+    left: 1 - 0.45 * between(camZ, -29, -18.5),
+    right: 1 - 0.88 * between(camZ, -21.5, -17.8),
+    low: 1 - Math.max(sign, sheets, garden),
+  };
+};
+
 export interface View {
   pose: Readonly<PlayerPose>;
   /** Pointer, -1..1. */
@@ -97,14 +122,19 @@ export interface View {
   /** 0..1 from the lantern: look at the sky. */
   lookUp: number;
   calm: boolean;
+  /** The visitor's own look around, -1..1. */
+  lookX: number;
+  lookY: number;
   /** The notebook covers a part of the picture: slide the subject out from under it. */
   aside: boolean;
 }
 
 /** The only thing that moves the camera. */
 export class Rig {
-  /** Heading of the camera, for walking with keys. */
+  /** Heading of the camera. */
   yaw = 0;
+  /** Heading without the look around: walking keeps its directions when the view is turned. */
+  heading = 0;
   /** The crane shot and the ending drive the camera themselves. The street view blends in where k is below 1. */
   readonly script = { k: 0, pos: new Vector3(), target: new Vector3(), fov: 46 };
   private readonly camera: PerspectiveCamera;
@@ -117,6 +147,9 @@ export class Rig {
   private skyward = false;
   private near = 0;
   private aside = 0;
+  private walkerZ = 0;
+  private lookX = 0;
+  private lookY = 0;
   private fresh = true;
 
   constructor(camera: PerspectiveCamera) {
@@ -174,6 +207,9 @@ export class Rig {
     else if (view.aimY > 0.94) this.skyward = true;
     const up = Math.max(view.lookUp, this.skyward ? 1 : live ? smoothstep(0.84, 0.98, view.aimY) : 0);
     this.up = damp(this.up, up, 2.6 * slow, dt);
+    this.walkerZ = pose.z;
+    this.lookX = view.lookX;
+    this.lookY = view.lookY;
     this.near = calm ? 0 : damp(this.near, pose.raise, 1.5, dt);
     this.aside = damp(this.aside, view.aside ? 1 : 0, 3.2, dt);
     this.write(calm ? 0 : 1, this.up, calm ? 0 : Math.sin(t * 0.55) * 0.016);
@@ -197,6 +233,21 @@ export class Rig {
     yaw -= CAM.turn * this.px * free;
     pitch += CAM.turn * this.py * free;
     pitch = lerp(pitch, Math.max(pitch + LOOK_UP_MAX * RAD, CAM.moonPitch), up * (1 - script.k));
+    this.heading = yaw;
+    const mine = 1 - script.k;
+    if (mine > 0 && (this.lookX !== 0 || this.lookY !== 0)) {
+      const room = roomFor(this.walkerZ, this.pos.z);
+      const x = this.lookX * mine * (this.lookX < 0 ? room.left : room.right);
+      const high = Math.max(0, this.lookY) * mine;
+      const low = Math.max(0, -this.lookY) * mine;
+      // A step to the other side keeps the visitor in the picture while it turns.
+      pos.x -= Math.cos(yaw) * WIDE.side * x;
+      pos.z += Math.sin(yaw) * WIDE.side * x + WIDE.back * low * room.low;
+      pos.y += WIDE.rise * low * room.low;
+      keepInside(pos);
+      yaw -= WIDE.turn * x;
+      pitch += WIDE.up * high - WIDE.down * low * lerp(0.6, 1, room.low);
+    }
     this.yaw = yaw;
     cam.position.copy(pos);
     cam.quaternion.setFromEuler(euler.set(pitch, yaw, 0));

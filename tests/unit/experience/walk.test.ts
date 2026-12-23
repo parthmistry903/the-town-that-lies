@@ -18,6 +18,8 @@ const want = (o: Partial<Intent> = {}): Intent => ({
   along: 0,
   aim: { x: 0, y: 0 },
   aimMoved: 9,
+  look: { x: 0, y: 0 },
+  lookBy: 0,
   raise: false,
   byKey: false,
   run: false,

@@ -10,6 +10,10 @@ export interface Intent {
   aim: { x: number; y: number };
   /** Seconds since the pointer last moved. */
   aimMoved: number;
+  /** Camera keys: x -1 left .. 1 right, y -1 down .. 1 up. */
+  look: { x: number; y: number };
+  /** A finger that swipes sideways turns the view, in parts of the widest view. */
+  lookBy: number;
   raise: boolean;
   /** Raised with Space, not with a pointer. */
   byKey: boolean;
@@ -23,6 +27,8 @@ export const INPUT = {
   /** 95 % of a wheel tick is walked after 120 ms. */
   wheelLambda: 25,
   metresPerSwipePixel: 0.021,
+  /** A swipe over the whole width of the screen turns this many parts of the widest view. */
+  turnPerWidth: 2.4,
   tapSlop: 10,
   holdMs: 180,
   /** A finger that was swiping and then rests this long raises the lantern. */
@@ -33,22 +39,23 @@ export const INPUT = {
   fingerLift: 44,
 } as const;
 
-const KEYS: Readonly<Record<string, 'up' | 'down' | 'left' | 'right' | 'run' | 'raise'>> = {
-  KeyW: 'up',
+type Key = 'up' | 'down' | 'left' | 'right' | 'lookUp' | 'lookDown' | 'lookLeft' | 'lookRight' | 'run' | 'raise';
+const KEYS: Readonly<Record<string, Key>> = {
   ArrowUp: 'up',
-  KeyS: 'down',
   ArrowDown: 'down',
-  KeyA: 'left',
   ArrowLeft: 'left',
-  KeyD: 'right',
   ArrowRight: 'right',
+  KeyW: 'lookUp',
+  KeyS: 'lookDown',
+  KeyA: 'lookLeft',
+  KeyD: 'lookRight',
   ShiftLeft: 'run',
   ShiftRight: 'run',
   Space: 'raise',
 };
 export const isTownKey = (code: string): boolean => code in KEYS;
 
-type Finger = 'none' | 'undecided' | 'walk' | 'raise';
+type Finger = 'none' | 'undecided' | 'walk' | 'look' | 'raise';
 
 /** All input rules without a browser: events go in, one Intent per frame comes out. Times in ms, positions in CSS pixels. */
 export class InputCore {
@@ -57,6 +64,8 @@ export class InputCore {
     along: 0,
     aim: { x: 0, y: 0 },
     aimMoved: 1e3,
+    look: { x: 0, y: 0 },
+    lookBy: 0,
     raise: false,
     byKey: false,
     run: false,
@@ -81,6 +90,7 @@ export class InputCore {
   private restY = 0;
   private restT = 0;
   private swipe = 0;
+  private turn = 0;
   private glide = 0;
   private swipeV = 0;
   private swipeT = 0;
@@ -114,6 +124,7 @@ export class InputCore {
     this.wheelFrame = 0;
     this.wheelLeft = 0;
     this.swipe = 0;
+    this.turn = 0;
     this.glide = 0;
   }
 
@@ -162,7 +173,8 @@ export class InputCore {
     if (id !== this.fingerId) return;
     this.settleFinger(t);
     if (this.finger === 'undecided' && Math.hypot(x - this.startX, y - this.startY) > INPUT.tapSlop) {
-      this.finger = 'walk';
+      // Mostly sideways: the view turns. Anything else walks.
+      this.finger = Math.abs(x - this.startX) > Math.abs(y - this.startY) * 1.5 ? 'look' : 'walk';
     }
     if (Math.hypot(x - this.restX, y - this.restY) > INPUT.tapSlop) {
       this.restX = x;
@@ -175,7 +187,8 @@ export class InputCore {
       const dt = Math.max(1, t - this.swipeT) / 1000;
       this.swipeV += (up / dt - this.swipeV) * 0.45;
       this.swipeT = t;
-    } else if (this.finger === 'raise') this.pointTo(x, y - INPUT.fingerLift);
+    } else if (this.finger === 'look') this.turn += (this.lastX - x) * (INPUT.turnPerWidth / this.width);
+    else if (this.finger === 'raise') this.pointTo(x, y - INPUT.fingerLift);
     this.lastX = x;
     this.lastY = y;
   }
@@ -202,6 +215,8 @@ export class InputCore {
     let z = 0;
     const pointer = this.mouseDown || this.finger === 'raise';
     let key = false;
+    let lx = 0;
+    let ly = 0;
     i.run = false;
     for (const code of this.held) {
       const k = KEYS[code];
@@ -209,6 +224,10 @@ export class InputCore {
       else if (k === 'down') z += 1;
       else if (k === 'left') x -= 1;
       else if (k === 'right') x += 1;
+      else if (k === 'lookLeft') lx -= 1;
+      else if (k === 'lookRight') lx += 1;
+      else if (k === 'lookUp') ly += 1;
+      else if (k === 'lookDown') ly -= 1;
       else if (k === 'run') i.run = true;
       else key = true;
     }
@@ -217,6 +236,10 @@ export class InputCore {
     const long = Math.hypot(x, z) || 1;
     i.move.x = x / long;
     i.move.z = z / long;
+    i.look.x = lx;
+    i.look.y = ly;
+    i.lookBy = this.turn;
+    this.turn = 0;
     i.raise = pointer || key;
     i.byKey = key && !pointer;
 
@@ -236,7 +259,8 @@ export class InputCore {
   /** A resting finger becomes the lantern hand. */
   private settleFinger(t: number): void {
     const rested =
-      (this.finger === 'undecided' && t - this.startT >= INPUT.holdMs) || (this.finger === 'walk' && t - this.restT >= INPUT.restMs);
+      (this.finger === 'undecided' && t - this.startT >= INPUT.holdMs) ||
+      ((this.finger === 'walk' || this.finger === 'look') && t - this.restT >= INPUT.restMs);
     if (!rested) return;
     this.finger = 'raise';
     this.pointTo(this.lastX, this.lastY - INPUT.fingerLift);

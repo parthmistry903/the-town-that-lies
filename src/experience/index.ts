@@ -6,6 +6,7 @@ import { BOARDS, DOOR_FOCUS, FOCUS, MOON_DIR, PLAYER, SQUARE, STAND, type V3 } f
 import { damp, smoothstep } from '../shared/math.ts';
 import { revealAt } from '../shared/reveal.ts';
 import { Sound } from './audio/sound.ts';
+import { Look } from './camera/look.ts';
 import { Rig, TITLE_SHOT, type View } from './camera/rig.ts';
 import { Cast } from './characters/cast.ts';
 import { sampleLamps } from './characters/lit.ts';
@@ -83,6 +84,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const beam = new Beam(ctx.quality.get().tier);
   ctx.quality.subscribe((now) => beam.setTier(now.tier));
   const rig = new Rig(camera);
+  const look = new Look();
   const aim = createAim();
   const { core } = bindInput(canvas);
   core.setActive(false);
@@ -177,7 +179,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
 
   const open: Target[] = [];
   const wish: BeamWish = { raise: false, byKey: false, touch: false, aimMoved: 0, aim, open, cameraYaw: 0, forced: null };
-  const view: View = { pose, aimX: 0, aimY: 0, touch: false, lookUp: 0, calm: false, aside: false };
+  const view: View = { pose, aimX: 0, aimY: 0, touch: false, lookUp: 0, calm: false, lookX: 0, lookY: 0, aside: false };
   const sight: Sight = {
     place: null,
     reveal: (id) => {
@@ -191,7 +193,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     door: 0,
   };
   const sense: FlameSense = { x: 0, z: -1, pull: 0, still: 0, plain: 0 };
-  const uiSense: UiSense = { time: 0, raised: 0, walked: 0, found: 0, pull: 0, atDoor: false, touch: false, keys: true };
+  const uiSense: UiSense = { time: 0, raised: 0, walked: 0, looked: 0, found: 0, pull: 0, atDoor: false, touch: false, keys: true };
   const flameHere = new Vector3();
   const hook = new Vector3();
   /** Tests and pictures hold the lantern themselves. */
@@ -299,6 +301,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     stage: (stage) => events.emit('door', { stage }),
   });
   const enterDoor = (): void => {
+    look.home();
     setPhase('door');
     core.setActive(false);
     ui.quiet();
@@ -356,6 +359,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   const stand = (id: PlaceId): void => {
     ui.putAway();
     walker.put(...STAND[id]);
+    look.home();
     rig.cut();
   };
 
@@ -404,6 +408,12 @@ export const createExperience: CreateExperience = async (ctx, world) => {
         return [p.x, p.y] as const;
       },
       doorTested: () => tested,
+      look: (x: number, y: number) => look.set(x, y),
+      stand: (x: number, z: number) => {
+        walker.put(x, z);
+        rig.cut();
+      },
+      camera: () => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: rig.yaw }),
     });
   }
 
@@ -456,7 +466,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
         walker.update(
           f.dt,
           intent,
-          rig.yaw,
+          rig.heading,
           beam.face ?? (pose.speed < 0.05 && sense.pull > 0.45 ? HALF * Math.atan2(-sense.x, -sense.z) : null),
         );
       changePlace(f.dt);
@@ -499,6 +509,17 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       view.lookUp = Math.max(beam.lookUp, hold?.aim === 'moon' ? 1 : 0);
       view.calm = calm;
       view.aside = ui.notebook.isOpen;
+      if (playing)
+        look.update(f.dt, {
+          keyX: intent.look.x,
+          keyY: intent.look.y,
+          by: intent.lookBy,
+          walking: pose.speed > 0.4,
+          backing: Math.cos(pose.yaw) < -0.3,
+          calm,
+        });
+      view.lookX = look.x;
+      view.lookY = look.y;
       rig.update(f.dt, f.t, view);
       dress(f.dt, f.t, 1 - Math.exp(-6 * f.dt));
       sound.update(f.dt, pose, camera.position.x);
@@ -523,6 +544,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       uiSense.time += f.dt;
       if (up) uiSense.raised += f.dt;
       uiSense.walked = walker.walked;
+      uiSense.looked = look.used;
       uiSense.found = progress.get().found.length;
       uiSense.pull = sense.pull;
       uiSense.atDoor = walker.place === 'door';

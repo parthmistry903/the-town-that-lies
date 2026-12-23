@@ -312,6 +312,37 @@ const letter =
     else for (const [i, part] of parts.entries()) put(part, h * (0.63 + i * 0.26), h * 0.27, '800');
   };
 
+/** Senders everybody trusts. Behind all of them is the same one. The words move to content/signs.ts. */
+export const SENDERS = ['Your bank', 'Tax office', 'The courier', 'Your boss', 'Your school', 'The landlord'] as const;
+const FORGER = 'Somebody else';
+
+/** One envelope in the rack: a coloured band, a stamp, the sender as large as it fits. */
+const envelope =
+  (kind: number, truth: boolean): Draw =>
+  (g, w, h, random) => {
+    if (truth) dark(g, w, h, random);
+    else {
+      paper(g, w, h, random, ['#F0E8D6', '#E3C99A', '#D5DDD8', '#F0E8D6', '#E6D3B8', '#DCD6E0'][kind]);
+      g.fillStyle = ['#2F4B6E', '#7A1D1A', '#B5651D', '#35524A', '#2F4B6E', '#5a3a1c'][kind] as string;
+      g.fillRect(0, 0, w, h * 0.13);
+      g.fillStyle = '#7A1D1A';
+      g.fillRect(w * 0.84, h * 0.2, w * 0.1, h * 0.2);
+    }
+    g.textAlign = 'left';
+    const words = (truth ? FORGER : (SENDERS[kind] as string)).split(' ');
+    words.forEach((word, i) => {
+      const s = fit(g, word, SMALL, h * 0.4, w * (i ? 0.88 : 0.72));
+      g.font = `800 ${s}px ${SMALL}`;
+      g.fillStyle = truth ? COLOR.limePale : '#1d150e';
+      if (truth) {
+        g.shadowColor = COLOR.lime;
+        g.shadowBlur = s * 0.2;
+      }
+      g.fillText(word, w * 0.06, h * (0.5 + i * 0.37));
+      g.shadowBlur = 0;
+    });
+  };
+
 /** A small old brass plate, letters cut by hand: dark in the groove, a light edge below. */
 const nameplate: Draw = (g, w, h, random) => {
   g.fillStyle = '#c0954a';
@@ -556,7 +587,7 @@ const sketch =
     }
   };
 
-const ITEMS = {
+export const ITEMS = {
   gateLie: { w: 896, h: 308, draw: twoLines(SIGNS.gateLie, '#7A1D1A', '#F4D789', '#F0B84A', '#2a0806') },
   gateTruth: { w: 896, h: 308, draw: twoLinesOfLight(SIGNS.gateTruth) },
   saleLie: { w: 640, h: 243, draw: twoLines(SIGNS.saleLie, '#E9D9B4', '#7A1D1A', '#2F4B6E', 'rgba(60,30,10,.35)') },
@@ -569,6 +600,11 @@ const ITEMS = {
   letterLie: { w: 340, h: 240, draw: letter(SIGNS.letterLie.en, false) },
   letterTruth: { w: 340, h: 240, draw: letter(SIGNS.letterTruth.en, true) },
   nameplate: { w: 384, h: 128, draw: nameplate },
+  rackT: { w: 190, h: 120, draw: envelope(0, true) },
+  ...(Object.fromEntries(SENDERS.map((_, i) => [`rack${i}`, { w: 190, h: 120, draw: envelope(i, false) }])) as Record<
+    `rack${number}`,
+    Item
+  >),
   fakeWindow: { w: 330, h: 306, draw: fakeWindow },
   chalk: { w: 420, h: 297, draw: chalk },
   loanTag: { w: 240, h: 150, draw: tag },

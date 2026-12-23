@@ -2,7 +2,8 @@ import { BOARDS, FOCUS } from '../../shared/layout.ts';
 import { LOCK } from '../places/chain.ts';
 import { SKETCHES } from '../places/door.ts';
 import { NOTICES, SHEETS } from '../places/office.ts';
-import type { Word } from './atlas.ts';
+import { RACK } from '../places/square.ts';
+import { SENDERS, type Word } from './atlas.ts';
 import type { Board } from './signs.ts';
 
 const EAST = -Math.PI / 2;
@@ -45,6 +46,23 @@ export const townBoards = (): Board[] => [
 
 /** A secret without a page: children drew on the wall by the gate, and somebody painted over it. Only lines, the wall stays. */
 export const CHALK: Board = { word: 'chalk', mode: 'truth', pos: [-2.5, 1.72, 0.15], yaw: EAST, w: 2.1, h: 1.485, tilt: 0.02 };
+
+/** The rack in the post office. When the big letter turns, these turn too, from the postman outwards. */
+export const rackLetters = (mode: 'lie' | 'truth'): Board[] =>
+  Array.from({ length: RACK.across * RACK.rows }, (_, i) => {
+    const [c, r] = [i % RACK.across, Math.floor(i / RACK.across)];
+    const x = RACK.x + (c - (RACK.across - 1) / 2) * RACK.stepX;
+    return {
+      word: (mode === 'lie' ? `rack${(i * 5 + r) % SENDERS.length}` : 'rackT') as Word,
+      mode,
+      pos: [x + Math.sin(i * 5.1) * 0.012, RACK.y + r * RACK.stepY + 0.175, -70 - RACK.deep + 0.17 + Math.sin(i * 3.3) * 0.02],
+      yaw: SOUTH + Math.sin(i * 2.7) * 0.07,
+      w: 0.46,
+      h: 0.29,
+      tilt: Math.sin(i * 7.7) * 0.05,
+      lag: 0.15 + 0.07 * (Math.abs(x - 4.8) * 4 + r),
+    };
+  });
 
 /** The small resumes. Once the beam rests on the big one, they light up one after another, 40 ms apart, from the middle outwards. */
 export const smallSheets = (mode: 'lie' | 'truth'): Board[] => {

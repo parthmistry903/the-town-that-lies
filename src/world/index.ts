@@ -25,7 +25,7 @@ import { createMoths } from './air/moths.ts';
 import { createDrips } from './air/rain.ts';
 import { createSteam } from './air/steam.ts';
 import { createAtlas } from './atlas/atlas.ts';
-import { CHALK, smallSheets, townBoards } from './atlas/boards.ts';
+import { CHALK, rackLetters, smallSheets, townBoards } from './atlas/boards.ts';
 import { signMaterial, signMesh } from './atlas/signs.ts';
 import { groundMaterial, groundUniforms, STREAKS } from './ground/material.ts';
 import { wetness } from './ground/puddles.ts';
@@ -252,6 +252,9 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
     signMesh(atlas, [{ word: 'letterLie', mode: 'lie', ...BOARDS.letter }], 'lie', signMaterial(atlas, 'lie', forged)),
     signMesh(atlas, [{ word: 'letterTruth', mode: 'truth', ...BOARDS.letter }], 'truth', signMaterial(atlas, 'truth', forged)),
   );
+  // Behind him a whole rack of trusted senders, and all of them are the same one
+  const rack = { value: 0 };
+  for (const mode of ['lie', 'truth'] as const) town.add(signMesh(atlas, rackLetters(mode), mode, signMaterial(atlas, mode, rack, true)));
   const face = new Vector3(...FOCUS.face);
   const heir = new Vector3(...FOCUS.heir);
   const sign = new Vector3(...FOCUS.sign);
@@ -387,6 +390,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
       turn(forged, revealAt(face) > 0.8 ? 1 : 0, f.dt);
       if (told === 1 && board.value > 0.985) board.value = 1;
       // Seconds of ink, running back faster than it came
+      rack.value = revealAt(face) > 0.8 ? Math.min(2.4, rack.value + (f.dt || 9)) : Math.max(0, rack.value - f.dt * 4);
       ink.value = revealAt(page) > 0.6 ? Math.min(1.4, ink.value + (f.dt || 9)) : Math.max(0, ink.value - f.dt * 3);
       // The light rests on the stone, and the stone gives way, further and further
       const raised = revealUniforms.uBeam.value.w;

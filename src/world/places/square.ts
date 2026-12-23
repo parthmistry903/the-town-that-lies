@@ -248,13 +248,16 @@ const parcel = (b: MeshBuilder, w: number, h: number, d: number) => {
   b.at(0, h / 2, 0, () => b.box(w + 0.006, 0.014, d + 0.006, { maxEdge: 9 }));
 };
 
+/** The rack behind the counter of the post office, in metres. x is its middle, z of the wall is -70. */
+export const RACK = { x: 5.15, y: 1.0, w: 2.2, h: 1.5, deep: 0.6, across: 4, rows: 3, stepX: 0.55, stepY: 0.5 } as const;
+
 export const postOffice = (b: MeshBuilder): void => {
   const l = lot('POST');
   const mid = (l.from + l.to) / 2;
   house(b, l, ({ w, h, wood }) => {
     const color = '#5F281D';
     const door = { x: 7.35 - mid, y: 0.45, w: 1.25, h: 2.3 };
-    const window = { x: 5.0 - mid, y: 1.15, w: 1.35, h: 1.25 };
+    const window = { x: RACK.x - mid, y: RACK.y, w: RACK.w, h: RACK.h };
     F.wall(b, { w, h, color, openings: [door, window], sides: l.depth, foot: 0.7 });
     F.otla(b, { w, door: door.x });
     b.at(door.x, door.y, 0, () => {
@@ -272,60 +275,25 @@ export const postOffice = (b: MeshBuilder): void => {
           b.box(i % 2 ? 0.2 : 0.28, 0.33, 0.07, { bevel: 0.01, skip: ['back'] }),
         );
     b.at(0, 0.72, 0.02, () => b.box(w, 0.09, 0.08, { bevel: 0.012, skip: ['back'] }));
-    // The window with parcels and a scale behind the glass
+    // A wide open hatch, and behind it the rack: one compartment for every letter that waits
     b.at(window.x, window.y, 0, () => {
-      F.shutters(b, { w: window.w, h: window.h, color: '#35437A', open: 1.6, lit: true, glow: '#A5672C' });
-      b.at(-0.36, 0.01, -0.09, () => parcel(b, 0.34, 0.24, 0.14));
-      b.at(-0.33, 0.255, -0.1, () => parcel(b, 0.24, 0.16, 0.12));
-      b.at(0.02, 0.01, -0.09, () => parcel(b, 0.22, 0.32, 0.12));
-      b.at(0.42, 0.01, -0.09, () => {
-        b.paint(MAT.brass, COLOR.brass, 0.05);
-        b.lathe(
-          [
-            [0.07, 0],
-            [0.07, 0.015],
-            [0.012, 0.03],
-            [0.012, 0.3],
-            [0, 0.31],
-          ],
-          9,
-          40,
-        );
-        b.tube(
-          [
-            [-0.15, 0.27, 0],
-            [0, 0.3, 0],
-            [0.15, 0.25, 0],
-          ],
-          0.007,
-          5,
-        );
-        for (const [x, y] of [
-          [-0.15, 0.14],
-          [0.15, 0.12],
-        ] as const) {
-          b.at(x, y, 0, () =>
-            b.lathe(
-              [
-                [0, 0],
-                [0.05, 0.004],
-                [0.065, 0.02],
-              ],
-              9,
-              60,
-            ),
-          );
-          b.tube(
-            [
-              [x - 0.055, y + 0.02, 0],
-              [x, y + 0.13, 0],
-              [x + 0.055, y + 0.02, 0],
-            ],
-            0.003,
-            3,
-          );
-        }
-      });
+      const [w2, back] = [window.w / 2, -RACK.deep];
+      b.paint(MAT.wood, '#3a2415', 0.08).grain('x');
+      b.plane([-w2, 0, back], [window.w, 0, 0], [0, window.h, 0], 0.4);
+      b.plane([-w2, 0, -0.2], [0, 0, back + 0.2], [0, window.h, 0], 0.4);
+      b.plane([w2, 0, back], [0, 0, -back - 0.2], [0, window.h, 0], 0.4);
+      b.plane([-w2, window.h, -0.2], [0, 0, back + 0.2], [window.w, 0, 0], 0.5);
+      b.paint(MAT.wood, '#7a5430', 0.1);
+      for (let r = 0; r < RACK.rows; r++)
+        b.at(0, r * RACK.stepY, back + 0.13, () => b.box(window.w, 0.028, 0.24, { skip: ['back', 'left', 'right'], maxEdge: 0.5 }));
+      for (let c = 1; c < RACK.across; c++)
+        b.at(-w2 + c * RACK.stepX, 0, back + 0.12, () => b.box(0.024, window.h, 0.2, { skip: ['back', 'top', 'bottom'], maxEdge: 0.5 }));
+      // Frame, sill and a small roof edge, thick enough to throw a shadow on the wall
+      b.paint(MAT.wood, wood, 0.08);
+      for (const k of [-1, 1])
+        b.at(k * (w2 + 0.04), -0.04, 0.03, () => b.box(0.12, window.h + 0.08, 0.2, { bevel: 0.014, skip: ['back'] }));
+      b.at(0, window.h, 0.04, () => b.box(window.w + 0.3, 0.11, 0.24, { bevel: 0.016, skip: ['back'] }));
+      b.at(0, -0.08, 0.1, () => b.box(window.w + 0.3, 0.08, 0.42, { bevel: 0.016, skip: ['back'] }));
     });
     // Three brass slots: town, country, everywhere else
     b.paint(MAT.wood, wood, 0.05);

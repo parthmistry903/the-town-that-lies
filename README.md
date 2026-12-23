@@ -70,7 +70,7 @@ if (rvMask < .5) discard;  // a truth exists only in the light
 
 Shadows follow the same rule, so whatever disappears takes its shadow with it. There is no second scene to switch to. The code is in [`src/shared/reveal.ts`](src/shared/reveal.ts).
 
-**Made in code.** The town loads no image files, 3D models or sound files. Functions build the columns, balconies and tiled roofs from numbers. The sound is calculated in the browser too, down to the rain dripping from the eaves.
+**Made in code.** The town has no image files, ready-made 3D models or recorded sounds. Functions build the columns, balconies and tiled roofs from numbers. The sound is calculated in the browser too, down to the rain dripping from the eaves.
 
 **The light is calculated in advance.** [`scripts/bake.ts`](scripts/bake.ts) sends rays from every corner of the street to the lamps around it and stores the result with the shapes. Your browser gets soft light and shade without having to work them out.
 

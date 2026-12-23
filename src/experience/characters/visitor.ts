@@ -1,15 +1,17 @@
 import {
   BufferGeometry,
   CatmullRomCurve3,
-  CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
+  FrontSide,
   Group,
+  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   SphereGeometry,
   TubeGeometry,
+  Vector2,
   Vector3,
 } from 'three';
 import type { PlayerPose } from '../../shared/api.ts';
@@ -19,33 +21,40 @@ import { blob, glassRings } from './blob.ts';
 import { type LampUniforms, lampUniforms, lit, NOISE } from './lit.ts';
 
 /**
- * The visitor: short, broad, woollen. An indigo shawl with a red end laid over the head, a crooked staff, a brass lantern.
+ * The visitor: somebody of today in a hoodie, hood up, with a crooked pole and a brass lantern.
  * Faces north (-Z), feet on y = 0. Only darkness inside the hood.
  */
 export const HEIGHT = 1.25;
+/** Where the legs hang from. */
+const HIP = 0.43;
 
-/** Shape of the shawl from the hem up: height, half width, half depth, how far the middle leans back. */
+/** Shape of the hoodie from the hem up: height, half width, half depth, how far the middle leans back. */
 const ROWS: readonly (readonly [y: number, w: number, d: number, back: number])[] = [
-  [0.075, 0.405, 0.365, 0.05],
-  [0.13, 0.385, 0.345, 0.045],
-  [0.24, 0.365, 0.33, 0.035],
-  [0.42, 0.345, 0.305, 0.025],
-  [0.6, 0.318, 0.272, 0.018],
-  [0.74, 0.332, 0.255, 0.012],
-  [0.835, 0.322, 0.228, 0.01],
-  [0.895, 0.2, 0.192, 0.012],
-  [0.96, 0.194, 0.206, 0.016],
-  [1.04, 0.19, 0.214, 0.024],
-  [1.12, 0.176, 0.206, 0.036],
-  // Round on top, always: a shawl laid over a head. Never pointed and never white.
-  [1.18, 0.145, 0.172, 0.05],
-  [1.222, 0.103, 0.125, 0.062],
-  [1.243, 0.052, 0.065, 0.072],
+  [0.385, 0.18, 0.15, 0.004],
+  [0.393, 0.206, 0.176, 0.004],
+  [0.45, 0.208, 0.178, 0.004],
+  [0.468, 0.226, 0.196, 0.006],
+  [0.52, 0.243, 0.212, 0.008],
+  [0.61, 0.238, 0.204, 0.008],
+  [0.7, 0.24, 0.186, 0.006],
+  [0.77, 0.234, 0.17, 0.006],
+  [0.815, 0.2, 0.154, 0.01],
+  [0.85, 0.168, 0.15, 0.02],
+  [0.895, 0.162, 0.164, 0.03],
+  [0.96, 0.17, 0.184, 0.036],
+  [1.04, 0.177, 0.198, 0.04],
+  [1.12, 0.168, 0.19, 0.048],
+  // Round on top, always. Never pointed and never pale.
+  [1.18, 0.138, 0.158, 0.058],
+  [1.222, 0.097, 0.114, 0.068],
+  [1.243, 0.05, 0.06, 0.076],
   // Closed. A hole here shows as a dark star from above.
-  [1.25, 0.0004, 0.0004, 0.078],
+  [1.25, 0.0004, 0.0004, 0.08],
 ];
 /** Dark on purpose, see DECISIONS.md. */
-export const WOOL_COLOR = '#1f2c57';
+export const CLOTH_COLOR = '#1b264c';
+const TROUSERS = '#3b3a40';
+const SHOES = '#8d7f69';
 const SIDES = 48;
 
 const rowAt = (v: number, i: 0 | 1 | 2 | 3): number => {
@@ -57,16 +66,10 @@ const rowAt = (v: number, i: 0 | 1 | 2 | 3): number => {
   const [a, b, c, d] = [p(k - 1), p(k), p(k + 1), p(k + 2)];
   return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 };
+const bump = (x: number, at: number, wide: number): number => Math.exp(-(((x - at) / wide) ** 2));
 
-/**
- * The end of the shawl, thrown over the left shoulder: 1 where it lies, 0 elsewhere. Its edge runs from the right hip
- * up to the left shoulder. The shader below draws the same line in colour.
- */
-const thrown = (u: number, y: number): number =>
-  smoothstep(-0.012, 0.012, y - 0.47 - (u - 0.5) * 0.95) * smoothstep(0.905, 0.88, y) * smoothstep(0.1, 0.16, u);
-
-/** One piece of cloth, open at the front: a dark oval for the face, edges that overlap a little further down. */
-export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
+/** Body and hood in one piece. Open in front of the face, closed below the chin. */
+export const hoodieGeometry = (rows = 68, sides = SIDES): BufferGeometry => {
   const pos: number[] = [];
   const uv: number[] = [];
   const shade: number[] = [];
@@ -78,48 +81,41 @@ export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
     const d = rowAt(v, 2);
     const back = rowAt(v, 3);
     // Half of the opening, as an angle. Widest at the eyes.
-    const face = 0.92 * Math.exp(-(((y - 1.035) / 0.085) ** 2)) - 0.13 * smoothstep(0.98, 0.84, y);
-    const loose = smoothstep(0.9, 0.05, y);
+    const face = 0.84 * Math.sqrt(Math.max(0, 1 - ((y - 1.03) / 0.12) ** 2));
     for (let s = 0; s <= sides; s++) {
       const u = s / sides;
-      // 0 is the front seam, PI the back.
+      // 0 is the front, PI the back.
       const a = lerp(face, Math.PI * 2 - face, u);
       const behind = 0.5 - 0.5 * Math.cos(a);
+      const sag = 0.905 - 0.05 * behind + 0.006 * Math.sin(a * 2 + 0.8);
+      const belly = smoothstep(0.47, 0.52, y) * smoothstep(0.8, 0.62, y);
       const fold =
-        (Math.sin(a * 7 + 0.6 + Math.sin(y * 4) * 0.5) * 0.034 + Math.sin(a * 11 + 2.1 + y * 2) * 0.017 + Math.sin(a * 4 - y * 3) * 0.02) *
-          loose *
-          (0.55 + behind * 0.8) +
-        Math.sin(a * 5 + y * 9) * 0.004 * smoothstep(0.7, 0.95, y) * smoothstep(1.24, 1.1, y) +
-        // Cloth gathers in the neck, and two folds run down the back of the head
-        (Math.exp(-(((y - 0.925 - 0.012 * Math.cos(a)) / 0.017) ** 2)) * 0.02 +
-          Math.exp(-(((y - 0.982 - 0.03 * Math.cos(a)) / 0.02) ** 2)) * 0.013) *
-          behind +
-        (Math.exp(-(((a - 2.7) / 0.16) ** 2)) + Math.exp(-(((a - 3.65) / 0.16) ** 2))) *
-          0.011 *
-          smoothstep(0.98, 1.06, y) *
-          smoothstep(1.26, 1.16, y) +
-        // Three heavy folds that run up to the shoulder with the staff
-        (Math.exp(-(((a - 3.35 + (0.8 - y) * 1.15) / 0.17) ** 2)) * 0.078 +
-          Math.exp(-(((a - 2.75 + (0.8 - y) * 0.75) / 0.13) ** 2)) * 0.055 -
-          Math.exp(-(((a - 3.03 + (0.8 - y) * 0.95) / 0.12) ** 2)) * 0.05) *
-          smoothstep(0.05, 0.25, y) *
-          smoothstep(0.86, 0.72, y);
-      // The rim of the hood is rolled outwards.
-      const rim = Math.exp(-((Math.min(u, 1 - u) / 0.035) ** 2)) * smoothstep(0.88, 0.98, y) * smoothstep(1.24, 1.1, y);
-      // Below the chin one edge lies over the other.
-      const over = 0.07 * smoothstep(0.86, 0.97, u) * smoothstep(0.97, 0.84, y);
-      const k = 1 + fold / w + rim * 0.12 + over + 0.075 * thrown(u, y);
-      const lop = 0.02 * smoothstep(0.8, 1.2, y);
-      // The hem hangs lower on the left.
-      const hang = (0.022 * Math.sin(a + 0.4) + 0.012 * Math.sin(a * 3)) * smoothstep(0.35, 0.05, y);
-      pos.push(
-        Math.sin(a) * w * k + lop,
-        y + fold * 0.6 * loose + hang + Math.sin(a) * 0.028 * smoothstep(0.55, 0.8, y) * smoothstep(0.98, 0.86, y),
-        -Math.cos(a) * d * k + back,
-      );
+        // Soft cloth sinks onto the ribbed hem
+        (Math.sin(a * 3 + y * 34) * 0.006 + Math.sin(a * 5 - y * 21 + 1.3) * 0.006 + Math.sin(a * 2 + y * 58 + 0.7) * 0.0035) * belly +
+        // The hood lies in a thick fold around the neck. It hangs lowest in the middle of the back and runs up towards the chin.
+        (bump(y, sag, 0.032) * 0.052 - bump(y, sag + 0.06, 0.016) * 0.015 - bump(y, sag - 0.045, 0.012) * 0.018) * lerp(0.3, 1, behind) +
+        bump(y, sag + 0.1, 0.022) * 0.012 * behind +
+        // Creases that pull from the fold up into the hood
+        (bump(a - y * 1.6, 0.95, 0.09) +
+          bump(a + y * 1.6, 5.33, 0.09) -
+          (bump(a - y * 1.2, 1.62, 0.1) + bump(a + y * 1.2, 4.66, 0.1)) * 0.8) *
+          0.012 *
+          smoothstep(0.88, 0.95, y) *
+          smoothstep(1.17, 1.02, y) +
+        // Two dents beside the seam, and the seam itself
+        (bump(a, 2.45, 0.2) + bump(a, 3.83, 0.2)) * -0.006 * smoothstep(0.95, 1.04, y) * smoothstep(1.24, 1.14, y) +
+        bump(a, Math.PI, 0.035) * 0.005 * smoothstep(0.92, 0.97, y) * smoothstep(1.25, 1.2, y);
+      // The edge of the hood is a rolled hem.
+      const rim = bump(Math.min(u, 1 - u), 0.012, 0.022) * smoothstep(0.92, 0.98, y) * smoothstep(1.2, 1.1, y);
+      const k = 1 + fold / w + rim * 0.1;
+      pos.push(Math.sin(a) * w * k, y + fold * 0.25, -Math.cos(a) * d * k + back);
       uv.push(u, v);
       // Deep folds keep the dark.
-      const deep = clamp(1 + fold * 11, 0.22, 1.35) * lerp(0.75, 1, smoothstep(0.86, 0.95, Math.abs(y - 0.9) + 0.86));
+      const deep =
+        clamp(1 + fold * 16, 0.4, 1.3) *
+        (1 - 0.6 * bump(y, sag - 0.047, 0.012)) *
+        (1 - 0.35 * bump(y, sag + 0.058, 0.012) * behind) *
+        (1 - 0.4 * bump(y, 0.462, 0.007));
       shade.push(deep, deep, deep);
     }
   }
@@ -138,88 +134,240 @@ export const shawlGeometry = (rows = 44, sides = SIDES): BufferGeometry => {
   return g;
 };
 
-const WOOL = {
-  head: `${NOISE}`,
-  color: /* glsl */ `
-    float girth = 2.35;
-    vec2 cloth = vec2(vSkin.x * girth, vObj.y);
-    float thread = sin(cloth.x * 520.) * sin(cloth.y * 560.);
-    float patchy = ltNoise(cloth * 5.) * .6 + ltNoise(cloth * 17.) * .4;
-    // Indigo, tied and dyed: small rings of undyed dots, as in Kutch
-    vec2 g = cloth * 15. + vec2(0., .5 * step(1., mod(floor(cloth.x * 15.), 2.)));
-    vec2 q = fract(g) - .5;
-    float ring = abs(length(q) - .27);
-    float knots = smoothstep(.075, .035, ring) * step(.0, sin(atan(q.y, q.x) * 7.)) + smoothstep(.09, .05, length(q));
-    // The other end of the cloth, madder red, over the left shoulder
-    float line = vObj.y - .47 - (vSkin.x - .5) * .95;
-    float over = step(0., line) * step(vObj.y, .895) * step(.13, vSkin.x);
-    float border = step(0., line) * step(line, .045) * step(vObj.y, .895) * step(.13, vSkin.x);
-    vec3 undyed = vec3(.66, .52, .33);
-    diffuseColor.rgb = mix(diffuseColor.rgb, undyed, clamp(knots, 0., 1.) * .8 * (1. - over));
-    vec3 madderRed = vec3(.33, .028, .02);
-    diffuseColor.rgb = mix(diffuseColor.rgb, madderRed, over);
-    float stripes = smoothstep(.0035, .0015, abs(fract(line * 9.) - .5) / 9.);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .33, .07), max(border * (.35 + .65 * step(.5, fract(cloth.x * 26.))), over * stripes * .7));
-    diffuseColor.rgb *= .74 + patchy * .42 + thread * .05;
-    // Two dark woven lines and, between them, a row of stitched triangles
-    float band = step(.128, vObj.y) * step(vObj.y, .272);
-    vec2 cell = vec2(fract(cloth.x * 12.) - .5, (vObj.y - .135) / .13);
-    float tri = band * (1. - smoothstep(.0, .07, abs(cell.x) - (1. - cell.y) * .46)) * step(cell.y, 1.);
-    float hollow = 1. - smoothstep(.0, .07, abs(cell.x) - (1. - cell.y) * .46 + .2);
-    float stitched = .75 + .25 * step(.35, fract(vObj.y * 95.));
-    float lines = smoothstep(.013, .009, abs(vObj.y - .108)) + smoothstep(.009, .006, abs(vObj.y - .288));
-    vec3 maroon = vec3(.5, .035, .024);
-    // A pale woven ground makes the pattern readable from far away
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .37, .22), band * .5);
-    diffuseColor.rgb = mix(diffuseColor.rgb, maroon * stitched, clamp(tri * (1. - hollow * .8) + lines, 0., 1.) * .92);
-    // A stitched seam down the back of the hood, and a red woven rim around the face
-    float up = smoothstep(.93, .97, vObj.y);
-    float seam = smoothstep(.0055, .0025, abs(vSkin.x - .5)) * (.45 + .55 * step(.4, fract(vObj.y * 60.)));
-    float rimBand = smoothstep(.05, .044, min(vSkin.x, 1. - vSkin.x));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .07, .045), seam * up * .85);
-    diffuseColor.rgb = mix(diffuseColor.rgb, maroon, rimBand * up * .9);
-    // Wet and dusty at the hem, dark in the folds
-    diffuseColor.rgb *= mix(.72, 1., smoothstep(.06, .3, vObj.y));
+/** One trouser leg, hanging from the hip at y = 0. */
+const legGeometry = (sides = 16): BufferGeometry =>
+  new LatheGeometry(
+    [
+      [0.02, -0.375],
+      [0.066, -0.37],
+      [0.073, -0.35],
+      [0.069, -0.33],
+      [0.079, -0.305],
+      [0.074, -0.28],
+      [0.082, -0.2],
+      [0.092, -0.08],
+      [0.094, 0.02],
+      [0.03, 0.05],
+    ].map(([x, y]) => new Vector2(x, y)),
+    sides,
+  );
+const shoeGeometry = (sides = 14): BufferGeometry => {
+  // Round toe, flat sole. The heel is what one sees from behind.
+  const g = new SphereGeometry(1, sides, 10);
+  const at = g.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const y = at.getY(i);
+    at.setXYZ(i, at.getX(i) * 0.06 * (1 - 0.12 * Math.max(0, y)), Math.max(-0.5, y) * (y > 0 ? 0.058 : 0.07), at.getZ(i) * 0.108 - 0.03);
+  }
+  g.computeVertexNormals();
+  return g.translate(0, -HIP + 0.036, 0);
+};
+
+const ARM = { rows: 22, cap: 5, sides: 16, upper: 0.215, fore: 0.225 } as const;
+const cA = new Vector3();
+const cT = new Vector3();
+const cN = new Vector3();
+const cB = new Vector3();
+const cC = new Vector3();
+const elbow = new Vector3();
+
+/**
+ * A sleeve from the shoulder to the wrist: one closed piece of cloth, laid along a bent arm again in every frame.
+ * It begins inside the shoulder, so it cannot come apart from the body.
+ */
+export class Sleeve {
+  readonly geometry = new BufferGeometry();
+  private readonly at: Float32BufferAttribute;
+  private readonly to: Float32BufferAttribute;
+
+  constructor() {
+    const { rows, sides } = ARM;
+    const count = (rows + 1) * (sides + 1);
+    this.at = new Float32BufferAttribute(new Float32Array(count * 3), 3);
+    this.to = new Float32BufferAttribute(new Float32Array(count * 3), 3);
+    const uv: number[] = [];
+    const index: number[] = [];
+    for (let r = 0; r <= rows; r++)
+      for (let s = 0; s <= sides; s++) {
+        uv.push(s / sides, Math.max(0, r - ARM.cap) / (rows - ARM.cap));
+        if (r === rows || s === sides) continue;
+        const a = r * (sides + 1) + s;
+        index.push(a, a + 1, a + sides + 1, a + 1, a + sides + 2, a + sides + 1);
+      }
+    this.geometry.setAttribute('position', this.at);
+    this.geometry.setAttribute('normal', this.to);
+    this.geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+    this.geometry.setIndex(index);
+  }
+
+  /** @param out where the elbow points, roughly */
+  lay(shoulder: Vector3, wrist: Vector3, out: Vector3): void {
+    const { rows, sides, cap, upper, fore } = ARM;
+    cA.copy(wrist).sub(shoulder);
+    const long = Math.max(0.05, cA.length());
+    cA.divideScalar(long);
+    // Two bones: how far the elbow stands off the straight line
+    const along = clamp((long * long + upper * upper - fore * fore) / (2 * long), 0, upper);
+    const off = Math.sqrt(Math.max(0.0004, upper * upper - along * along));
+    cB.copy(out).addScaledVector(cA, -out.dot(cA)).normalize();
+    elbow.copy(shoulder).addScaledVector(cA, along).addScaledVector(cB, off);
+    // Control point of a curve that passes close to the elbow, softer than a bone
+    cC.copy(elbow).multiplyScalar(1.7).addScaledVector(shoulder, -0.35).addScaledVector(wrist, -0.35);
+    const side = cN.crossVectors(cA, cB).normalize();
+    let n = 0;
+    for (let r = 0; r <= rows; r++) {
+      const v = Math.max(0, r - cap) / (rows - cap);
+      const t = v;
+      cT.copy(cC)
+        .sub(shoulder)
+        .multiplyScalar(2 * (1 - t));
+      cA.copy(wrist)
+        .sub(cC)
+        .multiplyScalar(2 * t);
+      cT.add(cA).normalize();
+      cA.copy(shoulder)
+        .multiplyScalar((1 - t) * (1 - t))
+        .addScaledVector(cC, 2 * t * (1 - t))
+        .addScaledVector(wrist, t * t);
+      let wide =
+        v > 0.9
+          ? 0.047 + 0.005 * smoothstep(0.9, 0.93, v)
+          : lerp(0.092, 0.066, smoothstep(0, 0.75, v)) + 0.007 * bump(v, 0.83, 0.05) + 0.004 * Math.sin(v * 46) * smoothstep(0.3, 0.5, v);
+      if (r === rows) wide = 0.02;
+      if (r < cap) {
+        // Round shoulder
+        const c = (1 - r / cap) * Math.PI * 0.5;
+        cA.addScaledVector(cT, -Math.sin(c) * wide);
+        wide *= Math.max(0.02, Math.cos(c));
+      }
+      cB.crossVectors(cT, side).normalize();
+      for (let s = 0; s <= sides; s++) {
+        const a = (s / sides) * Math.PI * 2;
+        const x = Math.cos(a);
+        const y = Math.sin(a);
+        // The inside of the bend is pressed together
+        const k = wide * (1 + 0.07 * Math.sin(a * 2 + v * 19) * bump(v, 0.48, 0.2));
+        this.to.setXYZ(n, side.x * x + cB.x * y, side.y * x + cB.y * y, side.z * x + cB.z * y);
+        this.at.setXYZ(n, cA.x + this.to.getX(n) * k, cA.y + this.to.getY(n) * k, cA.z + this.to.getZ(n) * k);
+        n++;
+      }
+    }
+    this.at.needsUpdate = this.to.needsUpdate = true;
+  }
+}
+
+/** Where things are when somebody only stands there with the lantern low. Also the shape of the other visitors. */
+const SHOULDER = [0.185, 0.752, 0.004] as const;
+const REST = { left: [-0.278, 0.375, -0.035], right: [0.5, 0.62, -0.02] } as const;
+
+/** Somebody else in the street: the same person in one piece, few triangles, nothing moves. */
+export const figureGeometry = (): BufferGeometry => {
+  const parts: { g: BufferGeometry; k: number }[] = [{ g: hoodieGeometry(26, 20), k: 1 }];
+  for (const x of [-1, 1]) {
+    parts.push({ g: legGeometry(8).translate(x * 0.098, HIP, 0), k: 0.5 }, { g: shoeGeometry(8).translate(x * 0.098, HIP, 0), k: 1.7 });
+    const sleeve = new Sleeve();
+    sleeve.lay(
+      new Vector3(x * SHOULDER[0], SHOULDER[1], SHOULDER[2]),
+      new Vector3(...(x < 0 ? REST.left : REST.right)),
+      new Vector3(x * 0.4, -0.5, 0.8),
+    );
+    parts.push({ g: sleeve.geometry, k: 1 });
+  }
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const shade: number[] = [];
+  const index: number[] = [];
+  for (const { g, k } of parts) {
+    const at = g.getAttribute('position');
+    const to = g.getAttribute('normal');
+    const own = g.getAttribute('color');
+    const from = pos.length / 3;
+    for (let i = 0; i < at.count; i++) {
+      pos.push(at.getX(i), at.getY(i), at.getZ(i));
+      nor.push(to.getX(i), to.getY(i), to.getZ(i));
+      const c = (own ? own.getX(i) : 1) * k;
+      shade.push(c, c, c);
+    }
+    const ix = g.getIndex();
+    if (ix) for (let i = 0; i < ix.count; i++) index.push(ix.getX(i) + from);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new Float32BufferAttribute(shade, 3));
+  g.setIndex(index);
+  return g;
+};
+
+/** Brushed cotton: fine knit, a little worn. */
+const KNIT = /* glsl */ `
+  float knit = sin(cloth.x * 640.) * sin(cloth.y * 420.);
+  float worn = ltNoise(cloth * 6.) * .6 + ltNoise(cloth * 23.) * .4;
+  diffuseColor.rgb *= .78 + worn * .36 + knit * .05;`;
+
+const CLOTH = {
+  body: /* glsl */ `
+    vec2 cloth = vec2(vSkin.x * 1.4, vObj.y);
+    ${KNIT}
+    // Ribbed hem
+    float hem = step(vObj.y, .458);
+    diffuseColor.rgb *= mix(1., .62 + .5 * smoothstep(-.5, .6, sin(vSkin.x * 6.2832 * 58.)), hem);
+    float up = smoothstep(.915, .93, vObj.y);
+    float dash = .35 + .65 * step(.42, fract(vObj.y * 62.));
+    // The seam over the middle of the hood, with a row of stitches on each side
+    float mid = abs(vSkin.x - .5);
+    float seam = smoothstep(.0035, .001, mid) * up;
+    float twin = smoothstep(.0022, .0008, abs(mid - .0115)) * dash * up;
+    // The hem of the opening
+    float edge = min(vSkin.x, 1. - vSkin.x);
+    float open = smoothstep(.93, .97, vObj.y) * smoothstep(1.2, 1.12, vObj.y);
+    float rimLine = smoothstep(.0035, .0015, abs(edge - .034)) * open;
+    // Shoulder seams and the seam where the hood is sewn on
+    float yoke = smoothstep(.004, .0015, abs(vObj.y - .775 - .02 * cos(vSkin.x * 6.2832 * 2.))) * step(vObj.y, .82);
+    diffuseColor.rgb *= 1. - .5 * clamp(seam + rimLine * .8 + yoke * .55, 0., 1.);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .22, .4), twin * .7);
+    // The one red thing: a small woven label below the neck
+    vec2 tag = abs(vec2((vSkin.x - .5) * 1.3, vObj.y - .762)) - vec2(.021, .0115);
+    float label = step(max(tag.x, tag.y), 0.);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .03, .022) * (.8 + .3 * step(.5, fract(vObj.y * 260.))), label);
     if (!gl_FrontFacing) diffuseColor.rgb *= .1;`,
+  sleeve: /* glsl */ `
+    vec2 cloth = vec2(vSkin.x * .5, vSkin.y * .44);
+    ${KNIT}
+    float cuff = step(.905, vSkin.y);
+    diffuseColor.rgb *= mix(1., .62 + .5 * smoothstep(-.5, .6, sin(vSkin.x * 6.2832 * 17.)), cuff);
+    diffuseColor.rgb *= 1. - .45 * smoothstep(.014, .006, abs(vSkin.y - .9)) - .3 * smoothstep(.012, .004, abs(vSkin.y - .2));`,
   normal: /* glsl */ `
     {
-      vec2 w = vec2(vSkin.x * 2.35, vObj.y);
+      vec2 w = vec2(vSkin.x * 1.4, vObj.y);
       float e = .004;
-      float h = ltNoise(w * 60.) + ltNoise(w * 150.) * .5;
-      float hx = ltNoise((w + vec2(e, 0.)) * 60.) + ltNoise((w + vec2(e, 0.)) * 150.) * .5;
-      float hy = ltNoise((w + vec2(0., e)) * 60.) + ltNoise((w + vec2(0., e)) * 150.) * .5;
+      float h = ltNoise(w * 70.) + ltNoise(w * 170.) * .5;
+      float hx = ltNoise((w + vec2(e, 0.)) * 70.) + ltNoise((w + vec2(e, 0.)) * 170.) * .5;
+      float hy = ltNoise((w + vec2(0., e)) * 70.) + ltNoise((w + vec2(0., e)) * 170.) * .5;
       // Less relief where the cloth turns away, or the outline sparkles
       float facing = clamp(dot(normal, normalize(vViewPosition)) * 1.6, 0., 1.);
-      normal = normalize(normal + (vec3(hx - h, hy - h, 0.)) * .28 * facing);
+      normal = normalize(normal + (vec3(hx - h, hy - h, 0.)) * .2 * facing);
     }`,
   // Loose fibres catch the light at the outline: moon from above, lamps from their side
   rim: /* glsl */ `
     if (gl_FrontFacing) {
-      float edge = pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.6);
+      float edgeLit = pow(clamp(1. - abs(dot(normal, normalize(vViewPosition))), 0., 1.), 2.6);
       vec3 upV = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
       vec3 lampV = normalize((viewMatrix * vec4(uLampDir, 0.)).xyz);
-      totalEmissiveRadiance += min(vec3(.5), edge * (vec3(.08, .12, .21) * (.45 + .55 * max(dot(normal, upV), 0.)) + uLampColor * 1.0 * max(dot(normal, lampV) + .2, 0.)));
+      totalEmissiveRadiance += min(vec3(.5), edgeLit * (vec3(.08, .12, .21) * (.45 + .55 * max(dot(normal, upV), 0.)) + uLampColor * 1.0 * max(dot(normal, lampV) + .2, 0.)));
     }`,
 } as const;
 
-/** The staff bends over to the side, so the lantern hangs beside it and can be seen from behind. */
-const CROOK = 0.17;
+/** The pole bends over towards the body, so it stands clear outside and the lantern hangs where one can see it. */
+const CROOK = 0.15;
+const POLE = 1.2;
 /** Raised, the lantern is held out to the side, clear of the hood. */
-export const SIDE = 0.17;
+export const SIDE = 0.08;
 
 const a3 = new Vector3();
 const b3 = new Vector3();
 const UP = new Vector3(0, 1, 0);
-
-const elbow = new Vector3();
-/** Lays a one metre long piece of cloth between two points. */
-const stretch = (piece: Mesh, from: Vector3, to: Vector3, more: number): void => {
-  b3.copy(to).sub(from);
-  const long = b3.length();
-  piece.position.copy(from);
-  piece.scale.set(1, Math.max(0.05, long + more), 1);
-  piece.quaternion.setFromUnitVectors(UP, b3.divideScalar(long || 1));
-};
+const out = new Vector3();
 
 export class Visitor {
   private readonly glass = glassRings();
@@ -228,12 +376,11 @@ export class Visitor {
   /** Tip of the staff in the visitor's own space. The lantern hangs below it. */
   readonly tip = new Vector3();
   private readonly body = new Group();
-  private readonly feet: Mesh[] = [];
+  private readonly legs: Group[] = [];
   private readonly staff: Mesh;
-  private readonly sleeve: Mesh;
-  private readonly forearm: Mesh;
-  private readonly joint: Mesh;
-  private readonly hand: Mesh;
+  private readonly left = new Sleeve();
+  private readonly right = new Sleeve();
+  private readonly hands: Group[] = [];
   private readonly move = { uDrag: { value: new Vector3() }, uHood: { value: 0 }, uBreath: { value: 0 }, uLift: { value: 0 } };
   private lastYaw = 0;
   private hood = 0;
@@ -243,38 +390,75 @@ export class Visitor {
 
   constructor() {
     const sway = /* glsl */ `
-      float low = 1. - smoothstep(0., .8, position.y);
-      transformed += uDrag * low * low;
-      // The raised arm lifts the cloth with it
-      float pull = smoothstep(.1, .3, position.x) * smoothstep(.12, .7, position.y) * (1. - smoothstep(.82, .93, position.y));
-      transformed += vec3(.035, .07, -.05) * pull * uLift;
-      transformed.xz *= 1. + uBreath * smoothstep(.35, .75, position.y) * (1. - smoothstep(.8, .95, position.y));
-      float ha = uHood * smoothstep(.84, 1., position.y);
+      float low = 1. - smoothstep(.38, .7, position.y);
+      transformed += uDrag * low * .3;
+      // The raised arm lifts the shoulder with it
+      float pull = smoothstep(.08, .2, position.x) * smoothstep(.5, .78, position.y) * (1. - smoothstep(.82, .9, position.y));
+      transformed.y += .035 * pull * uLift;
+      transformed.xz *= 1. + uBreath * smoothstep(.5, .65, position.y) * (1. - smoothstep(.78, .88, position.y));
+      float ha = uHood * smoothstep(.85, .97, position.y);
       float hc = cos(ha), hs = sin(ha);
       transformed.xz = vec2(hc * transformed.x + hs * transformed.z, -hs * transformed.x + hc * transformed.z);`;
-    const vertexHead = 'uniform float uLift; uniform vec3 uDrag; uniform float uHood; uniform float uBreath;';
-    const wool = applyReveal(
-      lit(new MeshStandardMaterial({ color: WOOL_COLOR, roughness: 0.96, side: DoubleSide, vertexColors: true }), this.lamp, {
-        uniforms: this.move,
-        vertexHead,
-        vertex: sway,
-        head: WOOL.head,
-        color: WOOL.color,
-        normal: WOOL.normal,
-        cap: 0.92,
-        emissive: WOOL.rim,
-        wrap: 0.2,
-      }),
-      'neutral',
-      0.1,
-    );
-    const shawl = new Mesh(shawlGeometry(), wool);
-    shawl.castShadow = true;
+    const cloth = (color: string, paint: string, more: { sway?: boolean; both?: boolean } = {}) =>
+      applyReveal(
+        lit(
+          new MeshStandardMaterial({ color, roughness: 0.95, side: more.both ? DoubleSide : FrontSide, vertexColors: more.both ?? false }),
+          this.lamp,
+          {
+            ...(more.sway
+              ? {
+                  uniforms: this.move,
+                  vertexHead: 'uniform float uLift; uniform vec3 uDrag; uniform float uHood; uniform float uBreath;',
+                  vertex: sway,
+                }
+              : {}),
+            head: NOISE,
+            color: paint,
+            normal: CLOTH.normal,
+            cap: 0.92,
+            emissive: CLOTH.rim,
+            wrap: 0.2,
+          },
+        ),
+        'neutral',
+        0,
+      );
+    const hoodie = new Mesh(hoodieGeometry(), cloth(CLOTH_COLOR, CLOTH.body, { sway: true, both: true }));
+    hoodie.castShadow = true;
     // Darkness under the hood. It hides the inside of the cloth completely.
     const dark = new Mesh(new SphereGeometry(1, 20, 16), new MeshBasicMaterial({ color: '#020203' }));
-    dark.position.set(0.012, 1.035, 0.005);
-    dark.scale.set(0.168, 0.165, 0.175);
-    this.body.add(shawl, dark);
+    dark.position.set(0, 1.03, 0.024);
+    dark.scale.set(0.155, 0.15, 0.16);
+    this.body.add(hoodie, dark);
+
+    const sleeveCloth = cloth(CLOTH_COLOR, CLOTH.sleeve);
+    for (const s of [this.left, this.right]) {
+      const arm = new Mesh(s.geometry, sleeveCloth);
+      arm.castShadow = true;
+      arm.frustumCulled = false;
+      this.group.add(arm);
+    }
+
+    const trousers = cloth(
+      TROUSERS,
+      'vec2 cloth = vec2(vSkin.x * .5, vObj.y); diffuseColor.rgb *= .7 + .4 * ltNoise(cloth * 14.) + .06 * sin((cloth.x + cloth.y) * 700.); diffuseColor.rgb *= mix(.75, 1., smoothstep(-.37, -.28, vObj.y));',
+    );
+    const leather = cloth(
+      SHOES,
+      'float sole = step(vObj.y, -.411); diffuseColor.rgb = mix(diffuseColor.rgb * (.75 + .3 * ltNoise(vObj.xz * 60.)), vec3(.52, .47, .38), sole); diffuseColor.rgb *= 1. - .5 * smoothstep(.004, .001, abs(vObj.y + .411));',
+    );
+    for (const x of [-1, 1]) {
+      const leg = new Group();
+      const cotton = new Mesh(legGeometry(), trousers);
+      const shoe = new Mesh(shoeGeometry(), leather);
+      cotton.castShadow = shoe.castShadow = true;
+      leg.add(cotton, shoe);
+      leg.position.set(x * 0.098, HIP, 0);
+      // Feet turned out a little, one half a step ahead: nobody stands like a tin soldier.
+      shoe.rotation.y = -x * 0.2;
+      this.legs.push(leg);
+      this.group.add(leg);
+    }
 
     const bare = applyReveal(
       lit(new MeshStandardMaterial({ color: '#6b4c33', roughness: 0.7 }), this.lamp, {
@@ -283,56 +467,54 @@ export class Visitor {
         cap: 0.85,
       }),
       'neutral',
-      0.1,
+      0,
     );
-    // Straight up from the origin, 1.45 m, crooked like a branch. The top bends over to hold the lantern.
+    // Straight up from the origin, crooked like a branch. The top bends over to hold the lantern.
     const curve = new CatmullRomCurve3(
       [
         [0, 0, 0],
-        [0.018, 0.3, 0.012],
-        [-0.014, 0.62, -0.008],
-        [0.02, 0.95, 0.014],
-        [0.006, 1.24, 0.03],
-        [0.012, 1.4, 0.022],
-        [0.075, 1.462, 0.004],
-        [0.135, 1.452, -0.012],
-        [CROOK, 1.405, -0.02],
+        [-0.012, 0.28, 0.01],
+        [0.012, 0.56, -0.008],
+        [-0.014, 0.84, 0.01],
+        [-0.004, 1.06, 0.02],
+        [-0.012, 1.19, 0.016],
+        [-0.065, 1.252, 0.004],
+        [-0.12, 1.244, -0.008],
+        [-CROOK, POLE, -0.02],
       ].map(([x, y, z]) => new Vector3(x, y, z)),
     );
     this.staff = new Mesh(new TubeGeometry(curve, 40, 0.0155, 7), bare);
     this.staff.castShadow = true;
+    this.group.add(this.staff);
 
-    const cuff = applyReveal(
-      lit(new MeshStandardMaterial({ color: '#26356a', roughness: 0.96, side: DoubleSide }), this.lamp, {
-        head: NOISE,
-        color:
-          'diffuseColor.rgb *= (.55 + .6 * ltNoise(vec2(vSkin.x * 16., vSkin.y * 3.))) * (gl_FrontFacing ? 1. : .12);\n          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .035, .024), smoothstep(.012, .008, abs(vObj.y - .93)) + smoothstep(.012, .008, abs(vObj.y - .87)));',
-        emissive: WOOL.rim,
-        cap: 0.92,
-        wrap: 0.16,
-      }),
-      'neutral',
-      0.1,
-    );
-    // From the shoulder (origin) along +Y, one metre long; stretched to the hand every frame.
-    this.sleeve = new Mesh(new CylinderGeometry(0.098, 0.13, 1, 18, 8, true).translate(0, 0.5, 0), cuff);
-    this.forearm = new Mesh(new CylinderGeometry(0.05, 0.1, 1, 18, 8, true).translate(0, 0.5, 0), cuff);
-    this.joint = new Mesh(new SphereGeometry(0.103, 16, 12), cuff);
-    this.sleeve.castShadow = this.forearm.castShadow = true;
     const skin = applyReveal(
-      lit(new MeshStandardMaterial({ color: '#c08a60', roughness: 0.6 }), this.lamp, { wrap: 0.3, cap: 0.95 }),
+      lit(new MeshStandardMaterial({ color: '#9a6542', roughness: 0.6 }), this.lamp, { wrap: 0.3, cap: 0.95 }),
       'neutral',
-      0.1,
+      0,
     );
-    this.hand = new Mesh(new SphereGeometry(0.041, 12, 10).scale(1, 1.3, 1), skin);
-    // Heels under the hem
+    const palm = new SphereGeometry(1, 14, 10);
     for (const x of [-1, 1]) {
-      const foot = new Mesh(new SphereGeometry(1, 12, 8).scale(0.05, 0.036, 0.095), skin);
-      foot.position.set(x * 0.115, 0.036, 0.2 - x * 0.03);
-      foot.castShadow = true;
-      this.feet.push(foot);
+      const hand = new Group();
+      const part = (px: number, py: number, pz: number, sx: number, sy: number, sz: number) => {
+        const p = new Mesh(palm, skin);
+        p.position.set(px, py, pz);
+        p.scale.set(sx, sy, sz);
+        hand.add(p);
+      };
+      if (x > 0) {
+        // A fist around the pole, which runs along its own Y: four fingers and a thumb across them
+        part(0, 0, 0, 0.034, 0.045, 0.034);
+        for (let i = 0; i < 4; i++) part(0.006, 0.03 - i * 0.019, -0.012, 0.031, 0.0115, 0.031);
+        part(-0.02, 0.02, 0.018, 0.014, 0.026, 0.017);
+      } else {
+        part(0, -0.02, 0, 0.026, 0.042, 0.034);
+        part(0.012, -0.05, -0.004, 0.018, 0.03, 0.029);
+        part(0.016, -0.018, -0.03, 0.012, 0.026, 0.012);
+      }
+      this.hands.push(hand);
+      this.group.add(hand);
     }
-    this.group.add(...this.feet, this.body, this.staff, this.sleeve, this.forearm, this.joint, this.hand, blob(0.62, 0.6), this.glass.mesh);
+    this.group.add(this.body, blob(0.46, 0.44), this.glass.mesh);
   }
 
   /** 1 while the ground under the feet is open. */
@@ -364,42 +546,49 @@ export class Visitor {
     const stride = Math.PI / 0.62;
     const amount = smoothstep(0.2, 2.2, pose.speed);
     const beat = this.walked * stride;
-    body.position.y = Math.abs(Math.sin(beat)) * 0.022 * amount;
-    body.rotation.z = Math.sin(beat) * 0.028 * amount;
+    const swing = Math.sin(beat) * amount * 0.62;
+    // Both legs open like a pair of compasses, so the hips sink a little and the feet stay on the stones.
+    const sink = (HIP - 0.03) * (1 - Math.cos(swing));
+    body.position.y = -sink * 0.9;
+    body.rotation.z = Math.sin(beat) * 0.022 * amount;
     body.rotation.x = -0.05 * amount;
-    this.feet.forEach((f, i) => {
-      const swing = Math.sin(beat + i * Math.PI) * amount;
-      f.position.z = 0.2 + swing * 0.13;
-      f.position.y = 0.036 + Math.max(0, Math.cos(beat + i * Math.PI)) * 0.05 * amount;
+    this.legs.forEach((leg, i) => {
+      const side = i === 0 ? 1 : -1;
+      leg.rotation.x = swing * side + (1 - amount) * (i === 0 ? 0.07 : -0.05);
+      // The leg that comes forward leaves the ground
+      leg.position.y = HIP - sink + Math.max(0, Math.cos(beat) * side) * 0.035 * amount;
     });
     move.uHood.value = this.hood + this.glance * 1.25;
     move.uLift.value = pose.raise;
     move.uBreath.value = Math.sin(t * 1.7) * 0.012;
 
-    // The staff ends right above the flame. Its foot trails behind when low and lifts when raised.
+    // The pole ends right above the flame and stands outside of the body. Low, its foot trails behind; raised, it leaves the ground.
     const tip = this.tip.set(flame.x + SIDE * pose.raise, flame.y + hang, flame.z);
-    const foot = a3.set(lerp(0.17, 0.4, pose.raise), 0, lerp(0.6, 0.1, pose.raise));
+    const foot = a3.set(tip.x + CROOK + lerp(0.02, -0.03, pose.raise), 0, lerp(0.34, 0.02, pose.raise));
     // Keep the length: find the height of the foot.
-    const flat = (tip.x - CROOK - foot.x) ** 2 + (tip.z + 0.02 - foot.z) ** 2;
-    foot.y = tip.y - Math.sqrt(Math.max(0.2, 1.405 ** 2 - flat));
+    const flat = (tip.x + CROOK - foot.x) ** 2 + (tip.z + 0.02 - foot.z) ** 2;
+    foot.y = tip.y - Math.sqrt(Math.max(0.2, POLE ** 2 - flat));
     this.staff.position.copy(foot);
-    b3.set(tip.x - CROOK, tip.y, tip.z + 0.02)
+    b3.set(tip.x + CROOK, tip.y, tip.z + 0.02)
       .sub(foot)
       .normalize();
     this.staff.quaternion.setFromUnitVectors(UP, b3);
 
-    const grip = lerp(0.98, 0.6, pose.raise);
-    this.hand.position.copy(foot).addScaledVector(b3, grip);
-    this.hand.quaternion.copy(this.staff.quaternion);
-    // Shoulder to elbow, elbow to hand: a bent arm under the cloth
-    const bob = body.position.y;
-    a3.set(0.17 + 0.03 * pose.raise, 0.75 + 0.04 * pose.raise + bob, 0);
-    elbow.lerpVectors(a3, this.hand.position, 0.5);
-    elbow.x += lerp(0.05, 0.13, pose.raise);
-    elbow.y -= lerp(0.05, 0.1, pose.raise);
-    elbow.z += 0.04;
-    this.joint.position.copy(elbow);
-    stretch(this.sleeve, a3, elbow, 0.05);
-    stretch(this.forearm, elbow, this.hand.position, -0.02);
+    const [left, right] = this.hands as [Group, Group];
+    right.position.copy(foot).addScaledVector(b3, lerp(0.64, 0.42, pose.raise));
+    right.quaternion.copy(this.staff.quaternion);
+    left.position.set(REST.left[0], REST.left[1] - sink, REST.left[2] - swing * 0.3);
+    left.rotation.set(0.25 - swing * 0.6, 0, -0.1);
+
+    for (const x of [-1, 1]) {
+      const hand = x < 0 ? left : right;
+      a3.set(x * SHOULDER[0], SHOULDER[1] + (x > 0 ? 0.03 * pose.raise : 0), SHOULDER[2]).applyEuler(body.rotation);
+      a3.y += body.position.y;
+      // The sleeve ends at the wrist, a little before the hand.
+      b3.copy(hand.position);
+      if (x > 0) b3.lerp(a3, 0.05);
+      out.set(x * 0.35, -0.75, x > 0 ? 0.55 - 0.35 * pose.raise : 0.7);
+      (x < 0 ? this.left : this.right).lay(a3, b3, out);
+    }
   }
 }

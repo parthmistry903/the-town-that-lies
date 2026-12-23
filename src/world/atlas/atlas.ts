@@ -1,6 +1,6 @@
 import '@fontsource/shrikhand/400.css';
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
-import { SHEET, SIGNS, TWINS } from '../../content/signs.ts';
+import { FORGER, SENDERS, SHEET, SIGNS, TWINS } from '../../content/signs.ts';
 import type { Tier } from '../../shared/ids.ts';
 import { mulberry32 } from '../../shared/math.ts';
 import { COLOR } from '../../shared/tokens.ts';
@@ -327,10 +327,6 @@ const letter =
     else for (const [i, part] of parts.entries()) put(part, h * (0.63 + i * 0.26), h * 0.27, '800');
   };
 
-/** Senders everybody trusts. Behind all of them is the same one. The words move to content/signs.ts. */
-export const SENDERS = ['Your bank', 'Tax office', 'The courier', 'Your boss', 'Your school', 'The landlord'] as const;
-const FORGER = 'Somebody else';
-
 /** One envelope in the rack: a coloured band, a stamp, the sender as large as it fits. */
 const envelope =
   (kind: number, truth: boolean): Draw =>
@@ -346,14 +342,16 @@ const envelope =
     g.textAlign = 'left';
     const words = (truth ? FORGER : (SENDERS[kind] as string)).split(' ');
     words.forEach((word, i) => {
-      const s = fit(g, word, SMALL, h * 0.4, w * (i ? 0.84 : 0.72), 800);
+      // A single word stands in the middle and may use the whole width
+      const alone = words.length === 1;
+      const s = fit(g, word, SMALL, h * 0.4, w * (i || alone ? 0.84 : 0.72), 800);
       g.font = `800 ${s}px ${SMALL}`;
       g.fillStyle = truth ? COLOR.limePale : '#1d150e';
       if (truth) {
         g.shadowColor = COLOR.lime;
         g.shadowBlur = s * 0.2;
       }
-      g.fillText(word, w * 0.06, h * (0.5 + i * 0.37));
+      g.fillText(word, w * 0.06, h * (alone ? 0.72 : 0.5 + i * 0.37));
       g.shadowBlur = 0;
     });
   };

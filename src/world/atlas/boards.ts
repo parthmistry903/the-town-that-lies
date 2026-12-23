@@ -1,9 +1,10 @@
+import { SENDERS } from '../../content/signs.ts';
 import { BOARDS, FOCUS } from '../../shared/layout.ts';
 import { LOCK } from '../places/chain.ts';
 import { SKETCHES } from '../places/door.ts';
 import { NOTICES, SHEETS } from '../places/office.ts';
 import { RACK } from '../places/square.ts';
-import { SENDERS, type Word } from './atlas.ts';
+import type { Word } from './atlas.ts';
 import type { Board } from './signs.ts';
 
 const EAST = -Math.PI / 2;

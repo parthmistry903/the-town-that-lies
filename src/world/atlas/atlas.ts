@@ -1,6 +1,6 @@
 import '@fontsource/shrikhand/400.css';
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace } from 'three';
-import { SHEET, SIGNS } from '../../content/signs.ts';
+import { SHEET, SIGNS, TWINS } from '../../content/signs.ts';
 import type { Tier } from '../../shared/ids.ts';
 import { mulberry32 } from '../../shared/math.ts';
 import { COLOR } from '../../shared/tokens.ts';
@@ -267,7 +267,7 @@ const notice =
     g.globalAlpha = 1;
     g.fillStyle = wet;
     g.fillRect(0, 0, w, h);
-    g.fillStyle = '#5a2a20';
+    g.fillStyle = '#3a2415';
     g.beginPath();
     g.moveTo(kind % 2 ? 0 : w, h);
     g.lineTo(kind % 2 ? 0 : w, h * 0.86);
@@ -275,6 +275,20 @@ const notice =
     g.lineTo(kind % 2 ? w * 0.2 : w * 0.82, h);
     g.fill();
   };
+
+/** What all of them are: one paper, printed again and again. */
+const noticeTruth: Draw = (g, w, h, random) => {
+  dark(g, w, h, random);
+  TWINS.truth.split(' ').forEach((word, i) => {
+    const s = fit(g, word, SMALL, h * 0.2, w * 0.68);
+    g.font = `800 ${s}px ${SMALL}`;
+    g.textAlign = 'left';
+    g.fillStyle = COLOR.limePale;
+    g.fillText(word, w * 0.1, h * (0.25 + i * 0.19));
+  });
+  g.fillStyle = '#7fae2c';
+  for (let i = 0; i < 4; i++) g.fillRect(w * 0.1, h * (0.73 + i * 0.055), w * [0.78, 0.66, 0.78, 0.4][i]!, h * 0.016);
+};
 
 const letter =
   (text: string, truth: boolean): Draw =>
@@ -600,6 +614,7 @@ export const ITEMS = {
   letterLie: { w: 340, h: 240, draw: letter(SIGNS.letterLie.en, false) },
   letterTruth: { w: 340, h: 240, draw: letter(SIGNS.letterTruth.en, true) },
   nameplate: { w: 384, h: 128, draw: nameplate },
+  noticeT: { w: 126, h: 170, draw: noticeTruth },
   rackT: { w: 190, h: 120, draw: envelope(0, true) },
   ...(Object.fromEntries(SENDERS.map((_, i) => [`rack${i}`, { w: 190, h: 120, draw: envelope(i, false) }])) as Record<
     `rack${number}`,

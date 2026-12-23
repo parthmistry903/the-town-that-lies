@@ -41,7 +41,7 @@ for (const id of Object.keys(SHOWS) as PlaceId[])
 // And some that are just there
 made.push(
   // In front of the bench
-  { x: 0.7, z: -44.2, rx: 0.85, rz: 1.15 },
+  { x: 0.75, z: -44.1, rx: 1.05, rz: 1.6 },
   // One large sheet in front of the gate, wide enough for the whole sign from every first picture
   { x: 0, z: 1.45, rx: 2.15, rz: 2.2 },
   { x: 0, z: -91.2, rx: 1.6, rz: 2.2 },

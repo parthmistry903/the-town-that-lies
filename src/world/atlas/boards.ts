@@ -19,17 +19,6 @@ export const townBoards = (): Board[] => [
   { word: 'tea', mode: 'neutral', pos: [-2.6 + 0.1, 2.58, -30.1], yaw: EAST, w: 1.56, h: 0.47 },
   { word: 'office', mode: 'neutral', pos: [-3.8 + 0.535, 3.18, -41.4], yaw: EAST, w: 2.46, h: 0.75 },
   { word: 'post', mode: 'neutral', pos: [6.15, 3.1, -70 + 0.535], yaw: SOUTH, w: 2.46, h: 0.75 },
-  ...NOTICES.map(
-    (n): Board => ({
-      word: `notice${n.kind % 4}` as Word,
-      mode: 'neutral',
-      pos: n.pos,
-      yaw: WEST,
-      w: n.big ? 0.31 : 0.25,
-      h: 0.36,
-      tilt: n.tilt,
-    }),
-  ),
   ...SKETCHES.map(
     (s, i): Board => ({
       word: `sketch${i}` as Word,
@@ -46,6 +35,19 @@ export const townBoards = (): Board[] => [
 
 /** A secret without a page: children drew on the wall by the gate, and somebody painted over it. Only lines, the wall stays. */
 export const CHALK: Board = { word: 'chalk', mode: 'truth', pos: [-2.5, 1.72, 0.15], yaw: EAST, w: 2.1, h: 1.485, tilt: 0.02 };
+
+/** The notices behind the bench. Six different papers, and in the light every one says what the two resumes say. */
+export const noticeBoards = (mode: 'lie' | 'truth'): Board[] =>
+  NOTICES.map((n, i) => ({
+    word: (mode === 'lie' ? `notice${n.kind % 4}` : 'noticeT') as Word,
+    mode,
+    pos: n.pos,
+    yaw: WEST,
+    w: n.big ? 0.36 : 0.3,
+    h: n.big ? 0.46 : 0.4,
+    tilt: n.tilt,
+    lag: 0.1 + i * 0.09,
+  }));
 
 /** The rack in the post office. When the big letter turns, these turn too, from the postman outwards. */
 export const rackLetters = (mode: 'lie' | 'truth'): Board[] =>

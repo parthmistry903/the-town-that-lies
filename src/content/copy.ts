@@ -205,7 +205,7 @@ export const STORY = {
       'Applicant 14 and Applicant 31 wait on a bench in different clothes. In the light they are the same person, holding the same resume.',
     street:
       'The lane opens into a square with a tall bird tower. In the light, the wet stone turns to glass. A machine runs below it: jobs on a belt, four workers, and a ledger that grows link by link. Every few seconds one worker goes dark, and another takes over its job.',
-    face: 'A postman holds out a letter: “From: your bank.” In the light he has no face, only smooth bare wood under the cap, and the letter says “From: somebody else.”',
+    face: 'A postman holds out a letter: “From: your bank.” Behind him hangs a rack of letters from your bank, your boss, your school. In the light he has no face, only bare wood under the cap, and every letter is from somebody else.',
     moon: 'You look up. In the light, the moon is a circle of lines, and for a moment the whole street is made of lines too.',
   } satisfies Readonly<Record<LieId, string>>,
   door: 'The lamps stop here. One bulb burns over a plain wooden door, with a name beside it: Parth Mistry. You raise the lantern once more and wait. Nothing changes. This one looks the same either way. The door opens.',

@@ -206,6 +206,22 @@
   transform: none;
   transition-delay: 0s;
 }
+/* In small or flat windows the caption needs the whole lower edge, so the card goes up under the name. */
+@media (max-width: 1080px), (max-height: 600px) {
+  .keys-card {
+    bottom: auto;
+    top: 64px;
+  }
+}
+@media (max-height: 600px) {
+  .keys-card {
+    padding-block: 11px;
+    font-size: 14.5px;
+  }
+  .keys-card .keys {
+    gap: 7px;
+  }
+}
 @media (max-width: 720px) {
   .keys-card {
     bottom: auto;

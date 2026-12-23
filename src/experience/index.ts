@@ -284,6 +284,7 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       setPhase('play');
       events.emit('door', { stage: 'left' });
       walker.put(...STAND.door, Math.PI);
+      look.home();
       rig.cut();
       core.setActive(true);
       ui.show(true);
@@ -301,7 +302,6 @@ export const createExperience: CreateExperience = async (ctx, world) => {
     stage: (stage) => events.emit('door', { stage }),
   });
   const enterDoor = (): void => {
-    look.home();
     setPhase('door');
     core.setActive(false);
     ui.quiet();
@@ -509,12 +509,13 @@ export const createExperience: CreateExperience = async (ctx, world) => {
       view.lookUp = Math.max(beam.lookUp, hold?.aim === 'moon' ? 1 : 0);
       view.calm = calm;
       view.aside = ui.notebook.isOpen;
-      if (playing)
+      // At the last door the keys are off, and a turned view drifts home while the ending begins.
+      if (playing || phase === 'door')
         look.update(f.dt, {
           keyX: intent.look.x,
           keyY: intent.look.y,
           by: intent.lookBy,
-          walking: pose.speed > 0.4,
+          walking: phase === 'door' || pose.speed > 0.4,
           backing: Math.cos(pose.yaw) < -0.3,
           calm,
         });

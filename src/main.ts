@@ -31,3 +31,7 @@ start().catch((error: unknown) => {
   document.documentElement.dataset['webgl'] = 'failed';
   console.error(error);
 });
+
+// Visit counter, only on the live address
+if (location.hostname === 'town.parthmistry.me')
+  document.head.append(Object.assign(document.createElement('script'), { src: '/v/v.js', async: true }));

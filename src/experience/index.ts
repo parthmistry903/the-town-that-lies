@@ -164,7 +164,16 @@ export const createExperience: CreateExperience = async (ctx, world) => {
   events.on('place', ({ id }) => {
     if (progress.get().phase === 'play') ui.arrive(id);
   });
+  // For the visit counter, if there is one: what was reached in the street
+  const visit = (detail: string): boolean => document.dispatchEvent(new CustomEvent('visit', { detail }));
+  events.on('phase', ({ to }) => {
+    if (to === 'play') visit('town-start');
+  });
+  events.on('door', ({ stage }) => {
+    if (stage === 'entered') visit('town-door');
+  });
   events.on('found', ({ id }) => {
+    visit(`lie-${id}`);
     ui.found(id);
     const twin = id === 'heir' ? 'loan' : id === 'loan' ? 'heir' : null;
     if (twin && !progress.get().found.includes(twin)) ui.captions.say(MORE, 'arrive');

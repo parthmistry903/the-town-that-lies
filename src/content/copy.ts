@@ -316,5 +316,5 @@ export const SPOKEN = {
 export const FALLBACK = {
   noWebgl: 'This browser cannot draw the town. Here it is in words.',
   privacy:
-    'No cookies, no names, no tracking. Your progress stays on this device. If others are here, you see their lanterns and they see yours: a position, nothing more. The town counts how often each lie is found.',
+    'No cookies, no names. Your progress stays on this device. If others are here, you see their lanterns and they see yours: a position, nothing more. The town counts how often each lie is found.',
 } as const;

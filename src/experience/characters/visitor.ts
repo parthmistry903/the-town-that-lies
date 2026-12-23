@@ -106,6 +106,9 @@ const CLOTH = {
   // A painted face, like everybody else's here. Seen only when they look over the shoulder, or in other people.
   skin: /* glsl */ `
     diffuseColor.rgb *= .93 + .1 * ltNoise(vObj.xy * 40.);
+    // The jaw throws a little shadow on the neck
+    float neck = step(length(vObj.xz - vec2(0., .016)), .067) * step(vObj.y, -.1);
+    diffuseColor.rgb *= 1. - .5 * neck * smoothstep(-.215, -.15, vObj.y);
     float faceSide = step(vObj.z, -.05) * step(-.11, vObj.y);
     vec2 e = vec2(abs(vObj.x) - .05, vObj.y - .004);
     float white = smoothstep(1.08, .95, length(e / vec2(.022, .0125))) * faceSide;

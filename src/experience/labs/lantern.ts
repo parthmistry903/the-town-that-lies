@@ -31,8 +31,8 @@ export const createLab: CreateLab = ({ scene, camera, dev }) => {
   const pose: PlayerPose = { x: 0, z: 0, yaw: angle, speed: num('speed', 0), raise: 0 };
   sampleLamps(visitor.lamp, { lightAt: () => ({ color: [1, 0.45, 0.11], dir: [0.6, 0.7, 0.38] }) }, 0, 0, 0);
   const near = num('near', 3);
-  camera.position.set(0, 1.5, near);
-  camera.lookAt(0, 0.85, 0);
+  camera.position.set(0, num('eye', 1.5), near);
+  camera.lookAt(0, num('look', 0.85), 0);
   let on = false;
   addEventListener('pointerdown', () => {
     on = !on;

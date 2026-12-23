@@ -151,16 +151,34 @@ export const collarGeometry = (sides = 28): BufferGeometry =>
     .scale(1, 1, 0.94)
     .translate(0, 0, 0.014);
 
-/** Head, ears and neck around the origin; the neck reaches down into the collar. */
-export const headGeometry = (detail = 28): BufferGeometry => {
+/**
+ * Head, ears and neck around the origin; the neck reaches down into the collar.
+ * @param jaw 0 a plain ball, 1 a young man's jaw: a soft corner below the ear, a straighter line to a small chin
+ */
+export const headGeometry = (detail = 28, jaw = 1): BufferGeometry => {
   const small = Math.max(4, Math.round(detail / 3));
   const skull = new SphereGeometry(1, detail, Math.round(detail * 0.7));
   const at = skull.getAttribute('position');
   for (let i = 0; i < at.count; i++) {
+    let x = at.getX(i);
     const y = at.getY(i);
+    let z = at.getZ(i);
+    const round = Math.max(0.02, Math.hypot(x, z));
     // Narrower towards the chin
-    const jaw = 1 - 0.16 * smoothstep(0, -1, y);
-    at.setXYZ(i, at.getX(i) * 0.134 * jaw, y * 0.152, at.getZ(i) * 0.146 * jaw);
+    const taper = 1 - 0.16 * smoothstep(0, -1, y);
+    x *= taper;
+    z *= taper;
+    if (jaw > 0 && y < 0) {
+      // Half width and reach to the front at this height: nearly straight down to the corner, then in a line to the chin
+      const wide = y > -0.52 ? lerp(1, 0.9, y / -0.52) : lerp(0.9, 0.34, (y + 0.52) / -0.48);
+      const front = y > -0.52 ? lerp(1, 0.95, y / -0.52) : lerp(0.95, 0.66, (y + 0.52) / -0.48);
+      const k = jaw * 0.85 * smoothstep(0, -0.3, y);
+      x = lerp(x, (x / taper / round) * wide, k);
+      // Only the face has a chin. The back of the head runs into the neck.
+      if (z < 0) z = lerp(z, (z / taper / round) * front, k);
+      z -= 0.05 * jaw * bump(y, -0.84, 0.13) * bump(x, 0, 0.24) * (z < 0 ? 1 : 0);
+    }
+    at.setXYZ(i, x * 0.134, y * (jaw > 0 && y < -0.9 ? lerp(1, 0.985, jaw) : 1) * 0.152, z * 0.146);
   }
   skull.computeVertexNormals();
   const ears = [-1, 1].map((x) => new SphereGeometry(1, small, small).scale(0.017, 0.033, 0.024).translate(x * 0.133, -0.012, 0.012));

@@ -52,7 +52,7 @@ export const somebodyGeometry = (): BufferGeometry => {
   put(jacketGeometry(12, 18), '#ffffff', true);
   put(collarGeometry(12), '#ffffff', true);
   put(kurtaGeometry(6, 16), COLORS.kurta);
-  put(headGeometry(10).translate(0, HEAD_Y, 0), COLORS.skin);
+  put(headGeometry(10, 0).translate(0, HEAD_Y, 0), COLORS.skin);
   put(hairGeometry(9, 12, 0).translate(0, HEAD_Y, 0), COLORS.hair);
 
   const low = carry(new Vector3(...PLAYER.lanternLow), HANG, 0, held());

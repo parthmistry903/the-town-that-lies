@@ -129,6 +129,15 @@ export class Beam {
       lerp(2.5, 7 + 24 * this.soft, pose.raise) * (1 - 0.72 * this.plain) * (1 - 0.85 * smoothstep(0.05, 0.45, this.lift));
   }
 
+  /**
+   * The light sits in the swinging flame: glow, pool and shadows go with it. The aim does not. What counts as lit and
+   * found is measured from the steady place where the lantern rests, so swinging never hides or finds anything.
+   */
+  follow(burn: Vector3): void {
+    this.spot.position.copy(burn);
+    this.glow.position.add(v.copy(burn).sub(this.flame));
+  }
+
   setRaise(raise: number): void {
     this.linear = clamp(raise, 0, 1);
   }

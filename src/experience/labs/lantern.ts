@@ -53,7 +53,8 @@ export const createLab: CreateLab = ({ scene, camera, dev }) => {
       visitor.group.worldToLocal(flame);
       visitor.update(f.dt, f.t, pose, flame, HANG);
       visitor.group.updateMatrixWorld();
-      lantern.update(f.dt, f.t, visitor.group.localToWorld(hook.copy(visitor.tip)), beam.flame, beam.dir, pose.raise, sense, false);
+      lantern.update(f.dt, f.t, visitor.group.localToWorld(hook.copy(visitor.tip)), beam.dir, pose.raise, sense, false);
+      beam.follow(lantern.burn);
     },
   };
 };

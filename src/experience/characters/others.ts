@@ -17,7 +17,7 @@ import { PLAYER } from '../../shared/layout.ts';
 import { clamp, lerp, smoothstep } from '../../shared/math.ts';
 import { applyReveal, revealUniforms } from '../../shared/reveal.ts';
 import type { Other } from '../net/feed.ts';
-import { figureGeometry } from './figure.ts';
+import { somebodyGeometry } from './somebody.ts';
 
 const MOST = 24;
 const UP = new Vector3(0, 1, 0);
@@ -36,23 +36,28 @@ export class Others {
   private readonly lights: InstancedMesh;
   private readonly fade = new InstancedBufferAttribute(new Float32Array(MOST), 1);
   private readonly tint = new InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
+  private readonly lifted = new InstancedBufferAttribute(new Float32Array(MOST), 1);
   private readonly glow = new InstancedBufferAttribute(new Float32Array(MOST), 1);
   private readonly near: Other[] = [];
   private readonly world: Pick<World, 'lightAt'>;
 
   constructor(world: Pick<World, 'lightAt'>) {
     this.world = world;
-    const shape = figureGeometry();
+    const shape = somebodyGeometry();
     shape.setAttribute('aFade', this.fade);
     shape.setAttribute('aTint', this.tint);
+    shape.setAttribute('aRaise', this.lifted);
     const wool = new MeshStandardMaterial({ roughness: 0.96, side: DoubleSide, vertexColors: true });
     wool.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader
         .replace(
           '#include <common>',
-          '#include <common>\nattribute float aFade; attribute float aJacket; attribute vec3 aTint; varying float vFade; varying vec3 vTint;',
+          '#include <common>\nattribute float aFade; attribute float aJacket; attribute vec3 aTint; attribute vec3 aUp; attribute float aRaise; varying float vFade; varying vec3 vTint;',
         )
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = aFade; vTint = mix(vec3(1.), aTint, aJacket);');
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvFade = aFade; transformed += aUp * aRaise; vTint = mix(vec3(1.), aTint, aJacket);',
+        );
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vFade; varying vec3 vTint;')
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;')
@@ -122,6 +127,7 @@ export class Others {
       this.bodies.setColorAt(i, color.setRGB(w(l.color[0]), w(l.color[1]), w(l.color[2])));
       const coat = JACKETS[Math.abs(o.id) % JACKETS.length] as Color;
       this.tint.setXYZ(i, coat.r, coat.g, coat.b);
+      this.lifted.setX(i, o.raise);
       this.fade.setX(i, seen);
       p.set(
         lerp(PLAYER.lanternLow[0], PLAYER.lanternHigh[0], o.raise),
@@ -134,6 +140,6 @@ export class Others {
     this.bodies.count = this.lights.count = near.length;
     this.bodies.instanceMatrix.needsUpdate = this.lights.instanceMatrix.needsUpdate = true;
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
-    this.fade.needsUpdate = this.glow.needsUpdate = this.tint.needsUpdate = true;
+    this.fade.needsUpdate = this.glow.needsUpdate = this.tint.needsUpdate = this.lifted.needsUpdate = true;
   }
 }

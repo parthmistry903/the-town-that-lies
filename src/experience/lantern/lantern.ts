@@ -1,10 +1,11 @@
 import {
   AdditiveBlending,
-  BoxGeometry,
   type BufferGeometry,
+  CatmullRomCurve3,
   Color,
   CylinderGeometry,
   DoubleSide,
+  Euler,
   Float32BufferAttribute,
   Group,
   LatheGeometry,
@@ -13,6 +14,7 @@ import {
   PlaneGeometry,
   ShaderMaterial,
   TorusGeometry,
+  TubeGeometry,
   Vector2,
   Vector3,
 } from 'three';
@@ -21,9 +23,11 @@ import { clamp, damp, lerp, smoothstep } from '../../shared/math.ts';
 import { applyReveal, BEAM } from '../../shared/reveal.ts';
 import { COLOR } from '../../shared/tokens.ts';
 import { type LampUniforms, lit, NOISE } from '../characters/lit.ts';
+import { tinted } from '../characters/pole.ts';
 
 /** The lantern is a little too big for its owner. It is the one thing everybody must see. */
-const SIZE = 1.36;
+export const LANTERN_SIZE = 1.36;
+const SIZE = LANTERN_SIZE;
 /** From the hook down to the flame, in the lantern's own measure and in the street's. */
 const DROP = 0.27;
 export const HANG = DROP * SIZE;
@@ -33,48 +37,132 @@ const PALE = new Color(COLOR.limePale);
 const WARM = new Color(COLOR.lamp);
 const WARM_PALE = new Color('#FFF0D2');
 
-/** Brass frame around the flame. Origin at the hook, the flame sits at y = -DROP. */
-export const lanternGeometry = (): BufferGeometry => {
-  const parts: BufferGeometry[] = [];
+const BLACK = '#2a2b30';
+const BRASS = '#b08537';
+
+/**
+ * A hurricane lantern, the Indian fanas: a tank for the oil, two side tubes, a hood, a wire handle on a short chain.
+ * Black metal, brass where hands have worn it. Origin at the hook, the flame sits at y = -DROP.
+ */
+export const lanternGeometry = (sides = 20): BufferGeometry => {
+  const f = -DROP;
   const lathe = (points: readonly (readonly [number, number])[]) =>
     new LatheGeometry(
-      points.map(([x, y]) => new Vector2(x, y)),
-      18,
+      points.map(([x, y]) => new Vector2(x, f + y)),
+      sides,
     );
-  const base = -DROP - 0.05;
-  parts.push(
+  const wire = (points: readonly (readonly [number, number])[], thick: number, steps: number) =>
+    new TubeGeometry(
+      new CatmullRomCurve3(points.map(([x, y]) => new Vector3(x, f + y, 0))),
+      Math.round((steps * sides) / 20),
+      thick,
+      Math.max(4, Math.round(sides / 3)),
+    );
+  const ring = (radius: number, thick: number, y: number) =>
+    new TorusGeometry(radius, thick, Math.max(4, Math.round(sides / 3)), sides).rotateX(Math.PI / 2).translate(0, f + y, 0);
+  const black = [
+    // Tank with a rolled foot
     lathe([
-      [0, base - 0.018],
-      [0.05, base - 0.018],
-      [0.064, base - 0.006],
-      [0.064, base + 0.004],
-      [0.045, base + 0.014],
-      [0.02, base + 0.018],
-      [0, base + 0.018],
+      [0, -0.094],
+      [0.05, -0.094],
+      [0.055, -0.088],
+      [0.052, -0.083],
+      [0.062, -0.076],
+      [0.064, -0.056],
+      [0.055, -0.043],
+      [0.03, -0.037],
+      [0, -0.036],
     ]),
-    // The dome, with a small onion on top
+    // Hood: a collar over the glass, a waist with air holes, a small hat
     lathe([
-      [0.068, -0.14],
-      [0.07, -0.132],
-      [0.058, -0.112],
-      [0.036, -0.09],
-      [0.018, -0.078],
-      [0.02, -0.066],
-      [0.012, -0.056],
-      [0, -0.05],
+      [0.038, 0.076],
+      [0.043, 0.079],
+      [0.044, 0.088],
+      [0.032, 0.097],
+      [0.029, 0.112],
+      [0.04, 0.116],
+      [0.041, 0.121],
+      [0.022, 0.133],
+      [0.008, 0.137],
+      [0, 0.138],
     ]),
-    new TorusGeometry(0.058, 0.0035, 5, 20).rotateX(Math.PI / 2).translate(0, -DROP + 0.03, 0),
-    new TorusGeometry(0.017, 0.0032, 5, 14).translate(0, -0.036, 0),
-  );
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.3;
-    parts.push(new CylinderGeometry(0.0034, 0.0034, 0.182, 5).translate(Math.cos(a) * 0.058, -DROP + 0.042, Math.sin(a) * 0.058));
-  }
-  // Two links up to the staff
-  parts.push(new TorusGeometry(0.012, 0.0026, 5, 12).rotateY(Math.PI / 2).translate(0, -0.014, 0));
-  parts.push(new BoxGeometry(0.02, 0.006, 0.02).translate(0, 0.002, 0));
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+    ...[-1, 1].map((x) =>
+      wire(
+        [
+          [x * 0.052, -0.07],
+          [x * 0.072, -0.055],
+          [x * 0.077, -0.01],
+          [x * 0.075, 0.05],
+          [x * 0.064, 0.092],
+          [x * 0.034, 0.105],
+        ],
+        0.0062,
+        18,
+      ),
+    ),
+    // Wire guard around the glass
+    ring(0.0545, 0.0016, 0.03),
+    wire(
+      [
+        [-0.074, 0.06],
+        [-0.066, 0.13],
+        [-0.036, 0.185],
+        [0, 0.205],
+        [0.036, 0.185],
+        [0.066, 0.13],
+        [0.074, 0.06],
+      ],
+      0.0022,
+      22,
+    ),
+  ];
+  const brass = [
+    // Burner, the caps of tank and hood, and the short chain
+    lathe([
+      [0.034, -0.039],
+      [0.036, -0.03],
+      [0.026, -0.022],
+      [0.012, -0.012],
+      [0.006, -0.012],
+    ]),
+    ring(0.0415, 0.0026, 0.0765),
+    ring(0.0635, 0.002, -0.066),
+    new CylinderGeometry(0.011, 0.011, 0.012, Math.max(6, sides / 2)).translate(0.04, f - 0.041, 0),
+    ...[0, 1, 2, 3].map((k) =>
+      new TorusGeometry(0.0095, 0.0024, 5, Math.max(6, sides / 2))
+        .scale(0.75, 1, 1)
+        .rotateY((k % 2) * (Math.PI / 2))
+        .translate(0, -0.008 - k * 0.0155, 0),
+    ),
+  ];
+  return mergeGeometries([...black.map((g) => tinted(g, BLACK)), ...brass.map((g) => tinted(g, BRASS))]);
 };
+
+const glassGeometry = (): BufferGeometry =>
+  new LatheGeometry(
+    [
+      [0.034, -0.03],
+      [0.041, -0.016],
+      [0.0515, 0.012],
+      [0.052, 0.03],
+      [0.046, 0.052],
+      [0.038, 0.068],
+      [0.036, 0.08],
+    ].map(([x, y]) => new Vector2(x, y)),
+    24,
+  ).translate(0, -DROP, 0);
+
+/** Clear glass: only its edges, and one long gleam. */
+const GLASS_VERT =
+  'varying vec3 vN; varying vec3 vV; void main() { vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalMatrix * normal; vV = -p.xyz; gl_Position = projectionMatrix * p; }';
+const GLASS_FRAG = /* glsl */ `
+uniform vec3 uLime; uniform float uHot; varying vec3 vN; varying vec3 vV;
+void main() {
+  vec3 n = normalize(vN);
+  float edge = pow(clamp(1. - abs(dot(n, normalize(vV))), 0., 1.), 3.);
+  float gleam = smoothstep(.09, .02, abs(n.x + .5)) * .35;
+  gl_FragColor = vec4(uLime * (edge * .2 + gleam * .16) * uHot + vec3(.07, .09, .1) * (edge + gleam), 1.);
+}`;
 
 const cone = (): BufferGeometry => {
   // A cone along -Z, radius 1 at z = -1, so the shader can shape it freely.
@@ -203,6 +291,8 @@ export class Lantern {
   /** Put this at the hook of the staff, in the world. */
   readonly swing = new Group();
   readonly cone: Mesh;
+  /** Where the flame really is: it swings with the lantern, and its light comes from here. */
+  readonly burn = new Vector3();
   /** How far away the lit thing is. The haze ends in front of it: where it cut into a wall, its outline showed. */
   reach = 9;
   private readonly tint = new Color(COLOR.lime);
@@ -225,6 +315,7 @@ export class Lantern {
     uLime: { value: this.tint },
   };
   private readonly last = new Vector3();
+  private readonly bent = new Euler();
   private fresh = true;
   private vx = 0;
   private vz = 0;
@@ -234,18 +325,24 @@ export class Lantern {
   private pz = 0;
 
   constructor(lamp: LampUniforms) {
-    const brass = applyReveal(
-      lit(new MeshStandardMaterial({ color: COLOR.brass, roughness: 0.34, metalness: 0.55 }), lamp, {
+    const metal = applyReveal(
+      lit(new MeshStandardMaterial({ roughness: 0.42, metalness: 0.35, vertexColors: true }), lamp, {
         uniforms: { uHot: this.flameU.uHot, uTint: { value: this.tint } },
-        head: 'uniform float uHot; uniform vec3 uTint;',
-        // The flame lights its own cage from inside.
-        emissive: `vec3 toFlame = vec3(0., ${(-DROP).toFixed(3)}, 0.) - vObj;
-          totalEmissiveRadiance += diffuseColor.rgb * uTint * 1.1 * uHot * .007 / (dot(toFlame, toFlame) + .004);`,
+        head: `${NOISE}\nuniform float uHot; uniform vec3 uTint;`,
+        // Black paint, rubbed through to the brass on the edges
+        color: `float rub = ltNoise(vec2(vObj.x + vObj.z, vObj.y) * 90.) * ltNoise(vec2(vObj.z - vObj.x, vObj.y) * 41.);
+          diffuseColor.rgb = mix(diffuseColor.rgb * (.8 + .4 * ltNoise(vObj.xy * 60.)), vec3(.32, .2, .06), smoothstep(.5, .62, rub) * .8);`,
+        // The flame lights its own frame from inside.
+        emissive: `vec3 toFlame = vec3(0., ${(-DROP + 0.02).toFixed(3)}, 0.) - vObj;
+          totalEmissiveRadiance += (diffuseColor.rgb + .012) * uTint * .8 * uHot * .007 / (dot(toFlame, toFlame) + .0035);`,
+        // The light sits inside this frame. It must stay black iron, not become a neon sign.
+        cap: 0.2,
+        wrap: 0.3,
       }),
       'neutral',
-      0.1,
+      0,
     );
-    const frame = new Mesh(lanternGeometry(), brass);
+    const frame = new Mesh(lanternGeometry(), metal);
     const sheet = (vertexShader: string, fragmentShader: string) =>
       new ShaderMaterial({
         transparent: true,
@@ -264,7 +361,9 @@ export class Lantern {
     halo.position.y = -DROP;
     halo.renderOrder = 2;
     halo.frustumCulled = false;
-    this.swing.add(frame, flame, halo);
+    const glass = new Mesh(glassGeometry(), sheet(GLASS_VERT, GLASS_FRAG));
+    glass.renderOrder = 4;
+    this.swing.add(frame, flame, halo, glass);
     this.swing.scale.setScalar(SIZE);
 
     this.cone = new Mesh(
@@ -285,24 +384,18 @@ export class Lantern {
 
   /**
    * @param hook the end of the staff, in the world
-   * @param flame where the light comes from
    * @param dir direction of the beam
    */
-  update(
-    dt: number,
-    t: number,
-    hook: Vector3,
-    flame: Vector3,
-    dir: Vector3,
-    raise: number,
-    sense: Readonly<FlameSense>,
-    calm: boolean,
-  ): void {
-    this.pendulum(dt, hook, calm);
+  update(dt: number, t: number, hook: Vector3, dir: Vector3, raise: number, sense: Readonly<FlameSense>, calm: boolean): void {
+    this.pendulum(dt, hook, raise, calm);
     this.tint.lerpColors(LIME, WARM, sense.plain);
     this.pale.lerpColors(PALE, WARM_PALE, sense.plain);
     this.swing.position.copy(hook);
     this.swing.rotation.set(this.ax, 0, this.az);
+    this.burn
+      .set(0, -HANG, 0)
+      .applyEuler(this.bent.set(this.ax, 0, this.az))
+      .add(hook);
 
     const u = this.flameU;
     u.uTime.value = t;
@@ -318,21 +411,21 @@ export class Lantern {
     this.lean.z = lerp(this.lean.z, wz, k);
     const flicker = 1 + (Math.sin(t * 11.3) * 0.05 + Math.sin(t * 23.1) * 0.03) * loose;
     u.uHot.value = lerp(1.25, 2.4, raise) * flicker;
-    u.uShape.value.set(lerp(0.046, 0.066, raise), lerp(0.135, 0.205, raise));
+    u.uShape.value.set(lerp(0.04, 0.05, raise), lerp(0.116, 0.134, raise));
     u.uSize.value = lerp(0.34, 0.46, raise);
 
     const c = this.coneU;
     c.uRaise.value = smoothstep(0, 1, raise);
     c.uTime.value = t;
     this.cone.visible = raise > 0.01;
-    this.cone.position.copy(flame);
+    this.cone.position.copy(this.burn);
     this.cone.quaternion.setFromUnitVectors(ahead, dir);
     c.uCone.value.x = clamp(this.reach * 0.82, 1.2, CONE_LENGTH);
     c.uCone.value.y = Math.tan(BEAM.outer * 0.92 * clamp(raise, 0.05, 1));
   }
 
-  /** A weight on a chain: every push of the hook makes it swing. */
-  private pendulum(dt: number, hook: Vector3, calm: boolean): void {
+  /** A weight on a chain: every push of the hook makes it swing, heavy and calm. Held up high it comes to rest sooner. */
+  private pendulum(dt: number, hook: Vector3, raise: number, calm: boolean): void {
     if (this.fresh || dt <= 0) {
       this.last.copy(hook);
       this.fresh = false;
@@ -341,7 +434,7 @@ export class Lantern {
     const vx = (hook.x - this.last.x) / dt;
     const vz = (hook.z - this.last.z) / dt;
     this.last.copy(hook);
-    const push = calm ? 0.25 : 1;
+    const push = calm ? 0.1 : 1;
     // Teleports are not pushes.
     const jump = Math.abs(vx) + Math.abs(vz) > 20;
     const ix = jump ? 0 : clamp(vx - this.px, -1.2, 1.2) * push;
@@ -349,12 +442,12 @@ export class Lantern {
     this.px = jump ? 0 : vx;
     this.pz = jump ? 0 : vz;
     // Angle around X swings along Z, angle around Z swings along X.
-    this.vx += iz * 1.5 - this.ax * 42 * dt;
-    this.vz += -ix * 1.5 - this.az * 42 * dt;
-    const drag = Math.exp(-2.2 * dt);
+    this.vx += iz * 1.25 - this.ax * 30 * dt;
+    this.vz += -ix * 1.25 - this.az * 30 * dt;
+    const drag = Math.exp(-lerp(1.5, 3.4, raise) * dt);
     this.vx *= drag;
     this.vz *= drag;
-    this.ax = clamp(this.ax + this.vx * dt, -0.6, 0.6);
-    this.az = clamp(this.az + this.vz * dt, -0.6, 0.6);
+    this.ax = clamp(this.ax + this.vx * dt, -0.5, 0.5);
+    this.az = clamp(this.az + this.vz * dt, -0.5, 0.5);
   }
 }

@@ -1,6 +1,5 @@
 import {
   BufferGeometry,
-  Color,
   CylinderGeometry,
   Float32BufferAttribute,
   LatheGeometry,
@@ -356,52 +355,3 @@ export class ArmPart {
 
 export const SHOULDER = [0.163, 0.738, 0.006] as const;
 export const REST = { left: [-0.252, 0.372, -0.035], right: [0.5, 0.62, -0.02] } as const;
-
-/**
- * Somebody else in the street: the same kind of person in one piece, few triangles, nothing moves.
- * The attribute "aJacket" says where the jacket is, so everyone can have another colour.
- */
-export const figureGeometry = (): BufferGeometry => {
-  const parts: { g: BufferGeometry; color: string; jacket?: boolean }[] = [
-    { g: jacketGeometry(12, 18), color: '#ffffff', jacket: true },
-    { g: collarGeometry(12), color: '#ffffff', jacket: true },
-    { g: kurtaGeometry(6, 16), color: COLORS.kurta },
-    { g: headGeometry(10).translate(0, HEAD_Y, 0), color: COLORS.skin },
-    { g: hairGeometry(9, 12, 0).translate(0, HEAD_Y, 0), color: COLORS.hair },
-  ];
-  for (const x of [-1, 1]) {
-    parts.push({ g: legGeometry(8).translate(x * LEG_X, HIP, 0), color: COLORS.jeans });
-    parts.push({ g: shoeGeometry(6).translate(x * LEG_X, HIP, 0), color: COLORS.sneakers });
-    const from = new Vector3(x * SHOULDER[0], SHOULDER[1], SHOULDER[2]);
-    const wrist = new Vector3(...(x < 0 ? REST.left : REST.right));
-    for (const kind of ['sleeve', 'forearm'] as const) {
-      const arm = new ArmPart(kind, 7);
-      arm.lay(from, wrist, new Vector3(x * 0.4, -0.5, 0.8));
-      parts.push({ g: arm.geometry, color: kind === 'sleeve' ? '#ffffff' : COLORS.skin, jacket: kind === 'sleeve' });
-    }
-    parts.push({ g: new SphereGeometry(0.036, 8, 6).translate(wrist.x, wrist.y, wrist.z), color: COLORS.skin });
-  }
-  const pos: number[] = [];
-  const nor: number[] = [];
-  const tint: number[] = [];
-  const where: number[] = [];
-  const c = new Color();
-  for (const part of parts) {
-    const g = part.g.index ? part.g.toNonIndexed() : part.g;
-    const at = g.getAttribute('position');
-    const to = g.getAttribute('normal');
-    c.set(part.color);
-    for (let i = 0; i < at.count; i++) {
-      pos.push(at.getX(i), at.getY(i), at.getZ(i));
-      nor.push(to.getX(i), to.getY(i), to.getZ(i));
-      tint.push(c.r, c.g, c.b);
-      where.push(part.jacket ? 1 : 0);
-    }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new Float32BufferAttribute(tint, 3));
-  g.setAttribute('aJacket', new Float32BufferAttribute(where, 1));
-  return g;
-};

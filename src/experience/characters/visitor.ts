@@ -1,7 +1,6 @@
-import { CatmullRomCurve3, DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, SphereGeometry, TubeGeometry, Vector3 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { DoubleSide, FrontSide, Group, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import type { PlayerPose } from '../../shared/api.ts';
-import { angleDelta, clamp, damp, lerp, smoothstep } from '../../shared/math.ts';
+import { angleDelta, clamp, damp, smoothstep } from '../../shared/math.ts';
 import { applyReveal } from '../../shared/reveal.ts';
 import { blob, glassRings } from './blob.ts';
 import {
@@ -21,6 +20,7 @@ import {
   shoeGeometry,
 } from './figure.ts';
 import { type LampUniforms, lampUniforms, lit, NOISE } from './lit.ts';
+import { carry, fistGeometry, held, openHandGeometry, POLE_LOOK, poleGeometry } from './pole.ts';
 
 const RIM = /* glsl */ `
     if (gl_FrontFacing) {
@@ -128,23 +128,18 @@ const CLOTH = {
     }`,
 } as const;
 
-/** The pole bends over towards the body, so it stands clear outside and the lantern hangs where one can see it. */
-const CROOK = 0.15;
-const POLE = 1.2;
-/** Raised, the lantern is held out to the side, clear of the head. */
-export const SIDE = 0.08;
-
 const a3 = new Vector3();
 const b3 = new Vector3();
-const UP = new Vector3(0, 1, 0);
+const bob = new Vector3();
 const out = new Vector3();
 
 export class Visitor {
   private readonly glass = glassRings();
   readonly group = new Group();
   readonly lamp: LampUniforms = lampUniforms();
-  /** Tip of the staff in the visitor's own space. The lantern hangs below it. */
-  readonly tip = new Vector3();
+  private readonly holds = held();
+  /** End of the hook in the visitor's own space. The lantern hangs below it. */
+  readonly tip = this.holds.tip;
   private readonly body = new Group();
   private readonly legs: Group[] = [];
   private readonly staff: Mesh;
@@ -237,54 +232,8 @@ export class Visitor {
       this.group.add(leg);
     }
 
-    const bare = applyReveal(
-      lit(new MeshStandardMaterial({ color: '#6b4c33', roughness: 0.7 }), this.lamp, {
-        head: NOISE,
-        color: 'diffuseColor.rgb *= .6 + .7 * ltNoise(vec2(vSkin.x * 60., vSkin.y * 9.));',
-        cap: 0.85,
-      }),
-      'neutral',
-      0,
-    );
-    // Straight up from the origin, crooked like a branch. The top bends over to hold the lantern.
-    const curve = new CatmullRomCurve3(
-      [
-        [0, 0, 0],
-        [-0.012, 0.28, 0.01],
-        [0.012, 0.56, -0.008],
-        [-0.014, 0.84, 0.01],
-        [-0.004, 1.06, 0.02],
-        [-0.012, 1.19, 0.016],
-        [-0.065, 1.252, 0.004],
-        [-0.12, 1.244, -0.008],
-        [-CROOK, POLE, -0.02],
-      ].map(([x, y, z]) => new Vector3(x, y, z)),
-    );
-    this.staff = new Mesh(new TubeGeometry(curve, 40, 0.0155, 7), bare);
-    this.staff.castShadow = true;
-    this.group.add(this.staff);
-
-    for (const x of [-1, 1]) {
-      const part = (px: number, py: number, pz: number, sx: number, sy: number, sz: number) =>
-        new SphereGeometry(1, 14, 10).scale(sx, sy, sz).translate(px, py, pz);
-      const parts =
-        x > 0
-          ? [
-              // A fist around the pole, which runs along its own Y: four fingers and a thumb across them
-              part(0, 0, 0, 0.034, 0.045, 0.034),
-              ...[0, 1, 2, 3].map((k) => part(0.006, 0.03 - k * 0.019, -0.012, 0.031, 0.0115, 0.031)),
-              part(-0.02, 0.02, 0.018, 0.014, 0.026, 0.017),
-            ]
-          : [
-              part(0, -0.02, 0, 0.026, 0.042, 0.034),
-              part(0.012, -0.05, -0.004, 0.018, 0.03, 0.029),
-              part(0.016, -0.018, -0.03, 0.012, 0.026, 0.012),
-            ];
-      // One piece per hand: every separate finger would be drawn again in the mirror.
-      const hand = new Mesh(mergeGeometries(parts), bareSkin);
-      this.hands.push(hand);
-      this.group.add(hand);
-    }
+    this.staff = add(this.group, new Mesh(poleGeometry(), paint('#ffffff', POLE_LOOK, { shaded: true, rough: 0.6, cap: 0.55 })));
+    for (const shape of [openHandGeometry(), fistGeometry()]) this.hands.push(add(this.group, new Mesh(shape, bareSkin)));
     this.group.add(this.body, blob(0.42, 0.4), this.glass.mesh);
     this.parts = { arms, hands: this.hands as [Mesh, Mesh], legs: this.legs, pole: this.staff };
   }
@@ -335,21 +284,14 @@ export class Visitor {
     move.uLift.value = pose.raise;
     move.uBreath.value = Math.sin(t * 1.7) * 0.012;
 
-    // The pole ends right above the flame and stands outside of the body. Low, its foot trails behind; raised, it leaves the ground.
-    const tip = this.tip.set(flame.x + SIDE * pose.raise, flame.y + hang, flame.z);
-    const foot = a3.set(tip.x + CROOK + lerp(0.02, -0.03, pose.raise), 0, lerp(0.34, 0.02, pose.raise));
-    // Keep the length: find the height of the foot.
-    const flat = (tip.x + CROOK - foot.x) ** 2 + (tip.z + 0.02 - foot.z) ** 2;
-    foot.y = tip.y - Math.sqrt(Math.max(0.2, POLE ** 2 - flat));
-    this.staff.position.copy(foot);
-    b3.set(tip.x + CROOK, tip.y, tip.z + 0.02)
-      .sub(foot)
-      .normalize();
-    this.staff.quaternion.setFromUnitVectors(UP, b3);
-
+    // Every step shakes the hook a little.
+    bob.set(Math.sin(beat) * 0.013, Math.abs(Math.sin(beat)) * 0.012 - 0.006, Math.cos(beat * 2) * 0.012).multiplyScalar(amount);
+    carry(flame, hang, pose.raise, this.holds, bob);
+    this.staff.position.copy(this.holds.foot);
+    this.staff.quaternion.copy(this.holds.turn);
     const [left, right] = this.hands as [Mesh, Mesh];
-    right.position.copy(foot).addScaledVector(b3, lerp(0.64, 0.42, pose.raise));
-    right.quaternion.copy(this.staff.quaternion);
+    right.position.copy(this.holds.hand);
+    right.quaternion.copy(this.holds.turn);
     left.position.set(REST.left[0], REST.left[1] - sink, REST.left[2] - swing * 0.3);
     left.rotation.set(0.25 - swing * 0.6, 0, -0.1);
 

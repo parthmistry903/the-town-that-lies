@@ -1,6 +1,8 @@
 import { type Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { ArmPart, COLORS, figureGeometry, jacketGeometry } from '../../../src/experience/characters/figure.ts';
+import { ArmPart, COLORS, jacketGeometry } from '../../../src/experience/characters/figure.ts';
+import { POLE } from '../../../src/experience/characters/pole.ts';
+import { somebodyGeometry } from '../../../src/experience/characters/somebody.ts';
 import { Visitor } from '../../../src/experience/characters/visitor.ts';
 import { HANG } from '../../../src/experience/lantern/lantern.ts';
 import type { PlayerPose } from '../../../src/shared/api.ts';
@@ -41,10 +43,16 @@ describe('the visitor', () => {
       }
     });
     it(`holds the pole, and the pole never runs through the body, lantern ${name}`, () => {
-      const pole = points(parts.pole);
-      expect(nearest(pole, parts.hands[1].getWorldPosition(new Vector3()))).toBeLessThan(0.05);
+      // In the pole's own space the hand sits on its axis, where the leather is
+      const hand = parts.pole.worldToLocal(parts.hands[1].getWorldPosition(new Vector3()));
+      expect(Math.hypot(hand.x, hand.z)).toBeLessThan(0.01);
+      expect(hand.y).toBeGreaterThan(0.38);
+      expect(hand.y).toBeLessThan(0.7);
       // Widest part of the body, jacket and folds included: 0.24 to the side, 0.2 to the back
-      for (const p of pole) if (p.y < 1.2) expect((p.x / 0.24) ** 2 + (p.z / 0.2) ** 2).toBeGreaterThan(1);
+      for (let y = 0; y <= POLE; y += 0.02) {
+        const p = parts.pole.localToWorld(new Vector3(0, y, 0));
+        if (p.y < 1.2) expect((p.x / 0.24) ** 2 + (p.z / 0.2) ** 2, `${y}`).toBeGreaterThan(1);
+      }
     });
   }
   it('walks on two separate legs', () => {
@@ -71,9 +79,11 @@ it('an arm keeps real numbers in every pose', () => {
 });
 
 it('other visitors are dressed like him, with few triangles', () => {
-  const shape = figureGeometry();
-  expect(shape.getAttribute('position').count / 3).toBeLessThan(4500);
+  const shape = somebodyGeometry();
+  expect(shape.getAttribute('position').count / 3).toBeLessThan(6000);
   const where = Array.from(shape.getAttribute('aJacket').array);
   expect(where).toContain(1);
   expect(where).toContain(0);
+  // Raised, their lantern goes up by as much as mine
+  expect(Math.max(...Array.from(shape.getAttribute('aUp').array))).toBeGreaterThan(0.6);
 });

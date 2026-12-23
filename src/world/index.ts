@@ -28,7 +28,7 @@ import { truthLine, truthText } from './materials/truth.ts';
 import { chunkMesh } from './mesh.ts';
 import { lastLeaf } from './places/door.ts';
 import { FAKE_WINDOW, gateBroken, gateSignFrame, gateWhole, gateWindow, SIGN_HINGE } from './places/gate.ts';
-import { firstLaneLife, OIL_LAMPS } from './places/life.ts';
+import { backs, firstLaneLife, OIL_LAMPS } from './places/life.ts';
 import { BALCONY_STRING } from './places/sale.ts';
 import { STRINGS } from './places/square.ts';
 import { COIN, COINS, KETTLE, teaCoins, teaLane } from './places/tea.ts';
@@ -155,6 +155,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   firstLaneLife(extras);
   teaCoins(extras);
   teaLane(extras);
+  backs(extras);
   extras.mode('lie').surface('gate');
   gateWindow(extras);
   gateWhole(extras);

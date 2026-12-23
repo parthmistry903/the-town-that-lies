@@ -93,15 +93,12 @@ describe('the camera', () => {
   });
 });
 
-it('does not rise into the gate sign, the hanging resumes or over the garden wall', () => {
+it('does not rise into the gate sign or the hanging resumes', () => {
   expect(roomFor(-10, -4).low).toBeLessThan(0.01);
   expect(roomFor(-43.2, -40.6).low).toBeLessThan(0.01);
-  expect(roomFor(-24.2, -20.3).low).toBeLessThan(0.01);
+  expect(roomFor(-24.2, -20.3).low).toBeGreaterThan(0.99);
   expect(roomFor(-0.6, 5.4).low).toBe(1);
   expect(roomFor(-62, -56).low).toBe(1);
-  // No jump on the way: the limits open and close softly
-  for (let z = 0; z > -90; z -= 0.1) {
-    const [a, b] = [roomFor(z, z + 6), roomFor(z - 0.1, z + 5.9)];
-    for (const k of ['left', 'right', 'low'] as const) expect(Math.abs(a[k] - b[k])).toBeLessThan(0.2);
-  }
+  // No jump on the way: the limit opens and closes softly
+  for (let z = 0; z > -90; z -= 0.1) expect(Math.abs(roomFor(z, z + 6).low - roomFor(z - 0.1, z + 5.9).low)).toBeLessThan(0.14);
 });

@@ -99,19 +99,12 @@ const between = (z: number, from: number, to: number, soft = 1.2): number =>
 
 /**
  * How much of the widest view there is room for, 0..1. Under the gate sign and among the hanging resumes the camera may
- * not rise. Behind the garden wall there is no ground, and beside the house for sale there is a gap to the sky.
+ * not rise. To the sides there is room everywhere.
  * @param z the visitor, @param camZ the camera before the look
  */
-export const roomFor = (z: number, camZ: number): { left: number; right: number; low: number } => {
-  const sign = between(z, -12.6, -5.2);
-  const sheets = between(camZ, -48.5, -33);
-  const garden = between(camZ, -31, -14.5);
-  return {
-    left: 1 - 0.45 * between(camZ, -29, -18.5),
-    right: 1 - 0.88 * between(camZ, -21.5, -17.8),
-    low: 1 - Math.max(sign, sheets, garden),
-  };
-};
+export const roomFor = (z: number, camZ: number): { low: number } => ({
+  low: 1 - Math.max(between(z, -12.6, -5.2), between(camZ, -48.5, -33)),
+});
 
 export interface View {
   pose: Readonly<PlayerPose>;
@@ -237,7 +230,7 @@ export class Rig {
     const mine = 1 - script.k;
     if (mine > 0 && (this.lookX !== 0 || this.lookY !== 0)) {
       const room = roomFor(this.walkerZ, this.pos.z);
-      const x = this.lookX * mine * (this.lookX < 0 ? room.left : room.right);
+      const x = this.lookX * mine;
       const high = Math.max(0, this.lookY) * mine;
       const low = Math.max(0, -this.lookY) * mine;
       // A step to the other side keeps the visitor in the picture while it turns.

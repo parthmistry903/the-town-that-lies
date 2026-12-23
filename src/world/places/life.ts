@@ -68,6 +68,17 @@ export const life = (b: MeshBuilder): void => {
   b.at(1.82, 0.45, -76.1, () => pot(b, 0.12, '#7d4a35'));
 };
 
+/** Closes two holes that only show when visitors turn the camera: no ground behind the garden wall, sky beside the house for sale. */
+export const backs = (b: MeshBuilder): void => {
+  b.paint(MAT.fibre, '#1a130d', 0.1);
+  b.plane([-14, -0.03, -48], [0, 0, 38], [11.15, 0, 0], 3.2);
+  // Its far wall, a little above eye level, so that the sky begins above it
+  b.plane([-13.9, -0.03, -10], [0, 0, -38], [0, 2.9, 0], 3.2);
+  b.paint(MAT.plaster, '#15100e', 0.02);
+  b.plane([4.5, -0.4, -20.75], [0, 0, 1], [0, 6.6, 0], 2);
+  b.plane([2.5, -0.03, -20.9], [0, 0, 1.2], [2.1, 0, 0], 2.4);
+};
+
 /** First lane. Its file is full, so these few triangles are built in the browser. */
 export const firstLaneLife = (b: MeshBuilder): void => {
   for (let i = 0; i < 3; i++) wire(b, [-2.2, 5.5 + i * 0.06, -13.2], [2.2, 5.2 - i * 0.05, -12.2 - i * 0.05], 0.28 + i * 0.12, 0.008, 9);

@@ -20,7 +20,7 @@ const BIG_LINE = { a: [-3.8, 3.35, -40.0] as V3, c: [2.62, 3.4, -40.0] as V3, sa
 
 /** Old notices above the bench. The words canvas prints them. */
 export const NOTICES: readonly { pos: V3; tilt: number; kind: number; big: boolean }[] = Array.from({ length: 6 }, (_, i) => ({
-  pos: [2.545, 1.5 + (i % 3) * 0.17 + Math.sin(i * 5) * 0.02, -43.6 - i * 0.38] as V3,
+  pos: [2.515, 1.62 + (i % 2) * 0.2 + Math.sin(i * 5) * 0.03, -43.52 - i * 0.385] as V3,
   tilt: Math.sin(i * 7.3) * 0.055,
   kind: (i * 3 + 1) % 8,
   big: i % 2 === 1,
@@ -190,9 +190,20 @@ export const benchHouse = (b: MeshBuilder): void => {
     b.at(window.x, window.y, 0, () => F.shutters(b, { w: window.w, h: window.h, color: trim, open: 0.7, lit: true }));
     const n = -45.75;
     b.at((x(-52) + x(n)) / 2, 0, 0, () => F.otla(b, { w: Math.abs(x(-52) - x(n)), door: door.x - (x(-52) + x(n)) / 2 }));
+    // The notice board: old planks in a frame, with a small roof against the rain
+    b.at(x(-44.5), 1.3, 0.03, () => {
+      for (let i = 0; i < 5; i++) {
+        b.paint(MAT.wood, i % 2 ? '#5b3b22' : '#4a2f1b', 0.12).grain('x');
+        b.at(0, i * 0.18, 0, () => b.box(2.5, 0.174, 0.03, { skip: ['back'], maxEdge: 0.5 }));
+      }
+      b.paint(MAT.wood, wood, 0.08);
+      for (const k of [-1, 1]) b.at(k * 1.27, -0.04, 0.01, () => b.box(0.08, 1.0, 0.07, { bevel: 0.01, skip: ['back'] }));
+      b.at(0, -0.06, 0.01, () => b.box(2.6, 0.07, 0.07, { bevel: 0.01, skip: ['back'] }));
+      b.at(0, 0.92, 0.06, () => b.box(2.76, 0.05, 0.22, { bevel: 0.01, skip: ['back'] }), { x: 0.2 });
+    });
     b.at(x(-44.5), 0, 0, () => {
       const len = 2.3;
-      b.paint(MAT.paint, '#3C4678', 0.1);
+      b.paint(MAT.wood, '#8A5A32', 0.16);
       for (let i = 0; i < 4; i++)
         b.crooked(0, 0.405, 0.2 + i * 0.145, () => b.box(len, 0.042, 0.13, { bevel: 0.008, grain: 'x', maxEdge: 0.4 }), 0.004, 0.3);
       for (let i = 0; i < 3; i++)

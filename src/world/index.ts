@@ -1,14 +1,4 @@
-import {
-  type BufferGeometry,
-  Group,
-  HemisphereLight,
-  InstancedMesh,
-  Matrix4,
-  type Mesh,
-  RingGeometry,
-  type Sphere,
-  Vector3,
-} from 'three';
+import { type BufferGeometry, Group, HemisphereLight, InstancedMesh, Matrix4, type Mesh, RingGeometry, type Sphere, Vector3 } from 'three';
 import { NO_MIRROR_LAYER } from '../engine/mirror.ts';
 import type { CreateWorld, World } from '../shared/api.ts';
 import { BOARDS, DOOR, FOCUS, type V3 } from '../shared/layout.ts';
@@ -23,7 +13,7 @@ import { createMoths } from './air/moths.ts';
 import { createDrips } from './air/rain.ts';
 import { createSteam } from './air/steam.ts';
 import { createAtlas } from './atlas/atlas.ts';
-import { CHALK, rackLetters, smallSheets, townBoards } from './atlas/boards.ts';
+import { CHALK, noticeBoards, rackLetters, smallSheets, townBoards } from './atlas/boards.ts';
 import { signMaterial, signMesh } from './atlas/signs.ts';
 import { groundMaterial, groundUniforms, STREAKS } from './ground/material.ts';
 import { wetness } from './ground/puddles.ts';
@@ -239,6 +229,10 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
   // Behind him a whole rack of trusted senders, and all of them are the same one
   const rack = { value: 0 };
   for (const mode of ['lie', 'truth'] as const) town.add(signMesh(atlas, rackLetters(mode), mode, signMaterial(atlas, mode, rack, true)));
+  // Behind the bench the notices follow the two resumes
+  const same = { value: 0 };
+  for (const mode of ['lie', 'truth'] as const) town.add(signMesh(atlas, noticeBoards(mode), mode, signMaterial(atlas, mode, same, true)));
+  const twins = new Vector3(...FOCUS.twins);
   const face = new Vector3(...FOCUS.face);
   const heir = new Vector3(...FOCUS.heir);
   const sign = new Vector3(...FOCUS.sign);
@@ -375,6 +369,7 @@ export const createWorld: CreateWorld = async (ctx): Promise<World> => {
       if (told === 1 && board.value > 0.985) board.value = 1;
       // Seconds of ink, running back faster than it came
       rack.value = revealAt(face) > 0.8 ? Math.min(2.4, rack.value + (f.dt || 9)) : Math.max(0, rack.value - f.dt * 4);
+      same.value = revealAt(twins) > 0.6 ? Math.min(1.2, same.value + (f.dt || 9)) : Math.max(0, same.value - f.dt * 3);
       ink.value = revealAt(page) > 0.6 ? Math.min(1.4, ink.value + (f.dt || 9)) : Math.max(0, ink.value - f.dt * 3);
       // The light rests on the stone, and the stone gives way, further and further
       const raised = revealUniforms.uBeam.value.w;

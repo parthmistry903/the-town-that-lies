@@ -415,7 +415,8 @@ export class Visitor {
             head: NOISE,
             color: paint,
             normal: CLOTH.normal,
-            cap: 0.92,
+            // Right beside the lantern the cloth still has to look like dark cloth.
+            cap: 0.34,
             emissive: CLOTH.rim,
             wrap: 0.2,
           },

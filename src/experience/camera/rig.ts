@@ -22,7 +22,7 @@ const HOUSE: Shot = { pos: [-2.6, 2.4, -20.3], target: [2.95, 1.42, -24.9], fov:
 /** From the south, so that the lantern hangs between the visitor and the counter in both states. High enough to see the coins. */
 const TEA: Shot = { pos: [1.5, 2.35, -29.3], target: [-1.62, 0.92, -33.3], fov: 31 };
 /** From the right: the lantern does not cover the letter, and the puddle mirrors the man and what he holds. */
-const POST: Shot = { pos: [8.05, 1.95, -62.95], target: [4.45, 1.17, -68.4], fov: 44 };
+const POST: Shot = { pos: [7.15, 1.75, -64.05], target: [4.5, 1.02, -68.3], fov: 40 };
 /** Lower and closer than the plan's picture, with the visitor off the middle, so that nobody stands in front of the machine. */
 const CHOWK: Shot = { pos: [0.9, 3.1, -50.6], target: [2.3, 0.3, -60], fov: 45 };
 const TALL_POST: Shot = { pos: [6.9, 1.9, -61.8], target: [4.85, 1.4, -68.6], fov: 44 };

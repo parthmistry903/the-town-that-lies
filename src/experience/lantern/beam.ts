@@ -121,7 +121,7 @@ export class Beam {
     this.spot.intensity = 66 * pose.raise * this.soft * (1 - 0.82 * this.plain);
     // A dark lamp still counts as a light, so the shaders never change. Only its shadow picture sleeps.
     this.spot.shadow.autoUpdate = pose.raise > 0.01;
-    // The pool lies on the stones ahead, not on the hood right beside the lantern.
+    // The pool lies on the stones ahead, not on the head right beside the lantern.
     this.glow.position.copy(this.flame).addScaledVector(this.dir, 0.55 * pose.raise);
     this.glow.position.y = lerp(this.flame.y, this.lift + 1.15, pose.raise);
     // Inside the last house the room has its own warm light. The lantern is not needed any more.

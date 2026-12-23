@@ -17,7 +17,7 @@ import { PLAYER } from '../../shared/layout.ts';
 import { clamp, lerp, smoothstep } from '../../shared/math.ts';
 import { applyReveal, revealUniforms } from '../../shared/reveal.ts';
 import type { Other } from '../net/feed.ts';
-import { figureGeometry } from './visitor.ts';
+import { figureGeometry } from './figure.ts';
 
 const MOST = 24;
 const UP = new Vector3(0, 1, 0);
@@ -26,14 +26,16 @@ const q = new Quaternion();
 const p = new Vector3();
 const one = new Vector3(1, 1, 1);
 const color = new Color();
-const WOOL = new Color('#24315f');
+/** Denim blue, olive, rust, mustard, plum, grey: whoever comes gets one and keeps it. */
+const JACKETS = ['#4b6a92', '#5d6b3a', '#a1502c', '#b98a2e', '#6d3f5c', '#7d7f86'].map((c) => new Color(c));
 
-/** Other people in the street right now: a shape in a hoodie and a light. Never invented. */
+/** Other people in the street right now: somebody in a jacket and a light. Never invented. */
 export class Others {
   readonly group = new Group();
   private readonly bodies: InstancedMesh;
   private readonly lights: InstancedMesh;
   private readonly fade = new InstancedBufferAttribute(new Float32Array(MOST), 1);
+  private readonly tint = new InstancedBufferAttribute(new Float32Array(MOST * 3), 3);
   private readonly glow = new InstancedBufferAttribute(new Float32Array(MOST), 1);
   private readonly near: Other[] = [];
   private readonly world: Pick<World, 'lightAt'>;
@@ -42,13 +44,18 @@ export class Others {
     this.world = world;
     const shape = figureGeometry();
     shape.setAttribute('aFade', this.fade);
+    shape.setAttribute('aTint', this.tint);
     const wool = new MeshStandardMaterial({ roughness: 0.96, side: DoubleSide, vertexColors: true });
     wool.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float aFade; varying float vFade;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = aFade;');
+        .replace(
+          '#include <common>',
+          '#include <common>\nattribute float aFade; attribute float aJacket; attribute vec3 aTint; varying float vFade; varying vec3 vTint;',
+        )
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFade = aFade; vTint = mix(vec3(1.), aTint, aJacket);');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vFade;')
+        .replace('#include <common>', '#include <common>\nvarying float vFade; varying vec3 vTint;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vTint;')
         // The street's lamps are baked, so this light arrives through the instance colour.
         .replace(
           '#include <emissivemap_fragment>',
@@ -111,8 +118,10 @@ export class Others {
       q.setFromAxisAngle(UP, o.yaw);
       this.bodies.setMatrixAt(i, m.compose(p.set(o.x, 0, o.z), q, one));
       const l = this.world.lightAt(o.x, 0.9, o.z);
-      const w = (c: number, k: number) => k * clamp(0.12 + c * 0.9, 0, 1.6);
-      this.bodies.setColorAt(i, color.setRGB(w(l.color[0], WOOL.r), w(l.color[1], WOOL.g), w(l.color[2], WOOL.b)));
+      const w = (c: number) => clamp(0.12 + c * 0.9, 0, 1.6);
+      this.bodies.setColorAt(i, color.setRGB(w(l.color[0]), w(l.color[1]), w(l.color[2])));
+      const coat = JACKETS[Math.abs(o.id) % JACKETS.length] as Color;
+      this.tint.setXYZ(i, coat.r, coat.g, coat.b);
       this.fade.setX(i, seen);
       p.set(
         lerp(PLAYER.lanternLow[0], PLAYER.lanternHigh[0], o.raise),
@@ -125,6 +134,6 @@ export class Others {
     this.bodies.count = this.lights.count = near.length;
     this.bodies.instanceMatrix.needsUpdate = this.lights.instanceMatrix.needsUpdate = true;
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
-    this.fade.needsUpdate = this.glow.needsUpdate = true;
+    this.fade.needsUpdate = this.glow.needsUpdate = this.tint.needsUpdate = true;
   }
 }

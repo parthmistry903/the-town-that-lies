@@ -1,61 +1,79 @@
-import { Color, Vector3 } from 'three';
+import { type Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { CLOTH_COLOR, figureGeometry, hoodieGeometry, Sleeve } from '../../../src/experience/characters/visitor.ts';
+import { ArmPart, COLORS, figureGeometry, jacketGeometry } from '../../../src/experience/characters/figure.ts';
+import { Visitor } from '../../../src/experience/characters/visitor.ts';
+import { HANG } from '../../../src/experience/lantern/lantern.ts';
+import type { PlayerPose } from '../../../src/shared/api.ts';
+import { PLAYER } from '../../../src/shared/layout.ts';
 
-describe('the hoodie', () => {
-  const at = hoodieGeometry().getAttribute('position');
-  /** Widest distance between two points of the cloth at a height, seen from behind. */
-  const width = (from: number, to: number) => {
-    let lo = 9;
-    let hi = -9;
-    for (let i = 0; i < at.count; i++) {
-      const y = at.getY(i);
-      if (y < from || y > to) continue;
-      lo = Math.min(lo, at.getX(i));
-      hi = Math.max(hi, at.getX(i));
-    }
-    return hi - lo;
-  };
-  it('is round on top, never pointed', () => {
-    let top = 0;
-    for (let i = 0; i < at.count; i++) top = Math.max(top, at.getY(i));
-    expect(top).toBeLessThan(1.3);
-    // Five centimetres below the top it is already as wide as a head.
-    expect(width(top - 0.075, top - 0.03)).toBeGreaterThan(0.2);
-  });
-  it('is closed at the crown', () => expect(width(1.2495, 1.4)).toBeLessThan(0.03));
-  it('is dark, clearly coloured cloth, never white', () => {
-    const { s, l } = new Color(CLOTH_COLOR).getHSL({ h: 0, s: 0, l: 0 });
-    expect(s).toBeGreaterThan(0.4);
-    expect(l).toBeLessThan(0.36);
-  });
-});
+const stand = (raise: number, speed = 0) => {
+  const visitor = new Visitor();
+  const pose: PlayerPose = { x: 0, z: 0, yaw: 0, speed, raise };
+  const flame = new Vector3(...PLAYER.lanternLow).lerp(new Vector3(...PLAYER.lanternHigh), raise);
+  for (let i = 0; i < 40; i++) visitor.update(speed ? 0.016 : 0, i * 0.016, pose, flame, HANG);
+  visitor.group.updateMatrixWorld(true);
+  return visitor;
+};
+const points = (mesh: Mesh): Vector3[] => {
+  const at = mesh.geometry.getAttribute('position');
+  return Array.from({ length: at.count }, (_, i) => new Vector3().fromBufferAttribute(at, i).applyMatrix4(mesh.matrixWorld));
+};
+const nearest = (all: readonly Vector3[], to: Vector3): number => Math.min(...all.map((p) => p.distanceTo(to)));
 
-describe('the sleeve', () => {
-  const shoulder = new Vector3(0.175, 0.755, 0);
-  for (const [pose, wrist] of [
-    ['low', new Vector3(0.5, 0.62, -0.02)],
-    ['raised', new Vector3(0.5, 1.1, -0.15)],
-  ] as const)
-    it(`reaches from inside the shoulder to the hand, lantern ${pose}`, () => {
-      const sleeve = new Sleeve();
-      sleeve.lay(shoulder, wrist, new Vector3(0.35, -0.75, 0.4));
-      const at = sleeve.geometry.getAttribute('position');
-      const p = new Vector3();
-      let start = 9;
-      let end = 9;
-      for (let i = 0; i < at.count; i++) {
-        p.fromBufferAttribute(at, i);
-        expect(Number.isFinite(p.x + p.y + p.z)).toBe(true);
-        start = Math.min(start, p.distanceTo(shoulder));
-        end = Math.min(end, p.distanceTo(wrist));
+describe('the visitor', () => {
+  for (const [name, raise, speed] of [
+    ['low', 0, 0],
+    ['raised', 1, 0],
+    ['walking', 0, 3],
+  ] as const) {
+    const { parts } = stand(raise, speed);
+    it(`has two whole arms, lantern ${name}`, () => {
+      for (const [sleeve, forearm, hand] of [
+        [...parts.arms.left, parts.hands[0]],
+        [...parts.arms.right, parts.hands[1]],
+      ] as [Mesh, Mesh, Mesh][]) {
+        // Begins inside the jacket, goes on without a gap, ends in the hand
+        const cloth = points(sleeve);
+        const skin = points(forearm);
+        expect(Math.min(...cloth.map((p) => Math.abs(p.x)))).toBeLessThan(0.17);
+        expect(nearest(skin, cloth.at(-1) as Vector3)).toBeLessThan(0.05);
+        expect(nearest(skin, hand.getWorldPosition(new Vector3()))).toBeLessThan(0.05);
       }
-      expect(start).toBeLessThan(0.11);
-      expect(end).toBeLessThan(0.03);
     });
+    it(`holds the pole, and the pole never runs through the body, lantern ${name}`, () => {
+      const pole = points(parts.pole);
+      expect(nearest(pole, parts.hands[1].getWorldPosition(new Vector3()))).toBeLessThan(0.05);
+      // Widest part of the body, jacket and folds included: 0.24 to the side, 0.2 to the back
+      for (const p of pole) if (p.y < 1.2) expect((p.x / 0.24) ** 2 + (p.z / 0.2) ** 2).toBeGreaterThan(1);
+    });
+  }
+  it('walks on two separate legs', () => {
+    const { parts } = stand(0, 3);
+    const [a, b] = parts.legs;
+    expect(parts.legs).toHaveLength(2);
+    expect(a?.rotation.x).toBeCloseTo(-(b?.rotation.x ?? 0), 1);
+    expect(Math.abs(a?.rotation.x ?? 0)).toBeGreaterThan(0.02);
+  });
+  it('wears a jacket that is open in front', () => {
+    const at = jacketGeometry().getAttribute('position');
+    for (let i = 0; i < at.count; i++) if (at.getZ(i) < -0.05) expect(Math.abs(at.getX(i))).toBeGreaterThan(0.02);
+    expect(COLORS.denim).not.toBe(COLORS.jeans);
+  });
 });
 
-it('other visitors are the same person with few triangles', () => {
+it('an arm keeps real numbers in every pose', () => {
+  for (const wrist of [new Vector3(0.17, 0.74, 0), new Vector3(2, 2, 2), new Vector3(0.163, 0.3, 0)])
+    for (const kind of ['sleeve', 'forearm'] as const) {
+      const arm = new ArmPart(kind);
+      arm.lay(new Vector3(0.163, 0.738, 0), wrist, new Vector3(0.3, -0.7, 0.4));
+      expect(Array.from(arm.geometry.getAttribute('position').array).every(Number.isFinite)).toBe(true);
+    }
+});
+
+it('other visitors are dressed like him, with few triangles', () => {
   const shape = figureGeometry();
-  expect((shape.getIndex()?.count ?? 0) / 3).toBeLessThan(3500);
+  expect(shape.getAttribute('position').count / 3).toBeLessThan(4500);
+  const where = Array.from(shape.getAttribute('aJacket').array);
+  expect(where).toContain(1);
+  expect(where).toContain(0);
 });

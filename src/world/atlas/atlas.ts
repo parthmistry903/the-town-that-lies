@@ -336,8 +336,8 @@ const envelope =
   (g, w, h, random) => {
     if (truth) dark(g, w, h, random);
     else {
-      paper(g, w, h, random, ['#F0E8D6', '#E3C99A', '#D5DDD8', '#F0E8D6', '#E6D3B8', '#DCD6E0'][kind]);
-      g.fillStyle = ['#2F4B6E', '#7A1D1A', '#B5651D', '#35524A', '#2F4B6E', '#5a3a1c'][kind] as string;
+      paper(g, w, h, random, ['#F0E8D6', '#E3C99A', '#DAD6CC', '#F0E8D6', '#E6D3B8', '#DCD6E0'][kind]);
+      g.fillStyle = ['#2F4B6E', '#7A1D1A', '#B5651D', '#53406B', '#2F4B6E', '#5a3a1c'][kind] as string;
       g.fillRect(0, 0, w, h * 0.13);
       g.fillStyle = '#7A1D1A';
       g.fillRect(w * 0.84, h * 0.2, w * 0.1, h * 0.2);

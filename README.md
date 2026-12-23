@@ -17,9 +17,9 @@ An old street in Gujarat at night, just after the rain. You carry a lantern, and
 | The same house | A chain and a lock: the loan is still open | Pramaan compares sale papers with loan records |
 | Fifty coins for one cup of tea | One coin | Pramaan records a deposit once, even when fifty clients send it at the same moment |
 | A clean resume | White words on white paper | [Inference](https://github.com/parthmistry903/inference-resume-evidence) compares every word with the page a person sees |
-| Two people on a bench | The same person, the same resume | Inference takes the names out, then a copy looks like a copy |
+| Two people on a bench, a board full of papers | The same person, the same resume, again and again | Inference takes the names out, then a copy looks like a copy |
 | Wet stone | A queue, four workers and a ledger | How Inference survives a crash |
-| A letter from your bank | A postman without a face | Email security tools I am building. Not launched yet |
+| A letter from your bank, and a whole rack of trusted senders | All of it from somebody else, and a postman without a face | Email security tools I am building. Not launched yet |
 | The moon | A circle of lines | Everything here is made with code |
 
 The postman's page can check a real domain: does it tell mailboxes what to do with forged letters?
@@ -40,7 +40,7 @@ The shadow pass runs the same test, so the shadows tell the truth too. Raise the
 ## How it is made
 
 - **No image files, no downloaded models.** Houses, faces, painted signs and sounds are made by code. The pictures in `public/` are the icon and the preview card.
-- **Baked lamp light.** A script traces the warm light of every street lamp into the corners of the houses, about 330,000 triangles, before the site is built.
+- **Baked lamp light.** A script traces the warm light of every street lamp into the corners of the houses, about 320,000 triangles, before the site is built.
 - **People on a lathe.** Everyone is a turned wooden toy with one painted sheet: body, face, clothes.
 - **A machine that really runs.** Below the square, jobs, crashes, retries and a ledger are simulated, not animated.
 - **Sound without files.** Wind, crickets, a tanpura and a nine-note phrase in Raag Yaman are computed after the first click. Each find adds the next note.
@@ -55,10 +55,10 @@ On a MacBook with an M3 chip and 8 GB of memory, in Chrome, 23 December 2026:
 | | |
 | --- | --- |
 | Title page, compressed | 14.5 KB |
-| Everything on a first visit | 2,800 KB |
+| Everything on a first visit | 2,756 KB |
 | One frame at best quality | three out of four take less than 7.0 to 10.3 ms, depending on the place. I aimed for 8 ms and reach it in 3 of 16 test pictures |
 | Script memory after two rounds of the street | 10.3 MB, the same as after one |
-| Tests | 309 unit and 21 browser tests: keyboard, mouse, touch, screen reader rules, no WebGL, no storage, no server |
+| Tests | 313 unit and 21 browser tests: keyboard, mouse, touch, screen reader rules, no WebGL, no storage, no server |
 
 ## What it does not do well
 
